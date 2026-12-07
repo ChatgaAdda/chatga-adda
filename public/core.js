@@ -57,16 +57,18 @@ class SoundEngine {
 const SFX = new SoundEngine();
 
 const GAMES_LIST = [
-  { id: 'ludo', name: 'Ludo Star', sub: '2.5D Board & 3D Dice', icon: '🎲', badge: '2.5D Classic' },
-  { id: 'snake', name: 'Nokia Classic Snake', sub: '#9BBC0F Retro LCD', icon: '🐍', badge: 'Retro LCD' },
-  { id: 'hockey', name: 'Neon Air Hockey', sub: 'Split-Screen Physics', icon: '🏒', badge: '2 Player' },
-  { id: 'carrom', name: 'Carrom Mini', sub: 'Striker & Red Queen', icon: '🎯', badge: '2.5D Board' },
+  { id: 'ludo', name: 'Ludo Star', sub: '4-Corner Tabletop Dice', icon: '🎲', badge: '2.5D Classic' },
+  { id: 'snake', name: 'Nokia Classic Snake', sub: '#9BBC0F Dual D-Pad', icon: '🐍', badge: 'Retro LCD' },
+  { id: 'hockey', name: 'Neon Air Hockey', sub: 'Multi-Touch Physics', icon: '🏒', badge: '2 Player' },
+  { id: 'carrom', name: 'Carrom Mini', sub: 'Tabletop Auto-Flip', icon: '🎯', badge: '2.5D Board' },
   { id: 'tank', name: 'Tank Battle', sub: 'Maze & Ricochet Bullets', icon: '🚜', badge: 'Action 2P' },
   { id: 'pong', name: 'Ping Pong Battle', sub: 'Fast Neon Rally', icon: '🏓', badge: 'Arcade 2P' },
-  { id: 'penalty', name: 'Penalty Shootout', sub: 'Striker vs Keeper', icon: '⚽', badge: 'Sports 2P' },
+  { id: 'penalty', name: 'Penalty Shootout', sub: 'Tabletop Simultaneous', icon: '⚽', badge: 'Sports 2P' },
   { id: 'dots', name: 'Dots & Boxes', sub: 'Claim Glowing Boxes', icon: '🟦', badge: 'Brain 2P' },
   { id: 'tictactoe', name: 'Tic-Tac-Toe Neon', sub: '3x3 Glowing Grid', icon: '❌', badge: 'Quick 2P' },
-  { id: 'sumo', name: 'Sumo Tap Battle', sub: 'Rapid Tap Ring Push', icon: '🤼', badge: 'Party 2P' }
+  { id: 'sumo', name: 'Sumo Tap Battle', sub: 'Rapid Tap Ring Push', icon: '🤼', badge: 'Party 2P' },
+  { id: 'bounce', name: 'Nokia Bounce', sub: 'Red Ball & Golden Rings', icon: '🔴', badge: 'Nokia Retro' },
+  { id: 'spaceimpact', name: 'Nokia Space Impact', sub: '#9BBC0F Space Shooter', icon: '🚀', badge: 'Nokia Boss' }
 ];
 const Core = {
   player: { id: '', name: 'Chittagong Star', coins: 500, wins: 0 },
