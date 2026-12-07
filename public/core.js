@@ -1,6 +1,5 @@
 const socket = io();
 
-// 1. Web Audio API Built-in Sound Synthesizer (Zero external audio files)
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -57,7 +56,6 @@ class SoundEngine {
 
 const SFX = new SoundEngine();
 
-// 2. 10-in-1 Games Registry
 const GAMES_LIST = [
   { id: 'ludo', name: 'Ludo Star', sub: '2.5D Board & 3D Dice', icon: '🎲', badge: '2.5D Classic' },
   { id: 'snake', name: 'Nokia Classic Snake', sub: '#9BBC0F Retro LCD', icon: '🐍', badge: 'Retro LCD' },
@@ -70,8 +68,6 @@ const GAMES_LIST = [
   { id: 'tictactoe', name: 'Tic-Tac-Toe Neon', sub: '3x3 Glowing Grid', icon: '❌', badge: 'Quick 2P' },
   { id: 'sumo', name: 'Sumo Tap Battle', sub: 'Rapid Tap Ring Push', icon: '🤼', badge: 'Party 2P' }
 ];
-
-// 3. Core State & Manager
 const Core = {
   player: { id: '', name: 'Chittagong Star', coins: 500, wins: 0 },
   config: {},
@@ -176,29 +172,24 @@ const Core = {
     if (cfg.promo2Name) document.getElementById('promo2Title').innerText = cfg.promo2Name;
     if (cfg.promo2Url) document.getElementById('promo2Link').href = cfg.promo2Url;
 
-    if (cfg.whatsapp) {
-      const cleanWa = String(cfg.whatsapp).replace(/[^0-9]/g, '');
-      const waFull = cleanWa.startsWith('88') ? cleanWa : '88' + cleanWa;
-      const finalWaUrl = 'https://wa.me' + waFull;
-
-      document.getElementById('waNumberText').innerText = cfg.whatsapp;
-      document.getElementById('waModalText').innerText = cfg.whatsapp;
-      
+    if (cfg.whatsappUrl) {
       const footerEl = document.getElementById('waFooterLink');
       const modalEl = document.getElementById('waModalLink');
-      if (footerEl) footerEl.setAttribute('href', finalWaUrl);
-      if (modalEl) modalEl.setAttribute('href', finalWaUrl);
+      if (footerEl) footerEl.href = cfg.whatsappUrl;
+      if (modalEl) modalEl.href = cfg.whatsappUrl;
     }
-
+    if (cfg.whatsappDisplay) {
+      document.getElementById('waNumberText').innerText = cfg.whatsappDisplay;
+      document.getElementById('waModalText').innerText = cfg.whatsappDisplay;
+    }
     if (cfg.telegramUrl) {
       const tgFooter = document.getElementById('tgFooterLink');
       const tgModal = document.getElementById('tgModalLink');
-      if (tgFooter) tgFooter.setAttribute('href', cfg.telegramUrl);
-      if (tgModal) tgModal.setAttribute('href', cfg.telegramUrl);
+      if (tgFooter) tgFooter.href = cfg.telegramUrl;
+      if (tgModal) tgModal.href = cfg.telegramUrl;
     }
   },
-
-  updateProfileUI() {
+    updateProfileUI() {
     document.getElementById('coinDisplay').innerText = this.player.coins;
     document.getElementById('playerNameDisplay').innerText = this.player.name;
     document.getElementById('playerIdDisplay').innerText = this.player.id;
@@ -344,6 +335,7 @@ const Core = {
       code
     });
   },
+
   startArena(gameId) {
     if (this.activeGame && this.activeGame.destroy) {
       this.activeGame.destroy();
