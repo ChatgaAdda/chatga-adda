@@ -179,18 +179,25 @@ const Core = {
     if (cfg.whatsapp) {
       const cleanWa = String(cfg.whatsapp).replace(/[^0-9]/g, '');
       const waFull = cleanWa.startsWith('88') ? cleanWa : '88' + cleanWa;
-      const waUrl = 'https:' + 'https://wa.me' + waFull;
+      const finalWaUrl = 'https://wa.me' + waFull;
+
       document.getElementById('waNumberText').innerText = cfg.whatsapp;
       document.getElementById('waModalText').innerText = cfg.whatsapp;
-      document.getElementById('waFooterLink').href = waUrl;
-      document.getElementById('waModalLink').href = waUrl;
+      
+      const footerEl = document.getElementById('waFooterLink');
+      const modalEl = document.getElementById('waModalLink');
+      if (footerEl) footerEl.setAttribute('href', finalWaUrl);
+      if (modalEl) modalEl.setAttribute('href', finalWaUrl);
     }
+
     if (cfg.telegramUrl) {
-      document.getElementById('tgFooterLink').href = cfg.telegramUrl;
-      document.getElementById('tgModalLink').href = cfg.telegramUrl;
+      const tgFooter = document.getElementById('tgFooterLink');
+      const tgModal = document.getElementById('tgModalLink');
+      if (tgFooter) tgFooter.setAttribute('href', cfg.telegramUrl);
+      if (tgModal) tgModal.setAttribute('href', cfg.telegramUrl);
     }
   },
-  
+
   updateProfileUI() {
     document.getElementById('coinDisplay').innerText = this.player.coins;
     document.getElementById('playerNameDisplay').innerText = this.player.name;
