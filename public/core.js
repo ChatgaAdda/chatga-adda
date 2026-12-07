@@ -177,19 +177,20 @@ const Core = {
     if (cfg.promo2Url) document.getElementById('promo2Link').href = cfg.promo2Url;
 
     if (cfg.whatsapp) {
-      const cleanWa = cfg.whatsapp.replace(/[^0-9]/g, '');
+      const cleanWa = String(cfg.whatsapp).replace(/[^0-9]/g, '');
       const waFull = cleanWa.startsWith('88') ? cleanWa : '88' + cleanWa;
+      const waHref = 'https://wa.me' + waFull;
       document.getElementById('waNumberText').innerText = cfg.whatsapp;
       document.getElementById('waModalText').innerText = cfg.whatsapp;
-      document.getElementById('waFooterLink').href = `https://wa.me{waFull}`;
-      document.getElementById('waModalLink').href = `https://wa.me{waFull}`;
+      document.getElementById('waFooterLink').href = waHref;
+      document.getElementById('waModalLink').href = waHref;
     }
     if (cfg.telegramUrl) {
       document.getElementById('tgFooterLink').href = cfg.telegramUrl;
       document.getElementById('tgModalLink').href = cfg.telegramUrl;
     }
   },
-
+  
   updateProfileUI() {
     document.getElementById('coinDisplay').innerText = this.player.coins;
     document.getElementById('playerNameDisplay').innerText = this.player.name;
