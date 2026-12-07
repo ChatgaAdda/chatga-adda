@@ -6,7 +6,7 @@ window.GameModules.snake = {
     api.stage.innerHTML = `
       <div style="background:#334155; padding:14px; border-radius:20px; border:3px solid #64748b; box-shadow:0 10px 25px rgba(0,0,0,0.6);">
         <div style="text-align:center; font-size:11px; font-weight:900; color:#cbd5e1; letter-spacing:2px; margin-bottom:6px;">NOKIA 3310 • CHATGA EDITION</div>
-        <canvas id="nokiaCanvas" width="300" height="300" style="background:#9BBC0F; border:4px solid #0f380f; border-radius:6px;"></canvas>
+        <canvas id="nokiaCanvas" width="300" height="300" style="background:#9BBC0F; border:4px solid #0f380f; border-radius:6px; display:block;"></canvas>
       </div>
     `;
     this.canvas = document.getElementById('nokiaCanvas');
@@ -28,7 +28,7 @@ window.GameModules.snake = {
 
     this.grid = 20;
     this.tile = 15;
-    this.scores =;
+    this.scores = new Array(0, 0);
     this.curPlayer = 0;
     this.keyHandler = (e) => {
       if (e.key === 'ArrowUp') this.setDir(0, -1);
@@ -39,24 +39,22 @@ window.GameModules.snake = {
     window.addEventListener('keydown', this.keyHandler);
     this.startRound(0);
   },
-
-  startRound(pIdx) {
+    startRound(pIdx) {
     this.curPlayer = pIdx;
     this.snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
     this.dir = { x: 1, y: 0 };
     this.nextDir = { x: 1, y: 0 };
     this.spawnFood();
     this.api.setTurn(`P${pIdx + 1} Turn`, pIdx === 0 ? '#15803d' : '#dc2626');
-    document.getElementById('snTurnInfo').innerText = `P${pIdx + 1} Playing`;
+    const infoEl = document.getElementById('snTurnInfo');
+    if (infoEl) infoEl.innerText = `P${pIdx + 1} Playing`;
     clearInterval(this.timer);
-    this.timer = setInterval(() => this.tick(), 135);
+    this.draw();
+    this.timer = setInterval(() => this.tick(), 145);
   },
 
   spawnFood() {
-    this.food = {
-      x: Math.floor(Math.random() * this.grid),
-      y: Math.floor(Math.random() * this.grid)
-    };
+    this.food = { x: Math.floor(Math.random() * this.grid), y: Math.floor(Math.random() * this.grid) };
   },
 
   setDir(dx, dy) {
@@ -118,18 +116,15 @@ window.GameModules.snake = {
     ctx.fillStyle = '#9BBC0F';
     ctx.fillRect(0, 0, 300, 300);
 
-    // Subtle LCD pixel grid
     ctx.strokeStyle = 'rgba(15, 56, 15, 0.12)';
     for (let i = 0; i <= 300; i += this.tile) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 300); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(300, i); ctx.stroke();
     }
 
-    // Food pixel
     ctx.fillStyle = '#0f380f';
     ctx.fillRect(this.food.x * this.tile + 2, this.food.y * this.tile + 2, this.tile - 4, this.tile - 4);
 
-    // Snake body
     this.snake.forEach((seg, i) => {
       ctx.fillStyle = i === 0 ? '#0f380f' : '#306230';
       ctx.fillRect(seg.x * this.tile + 1, seg.y * this.tile + 1, this.tile - 2, this.tile - 2);
