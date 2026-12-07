@@ -418,3 +418,8 @@ body {
   text-align: center;
   max-width: 90%;
 }
+canvas, button, .arena-view, .arena-stage, .arena-controls {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
