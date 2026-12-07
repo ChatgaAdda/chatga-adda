@@ -179,11 +179,11 @@ const Core = {
     if (cfg.whatsapp) {
       const cleanWa = String(cfg.whatsapp).replace(/[^0-9]/g, '');
       const waFull = cleanWa.startsWith('88') ? cleanWa : '88' + cleanWa;
-      const waHref = 'https://wa.me' + waFull;
+      const waUrl = 'https:' + 'https://wa.me' + waFull;
       document.getElementById('waNumberText').innerText = cfg.whatsapp;
       document.getElementById('waModalText').innerText = cfg.whatsapp;
-      document.getElementById('waFooterLink').href = waHref;
-      document.getElementById('waModalLink').href = waHref;
+      document.getElementById('waFooterLink').href = waUrl;
+      document.getElementById('waModalLink').href = waUrl;
     }
     if (cfg.telegramUrl) {
       document.getElementById('tgFooterLink').href = cfg.telegramUrl;
