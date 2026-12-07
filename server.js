@@ -23,9 +23,10 @@ const siteConfig = {
   promo1Url: 'https://shykatmart.com',
   promo2Name: 'DiamondShopBD.com',
   promo2Url: 'https://diamondshopbd.com',
-  whatsapp: '01871682222',
+  whatsappUrl: 'https://wa.me/8801871682222',
+  whatsappDisplay: '01871682222',
   telegramUrl: 'https://t.me/ShykatAllinOneBot',
-  notice: '🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ১০টি গেম খেলুন অফলাইন ও অনলাইনে!'
+  notice: '🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — গেম খেলুন অফলাইন ও অনলাইনে!'
 };
 
 const players = new Map();
@@ -58,7 +59,6 @@ function getOrCreatePlayer(playerId, name) {
 app.get('/api/config', (req, res) => {
   res.json(siteConfig);
 });
-
 app.post('/api/order', (req, res) => {
   const { playerId, playerName, coins, price, method, senderNumber, trxId } = req.body;
   if (!playerId || !coins || !method || !senderNumber || !trxId) {
@@ -154,8 +154,7 @@ io.on('connection', (socket) => {
     socket.currentRoom = code;
     socket.emit('room_created', { code, slot: 0, players: room.players });
   });
-
-  socket.on('join_room', ({ playerId, playerName, code }) => {
+    socket.on('join_room', ({ playerId, playerName, code }) => {
     const cleanCode = String(code || '').trim();
     const room = rooms.get(cleanCode);
     if (!room) {
@@ -227,6 +226,7 @@ io.on('connection', (socket) => {
     }
   });
 });
+
 if (bot) {
   const isAdmin = (msgOrQuery) => {
     const chatId = msgOrQuery.chat ? msgOrQuery.chat.id : msgOrQuery.message.chat.id;
@@ -235,7 +235,7 @@ if (bot) {
 
   bot.onText(/^\/(start|help)$/, (msg) => {
     if (!isAdmin(msg)) {
-      return bot.sendMessage(msg.chat.id, '🇧🇩 স্বাগতম Chatga Adda (চাটগাঁ আড্ডা)-তে! ওয়েবসাইট ভিজিট করে ১০টি মজার গেম খেলুন।');
+      return bot.sendMessage(msg.chat.id, '🇧🇩 স্বাগতম Chatga Adda (চাটগাঁ আড্ডা)-তে! ওয়েবসাইট ভিজিট করে মজার গেম খেলুন।');
     }
     const helpText =
       `👑 *Chatga Adda (চাটগাঁ আড্ডা) — অ্যাডমিন কন্ট্রোল*\n` +
@@ -248,7 +248,7 @@ if (bot) {
       `🛠 *অ্যাডমিন কমান্ডসমূহ:*\n` +
       `• \`/setnumbers <bkash> <nagad> <rocket>\`\n` +
       `• \`/setpromo <site1> <url1> <site2> <url2>\`\n` +
-      `• \`/setsupport <whatsapp> <telegramUrl>\`\n` +
+      `• \`/setsupport <whatsappUrl> <telegramUrl>\`\n` +
       `• \`/notice <message>\` অথবা \`/notice off\`\n` +
       `• \`/addcoins <playerId> <amount>\`\n` +
       `• \`/stats\` — লাইভ প্লেয়ার ও অর্ডার স্ট্যাটাস`;
@@ -277,10 +277,10 @@ if (bot) {
 
   bot.onText(/^\/setsupport\s+(\S+)\s+(\S+)$/, (msg, match) => {
     if (!isAdmin(msg)) return;
-    siteConfig.whatsapp = match[1];
+    siteConfig.whatsappUrl = match[1];
     siteConfig.telegramUrl = match[2];
     io.emit('config_update', siteConfig);
-    bot.sendMessage(ADMIN_ID, `✅ সাপোর্ট লিংক আপডেট হয়েছে!\n• WhatsApp: ${siteConfig.whatsapp}\n• Telegram: ${siteConfig.telegramUrl}`);
+    bot.sendMessage(ADMIN_ID, `✅ সাপোর্ট লিংক আপডেট হয়েছে!\n• WhatsApp: ${siteConfig.whatsappUrl}\n• Telegram: ${siteConfig.telegramUrl}`);
   });
 
   bot.onText(/^\/notice\s+(.+)$/, (msg, match) => {
