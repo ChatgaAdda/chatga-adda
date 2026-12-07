@@ -206,7 +206,12 @@ body {
 .game-sub { font-size: 11px; color: #a7f3d0; margin-top: 3px; }
 
 /* Arena View */
-.arena-view { padding-bottom: 20px; }
+.arena-view {
+  min-height: 75vh;
+  width: 100%;
+  display: block;
+  padding-bottom: 24px;
+}
 .arena-top {
   display: flex;
   justify-content: space-between;
@@ -227,12 +232,15 @@ body {
   border-radius: 12px;
 }
 .arena-stage {
-  padding: 10px 8px;
+  min-height: 360px;
+  width: 100%;
+  padding: 12px 8px;
   display: flex;
   justify-content: center;
   align-items: center;
 }
 .arena-stage canvas {
+  display: block;
   border-radius: 16px;
   border: 3px solid var(--gold);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
