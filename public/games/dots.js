@@ -1,0 +1,177 @@
+window.GameModules = window.GameModules || {};
+
+window.GameModules.dots = {
+  init(api) {
+    this.api = api;
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = 330;
+    this.canvas.height = 330;
+    this.ctx = this.canvas.getContext('2d');
+    api.stage.appendChild(this.canvas);
+
+    api.controls.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:900; color:#fde047;">
+        <span id="dbP1">🔴 P1 Boxes: 0</span>
+        <span>ডটের মাঝখানে ট্যাপ করে ঘর দখল করুন</span>
+        <span id="dbP2">🔵 P2 Boxes: 0</span>
+      </div>
+    `;
+
+    this.n = 4; // 4x4 boxes (5x5 dots)
+    this.pad = 45;
+    this.gap = 60;
+    this.hLines = Array.from({ length: 5 }, () => Array(4).fill(false));
+    this.vLines = Array.from({ length: 4 }, () => Array(5).fill(false));
+    this.boxes = Array.from({ length: 4 }, () => Array(4).fill(-1));
+    this.scores = new Array(0, 0);
+    this.turn = 0;
+
+    this.canvas.onclick = (e) => this.handleClick(e);
+    this.updateUI();
+    this.draw();
+  },
+
+  updateUI() {
+    this.api.setTurn(`P${this.turn + 1} Turn`, this.turn === 0 ? '#ef4444' : '#3b82f6');
+    const s1 = document.getElementById('dbP1');
+    const s2 = document.getElementById('dbP2');
+    if (s1) s1.innerText = `🔴 P1 Boxes: ${this.scores[0]}`;
+    if (s2) s2.innerText = `🔵 P2 Boxes: ${this.scores[1]}`;
+  },
+
+  handleClick(e) {
+    if (this.api.mode === 'offline_bot' && this.turn === 1) return;
+    if (this.api.mode === 'online' && this.turn !== this.api.mySlot) return;
+
+    const rect = this.canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (330 / rect.width);
+    const y = (e.clientY - rect.top) * (330 / rect.height);
+
+    // Check horizontal lines
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 4; c++) {
+        const lx = this.pad + c * this.gap + this.gap / 2;
+        const ly = this.pad + r * this.gap;
+        if (!this.hLines[r][c] && Math.hypot(x - lx, y - ly) < 22) {
+          return this.claimLine('h', r, c);
+        }
+      }
+    }
+
+    // Check vertical lines
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 5; c++) {
+        const lx = this.pad + c * this.gap;
+        const ly = this.pad + r * this.gap + this.gap / 2;
+        if (!this.vLines[r][c] && Math.hypot(x - lx, y - ly) < 22) {
+          return this.claimLine('v', r, c);
+        }
+      }
+    }
+  },
+
+  claimLine(type, r, c) {
+    if (type === 'h') this.hLines[r][c] = true;
+    else this.vLines[r][c] = true;
+    SFX.move();
+
+    let scored = false;
+    for (let br = 0; br < 4; br++) {
+      for (let bc = 0; bc < 4; bc++) {
+        if (this.boxes[br][bc] === -1 &&
+            this.hLines[br][bc] && this.hLines[br + 1][bc] &&
+            this.vLines[br][bc] && this.vLines[br][bc + 1]) {
+          this.boxes[br][bc] = this.turn;
+          this.scores[this.turn] += 1;
+          scored = true;
+        }
+      }
+    }
+
+    if (scored) SFX.coin();
+    else this.turn = 1 - this.turn;
+
+    this.updateUI();
+    this.draw();
+    this.api.syncMove({ hLines: this.hLines, vLines: this.vLines, boxes: this.boxes, scores: this.scores, turn: this.turn });
+
+    if (this.scores[0] + this.scores[1] === 16) {
+      const win = this.scores[0] >= this.scores[1] ? 'P1 (রাউজান)' : 'P2 (চট্টগ্রাম)';
+      return this.api.onWin(win);
+    }
+
+    if (this.api.mode === 'offline_bot' && this.turn === 1) {
+      setTimeout(() => this.botMove(), 450);
+    }
+  },
+
+  botMove() {
+    const moves = [];
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) if (!this.hLines[r][c]) moves.push(['h', r, c]);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) if (!this.vLines[r][c]) moves.push(['v', r, c]);
+    if (moves.length > 0) {
+      const pick = moves[Math.floor(Math.random() * moves.length)];
+      this.claimLine(pick[0], pick[1], pick[2]);
+    }
+  },
+
+  onRemoteState(st) {
+    if (!st) return;
+    this.hLines = st.hLines;
+    this.vLines = st.vLines;
+    this.boxes = st.boxes;
+    this.scores = st.scores;
+    this.turn = st.turn;
+    this.updateUI();
+    this.draw();
+  },
+
+  draw() {
+    const ctx = this.ctx;
+    ctx.fillStyle = '#04130f';
+    ctx.fillRect(0, 0, 330, 330);
+
+    // Claimed Boxes
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (this.boxes[r][c] !== -1) {
+          ctx.fillStyle = this.boxes[r][c] === 0 ? 'rgba(239, 68, 68, 0.45)' : 'rgba(59, 130, 246, 0.45)';
+          ctx.fillRect(this.pad + c * this.gap + 4, this.pad + r * this.gap + 4, this.gap - 8, this.gap - 8);
+        }
+      }
+    }
+
+    // Lines
+    ctx.lineWidth = 5;
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 4; c++) {
+        ctx.strokeStyle = this.hLines[r][c] ? '#fde047' : 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.moveTo(this.pad + c * this.gap, this.pad + r * this.gap);
+        ctx.lineTo(this.pad + (c + 1) * this.gap, this.pad + r * this.gap);
+        ctx.stroke();
+      }
+    }
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 5; c++) {
+        ctx.strokeStyle = this.vLines[r][c] ? '#fde047' : 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.moveTo(this.pad + c * this.gap, this.pad + r * this.gap);
+        ctx.lineTo(this.pad + c * this.gap, this.pad + (r + 1) * this.gap);
+        ctx.stroke();
+      }
+    }
+
+    // Dots
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(this.pad + c * this.gap, this.pad + r * this.gap, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  },
+
+  destroy() {}
+};
