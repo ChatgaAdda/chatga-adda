@@ -23,20 +23,20 @@ window.GameModules.ludo = {
       [13,8],[12,8],[11,8],[10,8],[9,8],[8,9],[8,10],[8,11],[8,12],[8,13],[8,14],[7,14],[6,14],
       [6,13],[6,12],[6,11],[6,10],[6,9],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8],[0,7],[0,6]
     ];
-    this.starts =;
+    this.starts = new Array(0, 26);
     this.homes = [
       [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
       [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]]
     ];
-    this.safes =;
-    this.colors = ['#ef4444', '#eab308'];
-    this.names = ['P1 (রাউজান)', 'P2 (চট্টগ্রাম)'];
+    this.safes = new Array(0, 8, 13, 21, 26, 34, 39, 47);
+    this.colors = new Array('#ef4444', '#eab308');
+    this.names = new Array('P1 (রাউজান)', 'P2 (চট্টগ্রাম)');
 
     this.state = {
       turn: 0,
       dice: 0,
       rolled: false,
-      tokens: [[-1, -1, -1, -1], [-1, -1, -1, -1]]
+      tokens: [new Array(-1, -1, -1, -1), new Array(-1, -1, -1, -1)]
     };
 
     document.getElementById('ludoRollBtn').onclick = () => this.rollDice();
@@ -44,8 +44,7 @@ window.GameModules.ludo = {
     this.updateUI();
     this.draw();
   },
-
-  onRemoteState(st) {
+    onRemoteState(st) {
     this.state = st;
     this.updateUI();
     this.draw();
@@ -68,7 +67,6 @@ window.GameModules.ludo = {
     }
     if (this.api.mode === 'offline_bot' && this.state.turn === 1) return;
     if (this.state.rolled) return Core.toast('আগে বোর্ডের গুটি চালুন!');
-
     this.executeRoll();
   },
 
@@ -82,11 +80,14 @@ window.GameModules.ludo = {
     }
 
     const val = Math.floor(Math.random() * 6) + 1;
-    if (diceEl) diceEl.innerText = ['⚀','⚁','⚂','⚃','⚄','⚅'][val - 1];
+    const faces = new Array('⚀', '⚁', '⚂', '⚃', '⚄', '⚅');
+    if (diceEl) diceEl.innerText = faces[val - 1];
 
     this.state.dice = val;
     const myToks = this.state.tokens[this.state.turn];
-    const movable = myToks.map((pos, idx) => ((pos === -1 && val === 6) || (pos >= 0 && pos + val <= 56)) ? idx : -1).filter((i) => i !== -1);
+    const movable = myToks
+      .map((pos, idx) => ((pos === -1 && val === 6) || (pos >= 0 && pos + val <= 56)) ? idx : -1)
+      .filter((i) => i !== -1);
 
     if (movable.length === 0) {
       this.updateUI();
@@ -109,22 +110,18 @@ window.GameModules.ludo = {
     this.api.syncMove(this.state);
 
     if (this.api.mode === 'offline_bot' && this.state.turn === 1) {
-      setTimeout(() => {
-        const pick = movable[0];
-        this.moveToken(1, pick);
-      }, 700);
+      setTimeout(() => this.moveToken(1, movable[0]), 700);
     }
   },
 
   getCoord(pIdx, step) {
     if (step === -1) return null;
-    if (step === 56) return;
+    if (step === 56) return new Array(7, 7);
     if (step >= 50) return this.homes[pIdx][step - 50];
     const gIdx = (this.starts[pIdx] + step) % 52;
     return this.path[gIdx];
   },
-
-  handleClick(e) {
+    handleClick(e) {
     if (!this.state.rolled) return;
     if (this.api.mode === 'online' && this.state.turn !== this.api.mySlot) return;
     if (this.api.mode === 'offline_bot' && this.state.turn === 1) return;
@@ -146,9 +143,9 @@ window.GameModules.ludo = {
         cx = baseOffsets[p][i][0] * s;
         cy = baseOffsets[p][i][1] * s;
       } else {
-        const [gx, gy] = this.getCoord(p, step);
-        cx = gx * s + s / 2;
-        cy = gy * s + s / 2;
+        const coord = this.getCoord(p, step);
+        cx = coord[0] * s + s / 2;
+        cy = coord[1] * s + s / 2;
       }
       if (Math.hypot(x - cx, y - cy) < 22) {
         if ((step === -1 && this.state.dice === 6) || (step >= 0 && step + this.state.dice <= 56)) {
@@ -195,9 +192,7 @@ window.GameModules.ludo = {
       return this.api.onWin(this.names[p]);
     }
 
-    if (!extraTurn) {
-      this.state.turn = 1 - this.state.turn;
-    }
+    if (!extraTurn) this.state.turn = 1 - this.state.turn;
     this.updateUI();
     this.api.syncMove(this.state);
 
@@ -219,13 +214,9 @@ window.GameModules.ludo = {
       { x: 0, y: 9 * s, c: '#2563eb', lbl: 'কক্সবাজার' }
     ];
     corners.forEach((h) => {
-      ctx.fillStyle = h.c;
-      ctx.fillRect(h.x, h.y, 6 * s, 6 * s);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(h.x + s, h.y + s, 4 * s, 4 * s);
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'center';
+      ctx.fillStyle = h.c; ctx.fillRect(h.x, h.y, 6 * s, 6 * s);
+      ctx.fillStyle = '#fff'; ctx.fillRect(h.x + s, h.y + s, 4 * s, 4 * s);
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(h.lbl, h.x + 3 * s, h.y + 5.65 * s);
     });
 
@@ -237,26 +228,19 @@ window.GameModules.ludo = {
     }
 
     this.safes.forEach((idx) => {
-      const [gx, gy] = this.path[idx];
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(gx * s, gy * s, s, s);
-      ctx.fillStyle = '#475569';
-      ctx.font = '12px sans-serif';
-      ctx.fillText('★', gx * s + s / 2, gy * s + 16);
+      const cell = this.path[idx];
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(cell[0] * s, cell[1] * s, s, s);
+      ctx.fillStyle = '#475569'; ctx.font = '12px sans-serif'; ctx.fillText('★', cell[0] * s + s / 2, cell[1] * s + 16);
     });
 
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.8;
     for (let i = 0; i <= 15; i++) {
       ctx.beginPath(); ctx.moveTo(i * s, 0); ctx.lineTo(i * s, 360); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i * s); ctx.lineTo(360, i * s); ctx.stroke();
     }
 
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(6 * s, 6 * s, 3 * s, 3 * s);
-    ctx.fillStyle = '#000';
-    ctx.font = '22px sans-serif';
-    ctx.fillText('👑', 7.5 * s, 7.85 * s);
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(6 * s, 6 * s, 3 * s, 3 * s);
+    ctx.fillStyle = '#000'; ctx.font = '22px sans-serif'; ctx.fillText('👑', 7.5 * s, 7.85 * s);
 
     const baseOffsets = [
       [[1.8,1.8],[4.2,1.8],[1.8,4.2],[4.2,4.2]],
@@ -265,29 +249,13 @@ window.GameModules.ludo = {
     for (let p = 0; p < 2; p++) {
       this.state.tokens[p].forEach((step, idx) => {
         let cx, cy;
-        if (step === -1) {
-          cx = baseOffsets[p][idx][0] * s;
-          cy = baseOffsets[p][idx][1] * s;
-        } else {
-          const [gx, gy] = this.getCoord(p, step);
-          cx = gx * s + s / 2;
-          cy = gy * s + s / 2;
-        }
-        ctx.save();
-        ctx.shadowColor = 'rgba(0,0,0,0.45)';
-        ctx.shadowBlur = 4;
-        ctx.shadowOffsetY = 3;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 9.5, 0, Math.PI * 2);
-        ctx.fillStyle = this.colors[p];
-        ctx.fill();
-        ctx.lineWidth = (this.state.rolled && this.state.turn === p) ? 3 : 1.5;
-        ctx.strokeStyle = '#ffffff';
-        ctx.stroke();
-        ctx.restore();
+        if (step === -1) { cx = baseOffsets[p][idx][0] * s; cy = baseOffsets[p][idx][1] * s; }
+        else { const coord = this.getCoord(p, step); cx = coord[0] * s + s / 2; cy = coord[1] * s + s / 2; }
+        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 3;
+        ctx.beginPath(); ctx.arc(cx, cy, 9.5, 0, Math.PI * 2); ctx.fillStyle = this.colors[p]; ctx.fill();
+        ctx.lineWidth = (this.state.rolled && this.state.turn === p) ? 3 : 1.5; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.restore();
       });
     }
   },
-
   destroy() {}
 };
