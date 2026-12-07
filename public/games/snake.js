@@ -3,136 +3,110 @@ window.GameModules = window.GameModules || {};
 window.GameModules.snake = {
   init(api) {
     this.api = api;
+    api.controls.innerHTML = '';
     api.stage.innerHTML = `
-      <div style="background:#334155; padding:14px; border-radius:20px; border:3px solid #64748b; box-shadow:0 10px 25px rgba(0,0,0,0.6);">
-        <div style="text-align:center; font-size:11px; font-weight:900; color:#cbd5e1; letter-spacing:2px; margin-bottom:6px;">NOKIA 3310 • CHATGA EDITION</div>
-        <canvas id="nokiaCanvas" width="300" height="300" style="background:#9BBC0F; border:4px solid #0f380f; border-radius:6px; display:block;"></canvas>
+      <div style="width:100%; max-width:340px; margin:0 auto; text-align:center;">
+        <div style="transform:rotate(180deg); margin-bottom:8px; background:#0f172a; padding:6px; border-radius:14px; border:1px solid #ef4444;">
+          <div style="font-size:11px; font-weight:800; color:#fca5a5; margin-bottom:4px;">🔴 P2 (রাঙ্গুনিয়া): <span id="snS1">0</span></div>
+          <div style="display:grid; grid-template-columns:repeat(3, 52px); gap:4px; justify-content:center;">
+            <div></div><button class="btn-dark" style="padding:8px; font-size:16px;" ontouchstart="GameModules.snake.dir(1,0,-1)" onclick="GameModules.snake.dir(1,0,-1)">⬆️</button><div></div>
+            <button class="btn-dark" style="padding:8px; font-size:16px;" ontouchstart="GameModules.snake.dir(1,-1,0)" onclick="GameModules.snake.dir(1,-1,0)">⬅️</button>
+            <button class="btn-dark" style="padding:8px; font-size:16px;" ontouchstart="GameModules.snake.dir(1,0,1)" onclick="GameModules.snake.dir(1,0,1)">⬇️</button>
+            <button class="btn-dark" style="padding:8px; font-size:16px;" ontouchstart="GameModules.snake.dir(1,1,0)" onclick="GameModules.snake.dir(1,1,0)">➡️</button>
+          </div>
+        </div>
+        <div style="background:#334155; padding:8px; border-radius:14px; border:2px solid #64748b;">
+          <canvas id="nokiaCanvas" width="280" height="280" style="background:#9BBC0F; border:3px solid #0f380f; display:block; margin:0 auto;"></canvas>
+        </div>
+        <div style="margin-top:8px; background:#0f172a; padding:6px; border-radius:14px; border:1px solid #22c55e;">
+          <div style="font-size:11px; font-weight:800; color:#86efac; margin-bottom:4px;">🟢 P1 (রাউজান): <span id="snS0">0</span></div>
+          <div style="display:grid; grid-template-columns:repeat(3, 52px); gap:4px; justify-content:center;">
+            <div></div><button class="btn-dark" style="padding:8px; font-size:16px;" ontouchstart="GameModules.snake.dir(0,0,-1)" onclick="GameModules.snake.dir(0,0,-1)">⬆️</button><div></div>
+            <button class="btn-dark" style="padding:8px; font-size:16px;" ontouchstart="GameModules.snake.dir(0,-1,0)" onclick="GameModules.snake.dir(0,-1,0)">⬅️</button>
+            <button class="btn-dark" style="padding:8px; font-size:16px;" ontouchstart="GameModules.snake.dir(0,0,1)" onclick="GameModules.snake.dir(0,0,1)">⬇️</button>
+            <button class="btn-dark" style="padding:8px; font-size:16px;" ontouchstart="GameModules.snake.dir(0,1,0)" onclick="GameModules.snake.dir(0,1,0)">➡️</button>
+          </div>
+        </div>
       </div>
     `;
-    this.canvas = document.getElementById('nokiaCanvas');
+        this.canvas = document.getElementById('nokiaCanvas');
     this.ctx = this.canvas.getContext('2d');
-
-    api.controls.innerHTML = `
-      <div style="display:flex; justify-content:space-between; font-weight:900; font-size:13px; color:#fde047; margin-bottom:8px;">
-        <span id="snP1Score">P1 Score: 0</span>
-        <span id="snTurnInfo">P1 Playing</span>
-        <span id="snP2Score">P2 Score: 0</span>
-      </div>
-      <div style="display:grid; grid-template-columns:repeat(3, 64px); gap:6px; justify-content:center;">
-        <div></div><button class="btn-dark" style="padding:12px; font-size:18px; border-radius:10px;" onclick="GameModules.snake.setDir(0,-1)">⬆️</button><div></div>
-        <button class="btn-dark" style="padding:12px; font-size:18px; border-radius:10px;" onclick="GameModules.snake.setDir(-1,0)">⬅️</button>
-        <button class="btn-dark" style="padding:12px; font-size:18px; border-radius:10px;" onclick="GameModules.snake.setDir(0,1)">⬇️</button>
-        <button class="btn-dark" style="padding:12px; font-size:18px; border-radius:10px;" onclick="GameModules.snake.setDir(1,0)">➡️</button>
-      </div>
-    `;
-
     this.grid = 20;
-    this.tile = 15;
-    this.scores = new Array(0, 0);
-    this.curPlayer = 0;
-    this.keyHandler = (e) => {
-      if (e.key === 'ArrowUp') this.setDir(0, -1);
-      if (e.key === 'ArrowDown') this.setDir(0, 1);
-      if (e.key === 'ArrowLeft') this.setDir(-1, 0);
-      if (e.key === 'ArrowRight') this.setDir(1, 0);
-    };
-    window.addEventListener('keydown', this.keyHandler);
-    this.startRound(0);
-  },
-    startRound(pIdx) {
-    this.curPlayer = pIdx;
-    this.snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
-    this.dir = { x: 1, y: 0 };
-    this.nextDir = { x: 1, y: 0 };
-    this.spawnFood();
-    this.api.setTurn(`P${pIdx + 1} Turn`, pIdx === 0 ? '#15803d' : '#dc2626');
-    const infoEl = document.getElementById('snTurnInfo');
-    if (infoEl) infoEl.innerText = `P${pIdx + 1} Playing`;
-    clearInterval(this.timer);
+    this.tile = 14;
+    this.snakes = [
+      { body: [{x:5,y:15},{x:4,y:15},{x:3,y:15}], d: {x:1,y:0}, nd: {x:1,y:0}, score: 0, alive: true },
+      { body: [{x:14,y:4},{x:15,y:4},{x:16,y:4}], d: {x:-1,y:0}, nd: {x:-1,y:0}, score: 0, alive: true }
+    ];
+    this.food = { x: 10, y: 10 };
+    this.api.setTurn('Dual Battle!', '#15803d');
     this.draw();
-    this.timer = setInterval(() => this.tick(), 145);
+    this.timer = setInterval(() => this.tick(), 170);
   },
 
-  spawnFood() {
-    this.food = { x: Math.floor(Math.random() * this.grid), y: Math.floor(Math.random() * this.grid) };
-  },
-
-  setDir(dx, dy) {
-    if (this.dir.x + dx === 0 && this.dir.y + dy === 0) return;
+  dir(pIdx, dx, dy) {
+    const s = this.snakes[pIdx];
+    if (!s || !s.alive) return;
+    if (s.d.x + dx === 0 && s.d.y + dy === 0) return;
     SFX.click();
-    this.nextDir = { x: dx, y: dy };
+    s.nd = { x: dx, y: dy };
   },
 
   tick() {
-    this.dir = this.nextDir;
-    const head = { x: this.snake[0].x + this.dir.x, y: this.snake[0].y + this.dir.y };
-
-    if (head.x < 0 || head.x >= this.grid || head.y < 0 || head.y >= this.grid ||
-        this.snake.some((s) => s.x === head.x && s.y === head.y)) {
-      SFX.capture();
-      clearInterval(this.timer);
-      if (this.curPlayer === 0) {
-        if (this.api.mode === 'offline_bot') {
-          this.scores[1] = Math.max(10, this.scores[0] + (Math.random() > 0.5 ? 10 : -10));
-          document.getElementById('snP2Score').innerText = `Bot Score: ${this.scores[1]}`;
-          return this.finishBattle();
-        }
-        Core.toast('🐍 P1 আউট! এবার P2-এর পালা!');
-        setTimeout(() => this.startRound(1), 1100);
-      } else {
-        this.finishBattle();
-      }
-      return;
+    if (this.api.mode === 'offline_bot' && this.snakes[1].alive) {
+      const b = this.snakes[1], h = b.body[0];
+      if (h.x < this.food.x && b.d.x !== -1) b.nd = {x:1,y:0};
+      else if (h.x > this.food.x && b.d.x !== 1) b.nd = {x:-1,y:0};
+      else if (h.y < this.food.y && b.d.y !== -1) b.nd = {x:0,y:1};
+      else if (h.y > this.food.y && b.d.y !== 1) b.nd = {x:0,y:-1};
     }
 
-    this.snake.unshift(head);
-    if (head.x === this.food.x && head.y === this.food.y) {
-      SFX.coin();
-      this.scores[this.curPlayer] += 10;
-      document.getElementById(`snP${this.curPlayer + 1}Score`).innerText = `P${this.curPlayer + 1} Score: ${this.scores[this.curPlayer]}`;
-      this.api.syncMove({ scores: this.scores });
-      this.spawnFood();
-    } else {
-      this.snake.pop();
+    for (let i = 0; i < 2; i++) {
+      const s = this.snakes[i];
+      if (!s.alive) continue;
+      s.d = s.nd;
+      const head = { x: s.body[0].x + s.d.x, y: s.body[0].y + s.d.y };
+      const hitSelf = s.body.some((seg) => seg.x === head.x && seg.y === head.y);
+      const hitOther = this.snakes[1 - i].body.some((seg) => seg.x === head.x && seg.y === head.y);
+
+      if (head.x < 0 || head.x >= this.grid || head.y < 0 || head.y >= this.grid || hitSelf || hitOther) {
+        s.alive = false;
+        SFX.capture();
+        clearInterval(this.timer);
+        const win = i === 0 ? 'P2 (রাঙ্গুনিয়া)' : 'P1 (রাউজান)';
+        return this.api.onWin(win);
+      }
+
+      s.body.unshift(head);
+      if (head.x === this.food.x && head.y === this.food.y) {
+        SFX.coin();
+        s.score += 10;
+        document.getElementById('snS' + i).innerText = s.score;
+        this.food = { x: Math.floor(Math.random() * this.grid), y: Math.floor(Math.random() * this.grid) };
+      } else {
+        s.body.pop();
+      }
     }
     this.draw();
   },
 
-  onRemoteState(st) {
-    if (st && st.scores) {
-      this.scores = st.scores;
-      document.getElementById('snP1Score').innerText = `P1 Score: ${this.scores[0]}`;
-      document.getElementById('snP2Score').innerText = `P2 Score: ${this.scores[1]}`;
-    }
-  },
-
-  finishBattle() {
-    const winLabel = this.scores[0] >= this.scores[1] ? 'P1 (রাউজান)' : 'P2 (চট্টগ্রাম)';
-    this.api.onWin(winLabel);
-  },
+  onRemoteState() {},
 
   draw() {
     const ctx = this.ctx;
     ctx.fillStyle = '#9BBC0F';
-    ctx.fillRect(0, 0, 300, 300);
-
-    ctx.strokeStyle = 'rgba(15, 56, 15, 0.12)';
-    for (let i = 0; i <= 300; i += this.tile) {
-      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 300); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(300, i); ctx.stroke();
-    }
-
+    ctx.fillRect(0, 0, 280, 280);
     ctx.fillStyle = '#0f380f';
     ctx.fillRect(this.food.x * this.tile + 2, this.food.y * this.tile + 2, this.tile - 4, this.tile - 4);
 
-    this.snake.forEach((seg, i) => {
-      ctx.fillStyle = i === 0 ? '#0f380f' : '#306230';
-      ctx.fillRect(seg.x * this.tile + 1, seg.y * this.tile + 1, this.tile - 2, this.tile - 2);
+    this.snakes.forEach((s, pIdx) => {
+      s.body.forEach((seg, idx) => {
+        ctx.fillStyle = pIdx === 0 ? (idx === 0 ? '#0f380f' : '#306230') : (idx === 0 ? '#7f1d1d' : '#991b1b');
+        ctx.fillRect(seg.x * this.tile + 1, seg.y * this.tile + 1, this.tile - 2, this.tile - 2);
+      });
     });
   },
 
   destroy() {
     clearInterval(this.timer);
-    window.removeEventListener('keydown', this.keyHandler);
   }
 };
