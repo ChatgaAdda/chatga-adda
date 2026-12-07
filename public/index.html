@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Chatga Adda (চাটগাঁ আড্ডা) — 10-in-1 Multiplayer Game Hub</title>
+  <title>Chatga Adda (চাটগাঁ আড্ডা) — 12-in-1 Multiplayer Game Hub</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
   <!-- Live Scrolling Notice Ticker -->
   <div id="noticeBar" class="notice-bar">
-    <div id="noticeText" class="notice-scroll">🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ১০টি গেম খেলুন অফলাইন ও অনলাইনে!</div>
+    <div id="noticeText" class="notice-scroll">🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ১২টি গেম খেলুন অফলাইন ও অনলাইনে!</div>
   </div>
 
   <!-- Top Header -->
@@ -49,28 +49,28 @@
 
     <!-- Partner Promotions Banner -->
     <section class="promo-grid">
-      <a id="promo1Link" href="https://shykatmart.com" target="_blank" class="promo-card promo-emerald">
+      <a id="promo1Link" href="https://shykatmart.com" target="_blank" rel="noopener noreferrer" class="promo-card promo-emerald">
         <div class="promo-title">🛍 <span id="promo1Title">ShykatMart.com</span></div>
         <div class="promo-desc">সেরা দামে অনলাইন শপিং করুন ➔</div>
       </a>
-      <a id="promo2Link" href="https://diamondshopbd.com" target="_blank" class="promo-card promo-royal">
+      <a id="promo2Link" href="https://diamondshopbd.com" target="_blank" rel="noopener noreferrer" class="promo-card promo-royal">
         <div class="promo-title">💎 <span id="promo2Title">DiamondShopBD.com</span></div>
         <div class="promo-desc">ইনস্ট্যান্ট গেম টপ-আপ ২৪/৭ ➔</div>
       </a>
     </section>
 
-    <!-- 10-in-1 Games Grid -->
-    <div class="section-heading">🎮 ১০-ইন-১ গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)</div>
+    <!-- 12-in-1 Games Grid -->
+    <div class="section-heading">🎮 ১২-ইন-১ গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)</div>
     <section id="gamesGrid" class="games-grid"></section>
 
     <!-- Footer Support Links -->
     <footer class="hub-footer">
       <div class="footer-title">🎧 ২৪/৭ কাস্টমার সাপোর্ট (চাটগাঁ আড্ডা)</div>
       <div class="support-row">
-        <a id="waFooterLink" href="https://wa.me" target="_blank" rel="noopener noreferrer" class="sup-btn sup-wa">
+        <a id="waFooterLink" href="https://whatsapp.com" target="_blank" rel="noopener noreferrer" class="sup-btn sup-wa">
           📞 WhatsApp: <span id="waNumberText">01871682222</span>
         </a>
-        <a id="tgFooterLink" href="https://t.me/ShykatAllinOneBot" target="_blank" class="sup-btn sup-tg">
+        <a id="tgFooterLink" href="https://t.me/ShykatAllinOneBot" target="_blank" rel="noopener noreferrer" class="sup-btn sup-tg">
           ✈ Telegram Support
         </a>
       </div>
@@ -95,8 +95,7 @@
 
   <!-- Floating 24/7 Support Button -->
   <div class="floating-support" onclick="Core.openModal('supportModal')">🎧</div>
-
-  <!-- Modal 1: Dual Mode Selector -->
+    <!-- Modal 1: Dual Mode Selector -->
   <div id="modeModal" class="modal hidden">
     <div class="modal-box">
       <h3 id="modeGameName" class="modal-title">🎮 গেম মোড নির্বাচন করুন</h3>
@@ -176,8 +175,8 @@
     <div class="modal-box">
       <h3 class="modal-title">🎧 ২৪/৭ কাস্টমার সাপোর্ট</h3>
       <p class="modal-sub">কয়েন ক্রয় বা যেকোনো সাহায্যের জন্য সরাসরি যোগাযোগ করুন:</p>
-      <a id="waModalLink" href="https://wa.me" target="_blank" rel="noopener noreferrer" class="btn-emerald full-btn link-btn">📞 WhatsApp (<span id="waModalText">01871682222</span>)</a>
-      <a id="tgModalLink" href="https://t.me/ShykatAllinOneBot" target="_blank" class="btn-royal full-btn link-btn">✈ Telegram Support</a>
+      <a id="waModalLink" href="https://whatsapp.com" target="_blank" rel="noopener noreferrer" class="btn-emerald full-btn link-btn">📞 WhatsApp (<span id="waModalText">01871682222</span>)</a>
+      <a id="tgModalLink" href="https://t.me/ShykatAllinOneBot" target="_blank" rel="noopener noreferrer" class="btn-royal full-btn link-btn">✈ Telegram Official Support</a>
       <button class="btn-dark full-btn" onclick="Core.closeModal('supportModal')">বন্ধ করুন</button>
     </div>
   </div>
@@ -185,7 +184,7 @@
   <!-- Toast Notification -->
   <div id="toastBox" class="toast hidden"></div>
 
-  <!-- Core & All 10 Game Modules -->
+  <!-- Core & All 12 Game Modules -->
   <script src="/core.js"></script>
   <script src="/games/ludo.js"></script>
   <script src="/games/snake.js"></script>
@@ -197,5 +196,7 @@
   <script src="/games/dots.js"></script>
   <script src="/games/tictactoe.js"></script>
   <script src="/games/sumo.js"></script>
+  <script src="/games/bounce.js"></script>
+  <script src="/games/spaceimpact.js"></script>
 </body>
 </html>
