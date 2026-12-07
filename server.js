@@ -1,0 +1,363 @@
+const express = require('express');
+const http = require('http');
+const path = require('path');
+const { Server } = require('socket.io');
+const TelegramBot = require('node-telegram-bot-api');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: '*' } });
+
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+const PORT = process.env.PORT || 3000;
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const ADMIN_ID = String(process.env.ADMIN_CHAT_ID || '7086003511');
+
+const siteConfig = {
+  bkash: '01609471814',
+  nagad: '01607518848',
+  rocket: '016075188487',
+  promo1Name: 'ShykatMart.com',
+  promo1Url: 'https://shykatmart.com',
+  promo2Name: 'DiamondShopBD.com',
+  promo2Url: 'https://diamondshopbd.com',
+  whatsapp: '01871682222',
+  telegramUrl: 'https://t.me/ShykatAllinOneBot',
+  notice: '🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ১০টি গেম খেলুন অফলাইন ও অনলাইনে!'
+};
+
+const players = new Map();
+const onlineSockets = new Map();
+const rooms = new Map();
+const orders = new Map();
+let orderSeq = 1001;
+let totalApprovedOrders = 0;
+
+let bot = null;
+if (BOT_TOKEN) {
+  bot = new TelegramBot(BOT_TOKEN, { polling: true });
+  bot.on('polling_error', (err) => console.error('TG Polling Error:', err.message));
+}
+
+function getOrCreatePlayer(playerId, name) {
+  if (!players.has(playerId)) {
+    players.set(playerId, {
+      id: playerId,
+      name: name || 'Chittagong Star',
+      coins: 500,
+      wins: 0
+    });
+  } else if (name) {
+    players.get(playerId).name = name;
+  }
+  return players.get(playerId);
+}
+
+app.get('/api/config', (req, res) => {
+  res.json(siteConfig);
+});
+
+app.post('/api/order', (req, res) => {
+  const { playerId, playerName, coins, price, method, senderNumber, trxId } = req.body;
+  if (!playerId || !coins || !method || !senderNumber || !trxId) {
+    return res.status(400).json({ ok: false, message: 'সব তথ্য সঠিকভাবে পূরণ করুন!' });
+  }
+  const cleanTrx = String(trxId).trim().toUpperCase();
+  for (const ord of orders.values()) {
+    if (ord.trxId === cleanTrx) {
+      return res.status(400).json({ ok: false, message: 'এই TrxID ইতিপূর্বে ব্যবহার করা হয়েছে!' });
+    }
+  }
+
+  getOrCreatePlayer(playerId, playerName);
+  const orderId = String(orderSeq++);
+  const orderObj = {
+    id: orderId,
+    playerId,
+    playerName: playerName || playerId,
+    coins: Number(coins),
+    price: Number(price),
+    method,
+    senderNumber: String(senderNumber).trim(),
+    trxId: cleanTrx,
+    status: 'Pending',
+    createdAt: new Date().toLocaleString('en-BD', { timeZone: 'Asia/Dhaka' })
+  };
+  orders.set(orderId, orderObj);
+
+  if (bot && ADMIN_ID) {
+    const msg =
+      `💰 *নতুন কয়েন পেমেন্ট রিকোয়েস্ট (#${orderId})*\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `👤 প্লেয়ার: *${orderObj.playerName}* (\`${orderObj.playerId}\`)\n` +
+      `🪙 প্যাকেজ: *${orderObj.coins} Coins* (${orderObj.price} BDT)\n` +
+      `💳 মাধ্যম: *${orderObj.method}*\n` +
+      `📱 প্রেরক নম্বর: \`${orderObj.senderNumber}\`\n` +
+      `🧾 TrxID: \`${orderObj.trxId}\`\n` +
+      `🕒 সময়: ${orderObj.createdAt}`;
+
+    bot.sendMessage(ADMIN_ID, msg, {
+      parse_mode: 'Markdown',
+      reply_markup: {
+        inline_keyboard: [[
+          { text: '✅ Approve Coins', callback_data: `approve_${orderId}` },
+          { text: '❌ Reject', callback_data: `reject_${orderId}` }
+        ]]
+      }
+    }).catch((e) => console.error('TG Send Error:', e.message));
+  }
+
+  res.json({ ok: true, message: 'পেমেন্ট রিকোয়েস্ট পাঠানো হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলেই কয়েন যোগ হয়ে যাবে।' });
+});
+
+io.on('connection', (socket) => {
+  socket.on('register_player', ({ playerId, name }) => {
+    if (!playerId) return;
+    const p = getOrCreatePlayer(playerId, name);
+    onlineSockets.set(playerId, socket.id);
+    socket.playerId = playerId;
+    socket.emit('player_sync', p);
+    socket.emit('config_update', siteConfig);
+    io.emit('online_count', onlineSockets.size);
+  });
+
+  socket.on('update_profile', ({ playerId, name }) => {
+    if (!playerId || !name) return;
+    const p = getOrCreatePlayer(playerId, name.trim());
+    socket.emit('player_sync', p);
+  });
+
+  socket.on('create_room', ({ playerId, playerName, gameId }) => {
+    const p = getOrCreatePlayer(playerId, playerName);
+    if (p.coins < 50) {
+      return socket.emit('room_error', 'অনলাইন রুম তৈরি করতে কমপক্ষে ৫০ কয়েন লাগবে!');
+    }
+    p.coins -= 50;
+    socket.emit('player_sync', p);
+
+    let code;
+    do {
+      code = String(Math.floor(1000 + Math.random() * 9000));
+    } while (rooms.has(code));
+
+    const room = {
+      code,
+      gameId,
+      entryFee: 50,
+      players: [{ id: playerId, name: p.name, slot: 0, socketId: socket.id }],
+      state: null
+    };
+    rooms.set(code, room);
+    socket.join(code);
+    socket.currentRoom = code;
+    socket.emit('room_created', { code, slot: 0, players: room.players });
+  });
+
+  socket.on('join_room', ({ playerId, playerName, code }) => {
+    const cleanCode = String(code || '').trim();
+    const room = rooms.get(cleanCode);
+    if (!room) {
+      return socket.emit('room_error', 'ভুল রুম কোড! সঠিক ৪ ডিজিটের কোড দিন।');
+    }
+    const existing = room.players.find((pl) => pl.id === playerId);
+    if (existing) {
+      existing.socketId = socket.id;
+      socket.join(cleanCode);
+      socket.currentRoom = cleanCode;
+      return socket.emit('room_joined', {
+        code: cleanCode,
+        gameId: room.gameId,
+        slot: existing.slot,
+        players: room.players,
+        state: room.state
+      });
+    }
+    if (room.players.length >= 2) {
+      return socket.emit('room_error', 'এই রুমটি ইতিমধ্যে পূর্ণ হয়ে গেছে!');
+    }
+
+    const p = getOrCreatePlayer(playerId, playerName);
+    if (p.coins < room.entryFee) {
+      return socket.emit('room_error', `রুমে জয়েন করতে ${room.entryFee} কয়েন প্রয়োজন!`);
+    }
+    p.coins -= room.entryFee;
+    socket.emit('player_sync', p);
+
+    const slot = room.players.length;
+    room.players.push({ id: playerId, name: p.name, slot, socketId: socket.id });
+    socket.join(cleanCode);
+    socket.currentRoom = cleanCode;
+
+    io.to(cleanCode).emit('room_joined', {
+      code: cleanCode,
+      gameId: room.gameId,
+      slot,
+      players: room.players,
+      state: room.state
+    });
+  });
+
+  socket.on('game_move', ({ code, state }) => {
+    const room = rooms.get(code);
+    if (!room) return;
+    room.state = state;
+    socket.to(code).emit('remote_move', state);
+  });
+
+  socket.on('claim_win', ({ playerId, code }) => {
+    const p = players.get(playerId);
+    if (!p) return;
+    p.wins += 1;
+    if (code && rooms.has(code)) {
+      const room = rooms.get(code);
+      if (!room.rewarded) {
+        room.rewarded = true;
+        p.coins += room.entryFee * 2;
+      }
+    }
+    socket.emit('player_sync', p);
+  });
+
+  socket.on('disconnect', () => {
+    if (socket.playerId && onlineSockets.get(socket.playerId) === socket.id) {
+      onlineSockets.delete(socket.playerId);
+      io.emit('online_count', onlineSockets.size);
+    }
+  });
+});
+if (bot) {
+  const isAdmin = (msgOrQuery) => {
+    const chatId = msgOrQuery.chat ? msgOrQuery.chat.id : msgOrQuery.message.chat.id;
+    return String(chatId) === ADMIN_ID;
+  };
+
+  bot.onText(/^\/(start|help)$/, (msg) => {
+    if (!isAdmin(msg)) {
+      return bot.sendMessage(msg.chat.id, '🇧🇩 স্বাগতম Chatga Adda (চাটগাঁ আড্ডা)-তে! ওয়েবসাইট ভিজিট করে ১০টি মজার গেম খেলুন।');
+    }
+    const helpText =
+      `👑 *Chatga Adda (চাটগাঁ আড্ডা) — অ্যাডমিন কন্ট্রোল*\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `💳 *বর্তমান পেমেন্ট নম্বর:*\n` +
+      `• bKash: \`${siteConfig.bkash}\`\n` +
+      `• Nagad: \`${siteConfig.nagad}\`\n` +
+      `• Rocket: \`${siteConfig.rocket}\`\n\n` +
+      `📢 *লাইভ নোটিশ:* ${siteConfig.notice}\n\n` +
+      `🛠 *অ্যাডমিন কমান্ডসমূহ:*\n` +
+      `• \`/setnumbers <bkash> <nagad> <rocket>\`\n` +
+      `• \`/setpromo <site1> <url1> <site2> <url2>\`\n` +
+      `• \`/setsupport <whatsapp> <telegramUrl>\`\n` +
+      `• \`/notice <message>\` অথবা \`/notice off\`\n` +
+      `• \`/addcoins <playerId> <amount>\`\n` +
+      `• \`/stats\` — লাইভ প্লেয়ার ও অর্ডার স্ট্যাটাস`;
+
+    bot.sendMessage(ADMIN_ID, helpText, { parse_mode: 'Markdown' });
+  });
+
+  bot.onText(/^\/setnumbers\s+(\S+)\s+(\S+)\s+(\S+)$/, (msg, match) => {
+    if (!isAdmin(msg)) return;
+    siteConfig.bkash = match[1];
+    siteConfig.nagad = match[2];
+    siteConfig.rocket = match[3];
+    io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, `✅ পেমেন্ট নম্বর আপডেট হয়েছে!\n• bKash: ${siteConfig.bkash}\n• Nagad: ${siteConfig.nagad}\n• Rocket: ${siteConfig.rocket}`);
+  });
+
+  bot.onText(/^\/setpromo\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$/, (msg, match) => {
+    if (!isAdmin(msg)) return;
+    siteConfig.promo1Name = match[1];
+    siteConfig.promo1Url = match[2];
+    siteConfig.promo2Name = match[3];
+    siteConfig.promo2Url = match[4];
+    io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, `✅ পার্টনার প্রমোশন ব্যানার আপডেট হয়েছে!`);
+  });
+
+  bot.onText(/^\/setsupport\s+(\S+)\s+(\S+)$/, (msg, match) => {
+    if (!isAdmin(msg)) return;
+    siteConfig.whatsapp = match[1];
+    siteConfig.telegramUrl = match[2];
+    io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, `✅ সাপোর্ট লিংক আপডেট হয়েছে!\n• WhatsApp: ${siteConfig.whatsapp}\n• Telegram: ${siteConfig.telegramUrl}`);
+  });
+
+  bot.onText(/^\/notice\s+(.+)$/, (msg, match) => {
+    if (!isAdmin(msg)) return;
+    const text = match[1].trim();
+    siteConfig.notice = text.toLowerCase() === 'off' ? '' : text;
+    io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, siteConfig.notice ? `✅ লাইভ নোটিশ আপডেট হয়েছে:\n"${siteConfig.notice}"` : '🔕 লাইভ নোটিশ বন্ধ করা হয়েছে।');
+  });
+
+  bot.onText(/^\/addcoins\s+(\S+)\s+(-?\d+)$/, (msg, match) => {
+    if (!isAdmin(msg)) return;
+    const pid = match[1].trim().toUpperCase();
+    const amt = Number(match[2]);
+    const p = getOrCreatePlayer(pid);
+    p.coins = Math.max(0, p.coins + amt);
+    const sid = onlineSockets.get(pid);
+    if (sid) {
+      io.to(sid).emit('player_sync', p);
+      if (amt > 0) {
+        io.to(sid).emit('coins_approved', { coins: amt, total: p.coins });
+      }
+    }
+    bot.sendMessage(ADMIN_ID, `✅ \`${pid}\` এর ব্যালেন্স আপডেট হয়েছে! বর্তমান ব্যালেন্স: *${p.coins} Coins*`, { parse_mode: 'Markdown' });
+  });
+
+  bot.onText(/^\/stats$/, (msg) => {
+    if (!isAdmin(msg)) return;
+    const statsMsg =
+      `📊 *Chatga Adda লাইভ স্ট্যাটাস*\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `🟢 অনলাইন প্লেয়ার: *${onlineSockets.size} জন*\n` +
+      `👥 মোট রেজিস্টার্ড প্লেয়ার: *${players.size} জন*\n` +
+      `🎮 অ্যাক্টিভ গেম রুম: *${rooms.size} টি*\n` +
+      `✅ মোট অ্যাপ্রুভড অর্ডার: *${totalApprovedOrders} টি*`;
+    bot.sendMessage(ADMIN_ID, statsMsg, { parse_mode: 'Markdown' });
+  });
+
+  bot.on('callback_query', (query) => {
+    if (!isAdmin(query)) return;
+    const [action, orderId] = query.data.split('_');
+    const ord = orders.get(orderId);
+    bot.answerCallbackQuery(query.id);
+
+    if (!ord || ord.status !== 'Pending') {
+      return bot.editMessageText('⚠️ এই অর্ডারটি ইতিপূর্বে প্রসেস করা হয়েছে।', {
+        chat_id: ADMIN_ID,
+        message_id: query.message.message_id
+      });
+    }
+
+    if (action === 'approve') {
+      ord.status = 'Approved';
+      totalApprovedOrders += 1;
+      const p = getOrCreatePlayer(ord.playerId, ord.playerName);
+      p.coins += ord.coins;
+
+      const sid = onlineSockets.get(ord.playerId);
+      if (sid) {
+        io.to(sid).emit('player_sync', p);
+        io.to(sid).emit('coins_approved', { coins: ord.coins, total: p.coins });
+      }
+
+      bot.editMessageText(
+        `✅ *Approved (#${orderId})*\n👤 ${ord.playerName} (\`${ord.playerId}\`)\n🪙 যোগ হয়েছে: *+${ord.coins} Coins* (মোট: ${p.coins})`,
+        { chat_id: ADMIN_ID, message_id: query.message.message_id, parse_mode: 'Markdown' }
+      );
+    } else if (action === 'reject') {
+      ord.status = 'Rejected';
+      bot.editMessageText(
+        `❌ *Rejected (#${orderId})*\n👤 ${ord.playerName} (\`${ord.playerId}\`) — পেমেন্ট বাতিল করা হয়েছে।`,
+        { chat_id: ADMIN_ID, message_id: query.message.message_id, parse_mode: 'Markdown' }
+      );
+    }
+  });
+}
+
+server.listen(PORT, () => {
+  console.log(`Chatga Adda server running on port ${PORT}`);
+});
