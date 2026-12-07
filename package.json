@@ -1,0 +1,17 @@
+{
+  "name": "chatga-adda",
+  "version": "1.0.0",
+  "description": "Chatga Adda (চাটগাঁ আড্ডা) - 10-in-1 Multiplayer Game Hub",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "node-telegram-bot-api": "^0.66.0",
+    "socket.io": "^4.7.5"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
