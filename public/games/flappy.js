@@ -7,21 +7,19 @@ window.GameModules.flappy = {
     api.controls.innerHTML = '';
 
     if (is2P) {
-      api.stage.innerHTML = `
-        <div style="width:100%; max-width:348px; margin:0 auto;">
-          <button class="btn-royal" style="width:100%; height:64px; border:none; border-radius:12px; font-size:15px; font-weight:900; color:#fff; transform:rotate(180deg); margin-bottom:6px;" ontouchstart="GameModules.flappy.flap(1)" onclick="GameModules.flappy.flap(1)">🔴 P2 (রাঙ্গুনিয়া) • TAP THRUST 🚀</button>
-          <canvas id="flappyCanvas" width="340" height="270" style="width:100%; display:block;"></canvas>
-          <button class="btn-emerald" style="width:100%; height:64px; border:none; border-radius:12px; font-size:15px; font-weight:900; color:#fff; margin-top:6px;" ontouchstart="GameModules.flappy.flap(0)" onclick="GameModules.flappy.flap(0)">🔵 P1 (রাউজান) • TAP THRUST 🚀</button>
-        </div>
-      `;
+      api.stage.innerHTML =
+        '<div style="width:100%; max-width:356px; margin:0 auto;">' +
+          '<button class="btn-royal" style="width:100%; height:66px; border:none; border-radius:14px; font-size:16px; font-weight:900; color:#fff; transform:rotate(180deg); margin-bottom:6px;" ontouchstart="GameModules.flappy.flap(1)" onclick="GameModules.flappy.flap(1)">🔴 P2 (রাঙ্গুনিয়া) • TAP THRUST 🚀</button>' +
+          '<canvas id="flappyCanvas" width="340" height="260" style="width:100%; display:block; border:3px solid #f59e0b; border-radius:14px;"></canvas>' +
+          '<button class="btn-emerald" style="width:100%; height:66px; border:none; border-radius:14px; font-size:16px; font-weight:900; color:#fff; margin-top:6px;" ontouchstart="GameModules.flappy.flap(0)" onclick="GameModules.flappy.flap(0)">🔵 P1 (রাউজান) • TAP THRUST 🚀</button>' +
+        '</div>';
     } else {
-      api.stage.innerHTML = `
-        <div style="width:100%; max-width:348px; margin:0 auto;">
-          <div id="flHud" style="text-align:center; font-size:12px; font-weight:800; color:#fde047; margin-bottom:6px;">🛸 Level 1/12 • Target: 5 Gates</div>
-          <canvas id="flappyCanvas" width="340" height="310" style="width:100%; display:block;"></canvas>
-          <button class="btn-gold" style="width:100%; height:64px; border:none; border-radius:12px; font-size:16px; font-weight:900; margin-top:8px;" ontouchstart="GameModules.flappy.flap(0)" onclick="GameModules.flappy.flap(0)">🚀 TAP TO THRUST</button>
-        </div>
-      `;
+      api.stage.innerHTML =
+        '<div style="width:100%; max-width:356px; margin:0 auto;">' +
+          '<div id="flHud" style="text-align:center; font-size:12px; font-weight:800; color:#fde047; margin-bottom:6px;">🛸 Level 1/12 • Target: 5 Gates</div>' +
+          '<canvas id="flappyCanvas" width="340" height="305" style="width:100%; display:block; border:3px solid #f59e0b; border-radius:14px;"></canvas>' +
+          '<button class="full-btn btn-gold" style="height:64px; font-size:17px; margin-top:8px; margin-bottom:0;" ontouchstart="GameModules.flappy.flap(0)" onclick="GameModules.flappy.flap(0)">🚀 TAP TO THRUST</button>' +
+        '</div>';
     }
 
     this.canvas = document.getElementById('flappyCanvas');
@@ -47,13 +45,22 @@ window.GameModules.flappy = {
 
   updateHUD() {
     if (this.is2P) {
-      this.api.setTurn(`🔵 P1: ${this.rockets[0].score} | 🔴 P2: ${this.rockets[1].score}`, '#0284c7');
+      this.api.setTurn('2P Battle', '#0284c7');
+      if (this.api.updateScore) {
+        this.api.updateScore(this.rockets[0].score, this.rockets[1].score, 'P1: ' + this.rockets[0].score + ' | P2: ' + this.rockets[1].score);
+      }
     } else {
-      this.api.setTurn(`Gates: ${this.rockets[0].score}/${this.targetGates}`, '#0284c7');
+      this.api.setTurn('Lvl ' + this.level + '/12', '#0284c7');
+      if (this.api.updateScore) {
+        this.api.updateScore(this.rockets[0].score, 0, 'Gates: ' + this.rockets[0].score + '/' + this.targetGates);
+      }
       const el = document.getElementById('flHud');
-      if (el) el.innerText = `🛸 Level ${this.level}/12 • Target: ${this.targetGates} Gates`;
+      if (el) el.innerText = '🛸 Level ' + this.level + '/12 • Target: ' + this.targetGates + ' Gates';
     }
   },
+
+
+
 
   flap(idx) {
     if (!this.running || window.isGamePaused) return;
@@ -110,6 +117,9 @@ window.GameModules.flappy = {
         });
       }
 
+
+
+
       if (this.is2P) {
         if (!this.rockets[0].alive && this.rockets[1].alive) {
           this.running = false;
@@ -127,7 +137,7 @@ window.GameModules.flappy = {
           SFX.goal();
           if (this.level < 12) {
             this.api.unlockLevel(this.level + 1);
-            Core.toast(`🎉 Level ${this.level} Cleared!`);
+            Core.toast('🎉 Level ' + this.level + ' Cleared!');
             this.setupLevel(this.level + 1);
           } else {
             this.running = false;
@@ -162,3 +172,7 @@ window.GameModules.flappy = {
 
   destroy() { this.running = false; }
 };
+
+
+
+
