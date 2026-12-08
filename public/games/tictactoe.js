@@ -12,7 +12,7 @@ window.GameModules.tictactoe = {
     api.controls.innerHTML = '<div style="font-size:13px; color:#fde047; font-weight:800;">❌⭕ ৩টি ঘর একসাথে মিলিয়ে জয়ী হোন! (Best of 3)</div>';
 
     this.board = Array(9).fill(null);
-    this.scores =;
+    this.scores = new Array(0, 0);
     this.turn = 0;
     this.winLine = null;
 
@@ -40,7 +40,11 @@ window.GameModules.tictactoe = {
     this.board[idx] = this.turn;
     SFX.move();
 
-    const combos = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    const combos = [
+      new Array(0, 1, 2), new Array(3, 4, 5), new Array(6, 7, 8),
+      new Array(0, 3, 6), new Array(1, 4, 7), new Array(2, 5, 8),
+      new Array(0, 4, 8), new Array(2, 4, 6)
+    ];
     for (const c of combos) {
       if (c.every((i) => this.board[i] === this.turn)) {
         this.winLine = c;
@@ -107,7 +111,7 @@ window.GameModules.tictactoe = {
 
     ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 4;
-    [110, 220].forEach((p) => {
+    new Array(110, 220).forEach((p) => {
       ctx.beginPath(); ctx.moveTo(p, 14); ctx.lineTo(p, 316); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(14, p); ctx.lineTo(316, p); ctx.stroke();
     });
@@ -131,7 +135,8 @@ window.GameModules.tictactoe = {
     });
 
     if (this.winLine) {
-      const [a, , c] = this.winLine;
+      const a = this.winLine[0];
+      const c = this.winLine[2];
       const x1 = (a % 3) * 110 + 55, y1 = Math.floor(a / 3) * 110 + 55;
       const x2 = (c % 3) * 110 + 55, y2 = Math.floor(c / 3) * 110 + 55;
       ctx.strokeStyle = '#fde047';
