@@ -2,6 +2,7 @@ window.GameModules = window.GameModules || {};
 window.GameModules.bounce = {
   init(api) {
     this.api = api;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
     this.canvas = document.createElement('canvas');
     this.canvas.width = 350;
     this.canvas.height = 290;
@@ -10,11 +11,11 @@ window.GameModules.bounce = {
     api.controls.innerHTML =
       '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:900; color:#fde047; margin-bottom:8px;">' +
         '<span id="bnInfo">World 1/15 • Rings: 0/6</span>' +
-        '<span id="bnTimer">⏱ 65s</span>' +
+        '<span id="bnTimer">⏱ 85s</span>' +
       '</div>' +
       '<div style="display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:12px;">' +
-        '<button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.bounce.keys.left=true" ontouchend="GameModules.bounce.keys.left=false" onmousedown="GameModules.bounce.keys.left=true" onmouseup="GameModules.bounce.keys.left=false">◀</button>' +
-        '<button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.bounce.keys.right=true" ontouchend="GameModules.bounce.keys.right=false" onmousedown="GameModules.bounce.keys.right=true" onmouseup="GameModules.bounce.keys.right=false">▶</button>' +
+        '<button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.bounce.keys.left=true" ontouchend="GameModules.bounce.keys.left=false" ontouchcancel="GameModules.bounce.keys.left=false" onmousedown="GameModules.bounce.keys.left=true" onmouseup="GameModules.bounce.keys.left=false">◀</button>' +
+        '<button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.bounce.keys.right=true" ontouchend="GameModules.bounce.keys.right=false" ontouchcancel="GameModules.bounce.keys.right=false" onmousedown="GameModules.bounce.keys.right=true" onmouseup="GameModules.bounce.keys.right=false">▶</button>' +
         '<button class="full-btn btn-gold" style="height:54px; margin:0; font-size:17px; border-radius:16px;" ontouchstart="GameModules.bounce.jump()" onclick="GameModules.bounce.jump()">⬆️ JUMP</button>' +
       '</div>';
     this.keys = { left: false, right: false };
@@ -39,112 +40,112 @@ window.GameModules.bounce = {
     window.addEventListener('keyup', this.keyUp);
     this.loadLevel((api.startLevel || 1) - 1);
     this.running = true;
-    this.loop();
+    this.lastFrameTime = performance.now();
+    this.rafId = requestAnimationFrame((t) => this.loop(t));
   },
   loadLevel(idx) {
     this.lvlIdx = Math.min(14, Math.max(0, idx));
     const L = this.lvlIdx + 1;
     const layoutType = this.lvlIdx % 5;
     this.biome = this.biomes.at(layoutType);
-    this.worldW = 980 + L * 65;
-    this.timeLeft = Math.max(45, 78 - L * 2);
+    this.keys = { left: false, right: false };
+    this.worldW = 960 + L * 55;
+    this.timeLeft = Math.max(50, 90 - L * 2);
     this.frameTick = 0;
     this.plats = new Array();
     this.lavaPits = new Array();
     this.spikes = new Array();
     this.enemies = new Array();
     this.rings = new Array();
-    const spdMult = 1 + L * 0.08;
+    const spdMult = L <= 3 ? 0.72 : (1 + (L - 3) * 0.07);
     if (layoutType === 0) {
-      this.plats.push({ x: 0, y: 262, w: 230, h: 28, vx: 0 });
-      this.plats.push({ x: 310, y: 262, w: 210, h: 28, vx: 0 });
-      this.plats.push({ x: 610, y: 262, w: this.worldW - 610, h: 28, vx: 0 });
-      this.plats.push({ x: 110, y: 202, w: 85, h: 16, vx: 0 });
-      this.plats.push({ x: 245, y: 152, w: 80, h: 16, vx: L >= 3 ? 1.1 : 0, minX: 210, maxX: 330 });
-      this.plats.push({ x: 410, y: 185, w: 90, h: 16, vx: 0 });
-      this.plats.push({ x: 540, y: 135, w: 85, h: 16, vx: 0 });
-      this.plats.push({ x: 700, y: 175, w: 95, h: 16, vx: 0 });
-      this.plats.push({ x: 840, y: 128, w: 90, h: 16, vx: 0 });
-      this.lavaPits.push({ x: 230, y: 274, w: 80, h: 16 }, { x: 520, y: 274, w: 90, h: 16 });
-      this.spikes.push({ x: 185, y: 246, w: 24, h: 16 }, { x: 455, y: 246, w: 24, h: 16 });
+      this.plats.push({ x: 0, y: 262, w: 270, h: 28, vx: 0 });
+      this.plats.push({ x: 325, y: 262, w: 250, h: 28, vx: 0 });
+      this.plats.push({ x: 635, y: 262, w: this.worldW - 635, h: 28, vx: 0 });
+      this.plats.push({ x: 110, y: 205, w: 95, h: 16, vx: 0 });
+      this.plats.push({ x: 245, y: 158, w: 90, h: 16, vx: L >= 4 ? 1.0 : 0, minX: 215, maxX: 335 });
+      this.plats.push({ x: 410, y: 192, w: 95, h: 16, vx: 0 });
+      this.plats.push({ x: 540, y: 145, w: 95, h: 16, vx: 0 });
+      this.plats.push({ x: 700, y: 185, w: 100, h: 16, vx: 0 });
+      this.plats.push({ x: 840, y: 138, w: 95, h: 16, vx: 0 });
+      this.lavaPits.push({ x: 270, y: 274, w: 55, h: 16 }, { x: 575, y: 274, w: 60, h: 16 });
+      if (L >= 2) this.spikes.push({ x: 475, y: 246, w: 22, h: 16 });
       this.rings.push(
-        { x: 152, y: 172, got: false }, { x: 285, y: 120, got: false },
-        { x: 455, y: 155, got: false }, { x: 582, y: 105, got: false },
-        { x: 745, y: 145, got: false }, { x: 885, y: 98, got: false }
+        { x: 155, y: 175, got: false }, { x: 288, y: 126, got: false },
+        { x: 455, y: 160, got: false }, { x: 585, y: 112, got: false },
+        { x: 748, y: 152, got: false }, { x: 885, y: 105, got: false }
       );
-      this.enemies.push({ type: 'spider', x: 330, y: 248, minX: 325, maxX: 435, vx: 1.3 * spdMult });
-      this.enemies.push({ type: 'bat', x: 430, y: 92, minX: 360, maxX: 640, vx: 1.6 * spdMult });
-      if (L >= 2) this.enemies.push({ type: 'fireball', x: 660, y: 244, minX: 625, maxX: 830, vx: 1.8 * spdMult });
+      this.enemies.push({ type: 'spider', x: 350, y: 248, minX: 340, maxX: 450, vx: 1.1 * spdMult });
+      if (L >= 3) this.enemies.push({ type: 'bat', x: 450, y: 92, minX: 380, maxX: 650, vx: 1.3 * spdMult });
     } else if (layoutType === 1) {
-      this.plats.push({ x: 0, y: 262, w: 180, h: 28, vx: 0 });
-      this.plats.push({ x: 240, y: 220, w: 95, h: 16, vx: 0 });
-      this.plats.push({ x: 390, y: 175, w: 95, h: 16, vx: 1.3, minX: 350, maxX: 490 });
-      this.plats.push({ x: 550, y: 130, w: 95, h: 16, vx: 0 });
-      this.plats.push({ x: 700, y: 185, w: 100, h: 16, vx: -1.4, minX: 660, maxX: 790 });
+      this.plats.push({ x: 0, y: 262, w: 230, h: 28, vx: 0 });
+      this.plats.push({ x: 250, y: 218, w: 115, h: 16, vx: 0 });
+      this.plats.push({ x: 405, y: 175, w: 115, h: 16, vx: L >= 3 ? 1.1 : 0, minX: 375, maxX: 495 });
+      this.plats.push({ x: 565, y: 140, w: 115, h: 16, vx: 0 });
+      this.plats.push({ x: 710, y: 192, w: 115, h: 16, vx: L >= 4 ? -1.2 : 0, minX: 680, maxX: 790 });
       this.plats.push({ x: 840, y: 262, w: this.worldW - 840, h: 28, vx: 0 });
-      this.lavaPits.push({ x: 180, y: 274, w: 660, h: 16 });
-      this.spikes.push({ x: 585, y: 114, w: 22, h: 16 }, { x: 910, y: 246, w: 26, h: 16 });
+      this.lavaPits.push({ x: 230, y: 274, w: 610, h: 16 });
+      if (L >= 3) this.spikes.push({ x: 615, y: 124, w: 22, h: 16 });
       this.rings.push(
-        { x: 120, y: 228, got: false }, { x: 285, y: 188, got: false },
-        { x: 435, y: 142, got: false }, { x: 595, y: 95, got: false },
-        { x: 745, y: 152, got: false }, { x: 960, y: 225, got: false }
+        { x: 140, y: 228, got: false }, { x: 305, y: 185, got: false },
+        { x: 460, y: 142, got: false }, { x: 620, y: 105, got: false },
+        { x: 765, y: 158, got: false }, { x: 960, y: 225, got: false }
       );
-      this.enemies.push({ type: 'bat', x: 320, y: 78, minX: 250, maxX: 520, vx: 1.6 * spdMult });
-      this.enemies.push({ type: 'fireball', x: 680, y: 82, minX: 655, maxX: 840, vx: 1.7 * spdMult });
+      this.enemies.push({ type: 'bat', x: 340, y: 78, minX: 260, maxX: 540, vx: 1.3 * spdMult });
+      if (L >= 4) this.enemies.push({ type: 'fireball', x: 700, y: 85, minX: 660, maxX: 840, vx: 1.5 * spdMult });
     } else if (layoutType === 2) {
-      this.plats.push({ x: 0, y: 262, w: 260, h: 28, vx: 0 });
-      this.plats.push({ x: 140, y: 195, w: 80, h: 16, vx: 0 });
-      this.plats.push({ x: 270, y: 135, w: 90, h: 16, vx: 0 });
-      this.plats.push({ x: 420, y: 95, w: 110, h: 16, vx: 0 });
-      this.plats.push({ x: 350, y: 262, w: 280, h: 28, vx: 0 });
-      this.plats.push({ x: 590, y: 155, w: 90, h: 16, vx: 1.5, minX: 550, maxX: 710 });
-      this.plats.push({ x: 730, y: 262, w: this.worldW - 730, h: 28, vx: 0 });
-      this.lavaPits.push({ x: 260, y: 274, w: 90, h: 16 }, { x: 630, y: 274, w: 100, h: 16 });
-      this.spikes.push({ x: 465, y: 79, w: 22, h: 16 }, { x: 490, y: 246, w: 26, h: 16 });
+      this.plats.push({ x: 0, y: 262, w: 280, h: 28, vx: 0 });
+      this.plats.push({ x: 140, y: 198, w: 90, h: 16, vx: 0 });
+      this.plats.push({ x: 270, y: 142, w: 95, h: 16, vx: 0 });
+      this.plats.push({ x: 420, y: 105, w: 115, h: 16, vx: 0 });
+      this.plats.push({ x: 340, y: 262, w: 300, h: 28, vx: 0 });
+      this.plats.push({ x: 590, y: 162, w: 100, h: 16, vx: 1.3, minX: 555, maxX: 705 });
+      this.plats.push({ x: 720, y: 262, w: this.worldW - 720, h: 28, vx: 0 });
+      this.lavaPits.push({ x: 280, y: 274, w: 60, h: 16 }, { x: 640, y: 274, w: 80, h: 16 });
+      this.spikes.push({ x: 505, y: 246, w: 24, h: 16 });
       this.rings.push(
-        { x: 180, y: 165, got: false }, { x: 315, y: 105, got: false },
-        { x: 475, y: 62, got: false }, { x: 490, y: 215, got: false },
-        { x: 635, y: 122, got: false }, { x: 840, y: 225, got: false }
+        { x: 185, y: 166, got: false }, { x: 318, y: 110, got: false },
+        { x: 475, y: 70, got: false }, { x: 490, y: 215, got: false },
+        { x: 638, y: 128, got: false }, { x: 840, y: 225, got: false }
       );
-      this.enemies.push({ type: 'spider', x: 370, y: 248, minX: 365, maxX: 470, vx: 1.4 * spdMult });
-      this.enemies.push({ type: 'bat', x: 560, y: 60, minX: 545, maxX: 740, vx: 1.7 * spdMult });
-      if (L >= 3) this.enemies.push({ type: 'fireball', x: 760, y: 244, minX: 745, maxX: 920, vx: 1.8 * spdMult });
+      this.enemies.push({ type: 'spider', x: 365, y: 248, minX: 355, maxX: 475, vx: 1.2 * spdMult });
+      this.enemies.push({ type: 'bat', x: 560, y: 62, minX: 545, maxX: 740, vx: 1.5 * spdMult });
     } else if (layoutType === 3) {
-      this.plats.push({ x: 0, y: 262, w: 190, h: 28, vx: 0 });
-      this.plats.push({ x: 250, y: 262, w: 170, h: 28, vx: 0 });
-      this.plats.push({ x: 490, y: 262, w: 180, h: 28, vx: 0 });
-      this.plats.push({ x: 740, y: 262, w: this.worldW - 740, h: 28, vx: 0 });
-      this.plats.push({ x: 195, y: 185, w: 75, h: 16, vx: 0 });
-      this.plats.push({ x: 430, y: 165, w: 80, h: 16, vx: 0 });
-      this.plats.push({ x: 660, y: 150, w: 85, h: 16, vx: 1.6, minX: 620, maxX: 760 });
-      this.lavaPits.push({ x: 190, y: 274, w: 60, h: 16 }, { x: 420, y: 274, w: 70, h: 16 }, { x: 670, y: 274, w: 70, h: 16 });
-      this.spikes.push({ x: 135, y: 246, w: 22, h: 16 }, { x: 330, y: 246, w: 24, h: 16 }, { x: 575, y: 246, w: 26, h: 16 });
+      this.plats.push({ x: 0, y: 262, w: 210, h: 28, vx: 0 });
+      this.plats.push({ x: 265, y: 262, w: 185, h: 28, vx: 0 });
+      this.plats.push({ x: 510, y: 262, w: 195, h: 28, vx: 0 });
+      this.plats.push({ x: 760, y: 262, w: this.worldW - 760, h: 28, vx: 0 });
+      this.plats.push({ x: 195, y: 188, w: 85, h: 16, vx: 0 });
+      this.plats.push({ x: 435, y: 168, w: 90, h: 16, vx: 0 });
+      this.plats.push({ x: 665, y: 155, w: 95, h: 16, vx: 1.4, minX: 625, maxX: 765 });
+      this.lavaPits.push({ x: 210, y: 274, w: 55, h: 16 }, { x: 450, y: 274, w: 60, h: 16 }, { x: 705, y: 274, w: 55, h: 16 });
+      this.spikes.push({ x: 345, y: 246, w: 24, h: 16 }, { x: 595, y: 246, w: 24, h: 16 });
       this.rings.push(
-        { x: 230, y: 152, got: false }, { x: 340, y: 210, got: false },
-        { x: 470, y: 132, got: false }, { x: 580, y: 210, got: false },
-        { x: 700, y: 118, got: false }, { x: 860, y: 225, got: false }
+        { x: 235, y: 155, got: false }, { x: 355, y: 210, got: false },
+        { x: 478, y: 135, got: false }, { x: 605, y: 210, got: false },
+        { x: 710, y: 122, got: false }, { x: 880, y: 225, got: false }
       );
-      this.enemies.push({ type: 'bat', x: 280, y: 95, minX: 200, maxX: 430, vx: 1.7 * spdMult });
-      this.enemies.push({ type: 'fireball', x: 520, y: 95, minX: 480, maxX: 660, vx: 1.8 * spdMult });
+      this.enemies.push({ type: 'bat', x: 290, y: 95, minX: 210, maxX: 440, vx: 1.5 * spdMult });
+      this.enemies.push({ type: 'fireball', x: 530, y: 95, minX: 480, maxX: 660, vx: 1.6 * spdMult });
     } else {
-      this.plats.push({ x: 0, y: 262, w: 170, h: 28, vx: 0 });
-      this.plats.push({ x: 220, y: 210, w: 80, h: 16, vx: 1.8, minX: 190, maxX: 330 });
-      this.plats.push({ x: 390, y: 160, w: 80, h: 16, vx: -1.8, minX: 360, maxX: 500 });
-      this.plats.push({ x: 550, y: 215, w: 130, h: 16, vx: 0 });
-      this.plats.push({ x: 720, y: 155, w: 85, h: 16, vx: 1.9, minX: 690, maxX: 830 });
+      this.plats.push({ x: 0, y: 262, w: 190, h: 28, vx: 0 });
+      this.plats.push({ x: 230, y: 210, w: 95, h: 16, vx: 1.5, minX: 200, maxX: 335 });
+      this.plats.push({ x: 400, y: 162, w: 95, h: 16, vx: -1.5, minX: 370, maxX: 505 });
+      this.plats.push({ x: 560, y: 215, w: 135, h: 16, vx: 0 });
+      this.plats.push({ x: 725, y: 158, w: 95, h: 16, vx: 1.6, minX: 695, maxX: 830 });
       this.plats.push({ x: 860, y: 262, w: this.worldW - 860, h: 28, vx: 0 });
-      this.lavaPits.push({ x: 170, y: 274, w: 690, h: 16 });
-      this.spikes.push({ x: 605, y: 199, w: 24, h: 16 }, { x: 930, y: 246, w: 28, h: 16 });
+      this.lavaPits.push({ x: 190, y: 274, w: 670, h: 16 });
+      this.spikes.push({ x: 615, y: 199, w: 24, h: 16 }, { x: 940, y: 246, w: 26, h: 16 });
       this.rings.push(
-        { x: 130, y: 225, got: false }, { x: 260, y: 175, got: false },
-        { x: 430, y: 125, got: false }, { x: 615, y: 165, got: false },
-        { x: 760, y: 120, got: false }, { x: 980, y: 225, got: false }
+        { x: 140, y: 225, got: false }, { x: 275, y: 175, got: false },
+        { x: 445, y: 128, got: false }, { x: 625, y: 165, got: false },
+        { x: 770, y: 122, got: false }, { x: 990, y: 225, got: false }
       );
-      this.enemies.push({ type: 'bat', x: 340, y: 80, minX: 220, maxX: 520, vx: 1.8 * spdMult });
-      this.enemies.push({ type: 'fireball', x: 660, y: 85, minX: 560, maxX: 830, vx: 2.0 * spdMult });
+      this.enemies.push({ type: 'bat', x: 340, y: 80, minX: 220, maxX: 520, vx: 1.6 * spdMult });
+      this.enemies.push({ type: 'fireball', x: 660, y: 85, minX: 560, maxX: 830, vx: 1.8 * spdMult });
     }
     this.door = { x: this.worldW - 55, y: 212, w: 32, h: 50 };
-    this.ball = { x: 32, y: 230, vx: 0, vy: 0, r: 12, grounded: false };
+    this.ball = { x: 42, y: 235, vx: 0, vy: 0, r: 12, grounded: true };
     this.camX = 0;
     this.updateHUD();
   },
@@ -162,7 +163,7 @@ window.GameModules.bounce = {
   jump() {
     if (!window.isGamePaused && this.ball && this.ball.grounded) {
       SFX.move();
-      this.ball.vy = -8.9;
+      this.ball.vy = -9.1;
       this.ball.grounded = false;
     }
   },
@@ -190,7 +191,7 @@ window.GameModules.bounce = {
       }
     }
   },
-  loop() {
+  loop(now) {
     if (!this.running) return;
     if (!window.isGamePaused) {
       this.frameTick++;
@@ -201,7 +202,6 @@ window.GameModules.bounce = {
           SFX.capture();
           Core.toast('⏰ সময় শেষ! আবার চেষ্টা করুন');
           this.loadLevel(this.lvlIdx);
-          return requestAnimationFrame(() => this.loop());
         }
       }
       for (const p of this.plats) {
@@ -211,16 +211,18 @@ window.GameModules.bounce = {
         }
       }
       const b = this.ball;
-      if (this.keys.left) b.vx = -3.9;
-      else if (this.keys.right) b.vx = 3.9;
-      else b.vx *= 0.78;
-      b.vy += 0.42;
+      if (this.keys.left) b.vx = -3.6;
+      else if (this.keys.right) b.vx = 3.6;
+      else b.vx *= 0.76;
+      b.vy = Math.min(11, b.vy + 0.42);
       b.x += b.vx;
       b.y += b.vy;
-      b.x = Math.max(b.r, Math.min(this.worldW - b.r, b.x));
+      if (b.x < b.r + 2) { b.x = b.r + 2; b.vx = 0; }
+      if (b.x > this.worldW - b.r - 2) { b.x = this.worldW - b.r - 2; b.vx = 0; }
       b.grounded = false;
       for (const p of this.plats) this.resolveRectCollision(b, p);
       this.camX = Math.max(0, Math.min(this.worldW - 350, b.x - 135));
+      let died = false;
       for (const en of this.enemies) {
         en.x += en.vx;
         const hitWall = this.plats.some((p) =>
@@ -236,43 +238,48 @@ window.GameModules.bounce = {
           en.x = en.maxX;
           en.vx = -Math.abs(en.vx);
         }
-        if (Math.hypot(b.x - en.x, b.y - en.y) < b.r + 11) {
+        if (Math.hypot(b.x - en.x, b.y - en.y) < b.r + 10) {
           SFX.capture();
           Core.toast('👾 শত্রুর আঘাতে বল ফেটে গেছে!');
-          this.loadLevel(this.lvlIdx);
-          return requestAnimationFrame(() => this.loop());
+          died = true;
+          break;
         }
       }
-      const hitHazard =
-        this.lavaPits.some((lp) => b.x + b.r > lp.x && b.x - b.r < lp.x + lp.w && b.y + b.r > lp.y) ||
-        this.spikes.some((sp) => b.x + b.r - 3 > sp.x && b.x - b.r + 3 < sp.x + sp.w && b.y + b.r > sp.y);
-      if (hitHazard || b.y > 300) {
-        SFX.capture();
-        Core.toast('💥 বিপদে পড়েছেন! আবার শুরু হচ্ছে');
+      if (!died) {
+        const hitHazard =
+          this.lavaPits.some((lp) => b.x + b.r - 2 > lp.x && b.x - b.r + 2 < lp.x + lp.w && b.y + b.r > lp.y + 2) ||
+          this.spikes.some((sp) => b.x + b.r - 4 > sp.x && b.x - b.r + 4 < sp.x + sp.w && b.y + b.r > sp.y + 2);
+        if (hitHazard || b.y > 300) {
+          SFX.capture();
+          Core.toast('💥 বিপদে পড়েছেন! আবার শুরু হচ্ছে');
+          died = true;
+        }
+      }
+      if (died) {
         this.loadLevel(this.lvlIdx);
-        return requestAnimationFrame(() => this.loop());
-      }
-      for (const r of this.rings) {
-        if (!r.got && Math.hypot(b.x - r.x, b.y - r.y) < 22) {
-          r.got = true;
-          SFX.coin();
-          this.score += 50;
-          this.updateHUD();
+      } else {
+        for (const r of this.rings) {
+          if (!r.got && Math.hypot(b.x - r.x, b.y - r.y) < 22) {
+            r.got = true;
+            SFX.coin();
+            this.score += 50;
+            this.updateHUD();
+          }
         }
-      }
-      const allGot = this.rings.every((r) => r.got);
-      const d = this.door;
-      if (allGot && b.x > d.x && b.x < d.x + d.w && b.y > d.y) {
-        SFX.goal();
-        this.score += 200;
-        const next = this.lvlIdx + 1;
-        if (next < 15) {
-          this.api.unlockLevel(next + 1);
-          Core.toast('🎉 Level ' + next + ' Cleared! নতুন ওয়ার্ল্ড আনলক!');
-          this.loadLevel(next);
-        } else {
-          this.running = false;
-          return this.api.onWin('P1 (Bounce World Champion!)');
+        const allGot = this.rings.every((r) => r.got);
+        const d = this.door;
+        if (allGot && b.x > d.x && b.x < d.x + d.w && b.y > d.y) {
+          SFX.goal();
+          this.score += 200;
+          const next = this.lvlIdx + 1;
+          if (next < 15) {
+            this.api.unlockLevel(next + 1);
+            Core.toast('🎉 Level ' + next + ' Cleared! নতুন ওয়ার্ল্ড আনলক!');
+            this.loadLevel(next);
+          } else {
+            this.running = false;
+            return this.api.onWin('P1 (Bounce World Champion!)');
+          }
         }
       }
     }
@@ -330,10 +337,11 @@ window.GameModules.bounce = {
     ctx.fillStyle = bg;
     ctx.beginPath(); ctx.arc(this.ball.x, this.ball.y, this.ball.r, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    requestAnimationFrame(() => this.loop());
+    this.rafId = requestAnimationFrame((t) => this.loop(t));
   },
   destroy() {
     this.running = false;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
     window.removeEventListener('keydown', this.keyDown);
     window.removeEventListener('keyup', this.keyUp);
   }
