@@ -1,3 +1,4 @@
+const APK_DOWNLOAD_URL = "#install-pwa";
 const socket = io();
 window.isGamePaused = false;
 
