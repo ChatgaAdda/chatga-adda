@@ -9,23 +9,21 @@ window.GameModules.tictactoe = {
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
 
-    api.controls.innerHTML = `
-      <div style="font-size:13px; color:#fde047; font-weight:800;">
-        ❌⭕ ৩টি ঘর একসাথে মিলিয়ে জয়ী হোন!
-      </div>
-    `;
+    api.controls.innerHTML = '<div style="font-size:13px; color:#fde047; font-weight:800;">❌⭕ ৩টি ঘর একসাথে মিলিয়ে জয়ী হোন! (Best of 3)</div>';
 
     this.board = Array(9).fill(null);
+    this.scores =;
     this.turn = 0;
     this.winLine = null;
 
     this.canvas.onclick = (e) => this.handleClick(e);
     this.api.setTurn('P1 (X)', '#ef4444');
+    if (this.api.updateScore) this.api.updateScore(0, 0, 'P1: 0 | P2: 0');
     this.draw();
   },
 
   handleClick(e) {
-    if (this.winLine) return;
+    if (this.winLine || window.isGamePaused) return;
     if (this.api.mode === 'offline_bot' && this.turn === 1) return;
     if (this.api.mode === 'online' && this.turn !== this.api.mySlot) return;
 
@@ -46,11 +44,28 @@ window.GameModules.tictactoe = {
     for (const c of combos) {
       if (c.every((i) => this.board[i] === this.turn)) {
         this.winLine = c;
+        this.scores[this.turn]++;
+        if (this.api.updateScore) {
+          this.api.updateScore(this.scores[0], this.scores[1], 'P1: ' + this.scores[0] + ' | P2: ' + this.scores[1]);
+        }
         this.draw();
-        this.api.syncMove({ board: this.board, turn: this.turn, winLine: c });
-        return this.api.onWin(this.turn === 0 ? 'P1 (রাউজান)' : 'P2 (চট্টগ্রাম)');
+        this.api.syncMove({ board: this.board, turn: this.turn, winLine: c, scores: this.scores });
+        if (this.scores[this.turn] >= 2) {
+          return this.api.onWin(this.turn === 0 ? 'P1 (রাউজান)' : 'P2 (চট্টগ্রাম)');
+        }
+        SFX.goal();
+        Core.toast('🎉 রাউন্ড জয়ী: P' + (this.turn + 1) + '! পরের রাউন্ড শুরু হচ্ছে...');
+        setTimeout(() => {
+          this.board = Array(9).fill(null);
+          this.winLine = null;
+          this.turn = 0;
+          this.draw();
+        }, 1100);
+        return;
       }
     }
+
+
 
     if (!this.board.includes(null)) {
       this.draw();
@@ -66,7 +81,7 @@ window.GameModules.tictactoe = {
     this.turn = 1 - this.turn;
     this.api.setTurn(this.turn === 0 ? 'P1 (X)' : 'P2 (O)', this.turn === 0 ? '#ef4444' : '#10b981');
     this.draw();
-    this.api.syncMove({ board: this.board, turn: this.turn, winLine: null });
+    this.api.syncMove({ board: this.board, turn: this.turn, winLine: null, scores: this.scores });
 
     if (this.api.mode === 'offline_bot' && this.turn === 1) {
       setTimeout(() => {
@@ -81,6 +96,8 @@ window.GameModules.tictactoe = {
     this.board = st.board;
     this.turn = st.turn;
     this.winLine = st.winLine;
+    if (st.scores) this.scores = st.scores;
+    if (this.api.updateScore) this.api.updateScore(this.scores[0], this.scores[1], 'P1: ' + this.scores[0] + ' | P2: ' + this.scores[1]);
     this.api.setTurn(this.turn === 0 ? 'P1 (X)' : 'P2 (O)', this.turn === 0 ? '#ef4444' : '#10b981');
     this.draw();
   },
@@ -90,7 +107,6 @@ window.GameModules.tictactoe = {
     ctx.fillStyle = '#04130f';
     ctx.fillRect(0, 0, 330, 330);
 
-    // Neon Grid Lines
     ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 4;
     [110, 220].forEach((p) => {
@@ -128,3 +144,6 @@ window.GameModules.tictactoe = {
 
   destroy() {}
 };
+
+
+
