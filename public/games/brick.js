@@ -5,20 +5,24 @@ window.GameModules.brick = {
     this.api = api;
     this.canvas = document.createElement('canvas');
     this.canvas.width = 340;
-    this.canvas.height = 380;
+    this.canvas.height = 365;
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
 
-    api.controls.innerHTML = `
-      <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047;">
-        <span id="bkHud">Level 1/15 • ❤️3</span>
-        <span>🧱 প্যাডেল ডানে-বামে সরিয়ে ইট ভাঙুন</span>
-      </div>
-    `;
+    api.controls.innerHTML =
+      '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047; margin-bottom:6px;">' +
+        '<span id="bkHud">Level 1/15 • ❤️3</span>' +
+        '<span>🧱 প্যাডেল সরিয়ে সব ইট ভাঙুন</span>' +
+      '</div>' +
+      '<div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">' +
+        '<button class="pad-btn" style="height:48px;" ontouchstart="GameModules.brick.keys.left=true" ontouchend="GameModules.brick.keys.left=false" onmousedown="GameModules.brick.keys.left=true" onmouseup="GameModules.brick.keys.left=false">◀ LEFT</button>' +
+        '<button class="pad-btn" style="height:48px;" ontouchstart="GameModules.brick.keys.right=true" ontouchend="GameModules.brick.keys.right=false" onmousedown="GameModules.brick.keys.right=true" onmouseup="GameModules.brick.keys.right=false">RIGHT ▶</button>' +
+      '</div>';
 
+    this.keys = { left: false, right: false };
     this.lives = 3;
     this.score = 0;
-    this.paddle = { x: 170, w: 76, h: 12 };
+    this.paddle = { x: 170, w: 78, h: 12 };
     this.balls = [];
     this.bricks = [];
     this.powerups = [];
@@ -40,20 +44,22 @@ window.GameModules.brick = {
     this.loop();
   },
 
+
+
   setupLevel(lvl) {
     this.level = Math.min(15, Math.max(1, lvl));
-    this.paddle.w = 76;
-    this.balls = [{ x: 170, y: 330, vx: 3.2 + this.level * 0.15, vy: -(3.8 + this.level * 0.15), r: 7 }];
+    this.paddle.w = 78;
+    this.balls = [{ x: 170, y: 315, vx: 3.2 + this.level * 0.14, vy: -(3.8 + this.level * 0.14), r: 7 }];
     this.powerups = [];
     this.bricks = [];
     const rows = Math.min(7, 3 + Math.floor(this.level / 2));
     const cols = 7;
-    const colors = new Array('#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7');
+    const colors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7'];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         this.bricks.push({
           x: 12 + c * 46,
-          y: 34 + r * 20,
+          y: 30 + r * 20,
           w: 42,
           h: 15,
           hp: this.level >= 6 && r === 0 ? 2 : 1,
@@ -65,14 +71,20 @@ window.GameModules.brick = {
   },
 
   updateHUD() {
-    this.api.setTurn(`Score: ${this.score}`, '#b45309');
+    this.api.setTurn('Lvl ' + this.level + '/15', '#b45309');
+    if (this.api.updateScore) {
+      this.api.updateScore(this.score, 0, 'Score: ' + this.score + ' | ❤️' + this.lives);
+    }
     const h = document.getElementById('bkHud');
-    if (h) h.innerText = `Level ${this.level}/15 • ❤️${this.lives}`;
+    if (h) h.innerText = 'Level ' + this.level + '/15 • ❤️' + this.lives;
   },
 
   loop() {
     if (!this.running) return;
     if (!window.isGamePaused) {
+      if (this.keys.left) this.paddle.x = Math.max(this.paddle.w / 2, this.paddle.x - 6.5);
+      if (this.keys.right) this.paddle.x = Math.min(340 - this.paddle.w / 2, this.paddle.x + 6.5);
+
       for (let i = this.balls.length - 1; i >= 0; i--) {
         const b = this.balls[i];
         b.x += b.vx;
@@ -81,7 +93,7 @@ window.GameModules.brick = {
         if (b.x < b.r || b.x > 340 - b.r) { b.vx *= -1; SFX.click(); }
         if (b.y < b.r) { b.vy *= -1; SFX.click(); }
 
-        if (b.y > 350 && b.y < 368 && Math.abs(b.x - this.paddle.x) < this.paddle.w / 2 + b.r) {
+        if (b.y > 335 && b.y < 354 && Math.abs(b.x - this.paddle.x) < this.paddle.w / 2 + b.r) {
           SFX.move();
           const offset = (b.x - this.paddle.x) / (this.paddle.w / 2);
           b.vx = offset * 5.2;
@@ -107,8 +119,10 @@ window.GameModules.brick = {
           }
         }
 
-        if (b.y > 385) this.balls.splice(i, 1);
+        if (b.y > 370) this.balls.splice(i, 1);
       }
+
+
 
       if (this.balls.length === 0) {
         SFX.capture();
@@ -119,13 +133,13 @@ window.GameModules.brick = {
           Core.toast('💥 গেম ওভার!');
           return Core.exitToLobby();
         }
-        this.balls = [{ x: 170, y: 330, vx: 3.4, vy: -4, r: 7 }];
+        this.balls = [{ x: 170, y: 315, vx: 3.4, vy: -4, r: 7 }];
       }
 
       for (let i = this.powerups.length - 1; i >= 0; i--) {
         const pw = this.powerups[i];
         pw.y += 2.6;
-        if (Math.abs(pw.x - this.paddle.x) < this.paddle.w / 2 + 12 && Math.abs(pw.y - 356) < 16) {
+        if (Math.abs(pw.x - this.paddle.x) < this.paddle.w / 2 + 12 && Math.abs(pw.y - 342) < 16) {
           SFX.goal();
           if (pw.type === 'wide') this.paddle.w = Math.min(130, this.paddle.w + 30);
           else if (this.balls.length < 4) {
@@ -133,7 +147,7 @@ window.GameModules.brick = {
             this.balls.push({ x: base.x, y: base.y, vx: -base.vx, vy: base.vy, r: 7 });
           }
           this.powerups.splice(i, 1);
-        } else if (pw.y > 385) {
+        } else if (pw.y > 370) {
           this.powerups.splice(i, 1);
         }
       }
@@ -142,7 +156,7 @@ window.GameModules.brick = {
         SFX.win();
         if (this.level < 15) {
           this.api.unlockLevel(this.level + 1);
-          Core.toast(`🎉 Level ${this.level} Cleared!`);
+          Core.toast('🎉 Level ' + this.level + ' Cleared!');
           this.setupLevel(this.level + 1);
         } else {
           this.running = false;
@@ -158,7 +172,7 @@ window.GameModules.brick = {
   draw() {
     const ctx = this.ctx;
     ctx.fillStyle = '#04130f';
-    ctx.fillRect(0, 0, 340, 380);
+    ctx.fillRect(0, 0, 340, 365);
 
     this.bricks.forEach((br) => {
       ctx.fillStyle = br.color;
@@ -172,7 +186,7 @@ window.GameModules.brick = {
     });
 
     ctx.fillStyle = '#10b981';
-    ctx.fillRect(this.paddle.x - this.paddle.w / 2, 354, this.paddle.w, this.paddle.h);
+    ctx.fillRect(this.paddle.x - this.paddle.w / 2, 340, this.paddle.w, this.paddle.h);
 
     ctx.fillStyle = '#fde047';
     this.balls.forEach((b) => { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); });
@@ -185,3 +199,6 @@ window.GameModules.brick = {
     this.canvas.removeEventListener('mousemove', this.moveHandler);
   }
 };
+
+
+
