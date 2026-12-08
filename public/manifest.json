@@ -1,33 +1,8 @@
 {
-  "name": "Chatga Adda (চাটগাঁ আড্ডা)",
-  "short_name": "Chatga Adda",
-  "description": "20-in-1 Offline & Online Multiplayer Game Hub — Made in Raozan, Chittagong",
-  "start_url": "/",
-  "scope": "/",
-  "display": "standalone",
-  "background_color": "#022c22",
-  "theme_color": "#064e3b",
-  "orientation": "portrait",
-  "icons": [
-    {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='192' height='192' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23064e3b'/%3E%3Ccircle cx='256' cy='256' r='210' fill='none' stroke='%23f59e0b' stroke-width='20'/%3E%3Ctext x='256' y='320' font-size='220' text-anchor='middle'%3E%F0%9F%91%91%3C/text%3E%3C/svg%3E",
-      "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='512' height='512' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23064e3b'/%3E%3Ccircle cx='256' cy='256' r='210' fill='none' stroke='%23f59e0b' stroke-width='20'/%3E%3Ctext x='256' y='320' font-size='220' text-anchor='middle'%3E%F0%9F%91%91%3C/text%3E%3C/svg%3E",
-      "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
-}
-{
   "id": "/",
-  "name": "Chatga Adda (চাটগাঁ আড্ডা)",
+  "name": "Chatga Adda",
   "short_name": "Chatga Adda",
-  "description": "20-in-1 Offline & Online Multiplayer Game Hub",
+  "description": "20-in-1 Offline and Online Multiplayer Game Hub",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -36,13 +11,13 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/pwa-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/pwa-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
