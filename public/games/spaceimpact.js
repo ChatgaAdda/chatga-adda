@@ -1,12 +1,10 @@
 window.GameModules = window.GameModules || {};
-
 const SpaceImpactGame = {
   init(api) {
     this.api = api;
     const container = api && api.stage ? api.stage : document.getElementById('arenaStage');
     const ctrlBox = api && api.controls ? api.controls : document.getElementById('arenaControls');
     if (!container) return;
-
     container.innerHTML =
       '<div style="background:linear-gradient(145deg,#334155,#1e293b); padding:9px; border-radius:16px; border:3px solid #94a3b8; width:348px; margin:0 auto; box-shadow:0 8px 22px rgba(0,0,0,0.65);">' +
         '<div style="display:flex; justify-content:space-between; font-size:10.5px; font-weight:900; color:#fde047; margin-bottom:5px;">' +
@@ -17,7 +15,6 @@ const SpaceImpactGame = {
       '</div>';
     this.canvas = document.getElementById('spaceCanvas');
     this.ctx = this.canvas.getContext('2d');
-
     if (ctrlBox) {
       ctrlBox.innerHTML =
         '<div style="display:flex; justify-content:space-between; align-items:center; gap:14px; padding:2px 4px;">' +
@@ -33,27 +30,23 @@ const SpaceImpactGame = {
           '</div>' +
         '</div>';
     }
-
     this.keys = { up: false, down: false, left: false, right: false };
-    this.scores =;
+    this.scores = new Array(0, 0);
     this.setupLevel(api && api.startLevel ? api.startLevel : 1);
     this.running = true;
     this.loop();
   },
-
-
   setupLevel(lvl) {
     this.stage = Math.min(10, Math.max(1, lvl));
     this.stageKills = 0;
     this.ship = { x: 22, y: 100, hp: 3, beams: 2 };
-    this.bullets = [];
-    this.enemies = [];
+    this.bullets = new Array();
+    this.enemies = new Array();
     this.boss = null;
     this.beamTimer = 0;
     this.tickCount = 0;
     this.updateHUD();
   },
-
   updateHUD() {
     if (this.api && this.api.setTurn) this.api.setTurn('Stage ' + this.stage + '/10', '#0f380f');
     if (this.api && this.api.updateScore) {
@@ -62,27 +55,23 @@ const SpaceImpactGame = {
     const h = document.getElementById('spHud');
     if (h) h.innerText = 'Stage ' + this.stage + '/10 • ❤️' + this.ship.hp + ' • ⚡' + this.ship.beams;
   },
-
   fire() {
     if (!this.running || window.isGamePaused) return;
     SFX.move();
     this.bullets.push({ x: this.ship.x + 24, y: this.ship.y + 6, vx: 8.2 });
   },
-
   fireBeam() {
     if (!this.running || window.isGamePaused || this.ship.beams <= 0 || this.beamTimer > 0) return;
     SFX.goal();
     this.ship.beams--;
     this.beamTimer = 24;
-    this.enemies = [];
+    this.enemies = new Array();
     if (this.boss) {
       this.boss.hp -= 14;
       if (this.boss.hp <= 0) this.defeatBoss();
     }
     this.updateHUD();
   },
-
-
   defeatBoss() {
     SFX.win();
     this.scores[0] += 250 * this.stage;
@@ -96,7 +85,6 @@ const SpaceImpactGame = {
       if (this.api && this.api.onWin) this.api.onWin('P1 (Space Impact Master!)');
     }
   },
-
   loop() {
     if (!this.running) return;
     if (!window.isGamePaused) {
@@ -106,14 +94,12 @@ const SpaceImpactGame = {
       if (this.keys.left) this.ship.x = Math.max(8, this.ship.x - 3.6);
       if (this.keys.right) this.ship.x = Math.min(185, this.ship.x + 3.6);
       if (this.beamTimer > 0) this.beamTimer--;
-
       if (!this.boss && this.stageKills >= 6 + this.stage * 2) {
         const hp = 18 + this.stage * 6;
         this.boss = { x: 258, y: 68, vy: 1.8, hp, maxHp: hp };
       } else if (!this.boss && this.tickCount % 38 === 0) {
         this.enemies.push({ x: 320, y: 15 + Math.random() * 175, vx: -2.8 - this.stage * 0.22 });
       }
-
       for (let i = this.bullets.length - 1; i >= 0; i--) {
         const b = this.bullets[i];
         b.x += b.vx;
@@ -137,8 +123,6 @@ const SpaceImpactGame = {
           }
         }
       }
-
-
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const en = this.enemies[i];
         en.x += en.vx;
@@ -154,23 +138,18 @@ const SpaceImpactGame = {
           }
         }
       }
-
       if (this.boss) {
         this.boss.y += this.boss.vy;
         if (this.boss.y < 10 || this.boss.y > 145) this.boss.vy *= -1;
       }
     }
-
     const ctx = this.ctx;
     ctx.fillStyle = '#9BBC0F';
     ctx.fillRect(0, 0, 324, 215);
     ctx.fillStyle = '#0f380f';
-
-    // Detailed Fighter Spaceship
     ctx.fillRect(this.ship.x, this.ship.y + 5, 22, 6);
     ctx.fillRect(this.ship.x + 5, this.ship.y, 10, 16);
     ctx.fillRect(this.ship.x + 14, this.ship.y + 3, 6, 10);
-
     if (this.beamTimer > 0) {
       ctx.fillRect(this.ship.x + 24, this.ship.y + 2, 300, 12);
     }
@@ -187,10 +166,6 @@ const SpaceImpactGame = {
     }
     requestAnimationFrame(() => this.loop());
   },
-
   destroy() { this.running = false; }
 };
-
 window.GameModules.spaceimpact = SpaceImpactGame;
-
-
