@@ -3,23 +3,30 @@ window.GameModules = window.GameModules || {};
 window.GameModules.flappy = {
   init(api) {
     this.api = api;
-    this.canvas = document.createElement('canvas');
-    this.canvas.width = 340;
-    this.canvas.height = 340;
+    const is2P = api.mode === 'offline_p2';
+    api.controls.innerHTML = '';
+
+    if (is2P) {
+      api.stage.innerHTML = `
+        <div style="width:100%; max-width:348px; margin:0 auto;">
+          <button class="btn-royal" style="width:100%; height:64px; border:none; border-radius:12px; font-size:15px; font-weight:900; color:#fff; transform:rotate(180deg); margin-bottom:6px;" ontouchstart="GameModules.flappy.flap(1)" onclick="GameModules.flappy.flap(1)">🔴 P2 (রাঙ্গুনিয়া) • TAP THRUST 🚀</button>
+          <canvas id="flappyCanvas" width="340" height="270" style="width:100%; display:block;"></canvas>
+          <button class="btn-emerald" style="width:100%; height:64px; border:none; border-radius:12px; font-size:15px; font-weight:900; color:#fff; margin-top:6px;" ontouchstart="GameModules.flappy.flap(0)" onclick="GameModules.flappy.flap(0)">🔵 P1 (রাউজান) • TAP THRUST 🚀</button>
+        </div>
+      `;
+    } else {
+      api.stage.innerHTML = `
+        <div style="width:100%; max-width:348px; margin:0 auto;">
+          <div id="flHud" style="text-align:center; font-size:12px; font-weight:800; color:#fde047; margin-bottom:6px;">🛸 Level 1/12 • Target: 5 Gates</div>
+          <canvas id="flappyCanvas" width="340" height="310" style="width:100%; display:block;"></canvas>
+          <button class="btn-gold" style="width:100%; height:64px; border:none; border-radius:12px; font-size:16px; font-weight:900; margin-top:8px;" ontouchstart="GameModules.flappy.flap(0)" onclick="GameModules.flappy.flap(0)">🚀 TAP TO THRUST</button>
+        </div>
+      `;
+    }
+
+    this.canvas = document.getElementById('flappyCanvas');
     this.ctx = this.canvas.getContext('2d');
-    api.stage.appendChild(this.canvas);
-
-    api.controls.innerHTML = `
-      <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047; margin-bottom:8px;">
-        <span id="flHud">Level 1/12 • Gates: 0/5</span>
-        <span>🛸 ট্যাপ করে রকেট ওড়ান!</span>
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <button class="btn-emerald" style="padding:13px; border:none; border-radius:12px; font-weight:900; color:#fff;" ontouchstart="GameModules.flappy.flap(0)" onclick="GameModules.flappy.flap(0)">🟢 P1 FLAP</button>
-        <button class="btn-royal" style="padding:13px; border:none; border-radius:12px; font-weight:900; color:#fff;" ontouchstart="GameModules.flappy.flap(1)" onclick="GameModules.flappy.flap(1)">🔴 P2 FLAP</button>
-      </div>
-    `;
-
+    this.is2P = is2P;
     this.setupLevel(api.startLevel || 1);
     this.running = true;
     this.loop();
@@ -27,9 +34,10 @@ window.GameModules.flappy = {
 
   setupLevel(lvl) {
     this.level = Math.min(12, Math.max(1, lvl));
+    const h = this.canvas.height;
     this.rockets = [
-      { y: 150, vy: 0, alive: true, score: 0, color: '#22c55e' },
-      { y: 190, vy: 0, alive: this.api.mode !== 'offline_bot', score: 0, color: '#ef4444' }
+      { y: h * 0.45, vy: 0, alive: true, score: 0, color: '#3b82f6' },
+      { y: h * 0.55, vy: 0, alive: this.is2P, score: 0, color: '#ef4444' }
     ];
     this.pipes = [];
     this.tick = 0;
@@ -38,38 +46,43 @@ window.GameModules.flappy = {
   },
 
   updateHUD() {
-    this.api.setTurn(`P1: ${this.rockets[0].score} | P2: ${this.rockets[1].score}`, '#0284c7');
-    const h = document.getElementById('flHud');
-    if (h) h.innerText = `Level ${this.level}/12 • Target: ${this.targetGates}`;
+    if (this.is2P) {
+      this.api.setTurn(`🔵 P1: ${this.rockets[0].score} | 🔴 P2: ${this.rockets[1].score}`, '#0284c7');
+    } else {
+      this.api.setTurn(`Gates: ${this.rockets[0].score}/${this.targetGates}`, '#0284c7');
+      const el = document.getElementById('flHud');
+      if (el) el.innerText = `🛸 Level ${this.level}/12 • Target: ${this.targetGates} Gates`;
+    }
   },
 
   flap(idx) {
     if (!this.running || window.isGamePaused) return;
-    if (idx === 1 && this.api.mode === 'offline_bot') return;
+    if (idx === 1 && !this.is2P) return;
     const r = this.rockets[idx];
     if (r && r.alive) {
       SFX.move();
-      r.vy = -5.4;
+      r.vy = -5.2;
     }
   },
 
   loop() {
     if (!this.running) return;
+    const h = this.canvas.height;
     if (!window.isGamePaused) {
       this.tick++;
-      const spd = 2.4 + this.level * 0.18;
-      const gap = Math.max(92, 130 - this.level * 2);
+      const spd = 2.4 + this.level * 0.16;
+      const gap = Math.max(92, 128 - this.level * 2);
 
       if (this.tick % 85 === 0) {
-        const topH = 45 + Math.random() * (240 - gap);
+        const topH = 35 + Math.random() * (h - gap - 70);
         this.pipes.push({ x: 345, topH, gap, passed: false });
       }
 
-      this.rockets.forEach((r, idx) => {
+      this.rockets.forEach((r) => {
         if (!r.alive) return;
-        r.vy += 0.28;
+        r.vy += 0.27;
         r.y += r.vy;
-        if (r.y < 10 || r.y > 330) {
+        if (r.y < 10 || r.y > h - 10) {
           r.alive = false;
           SFX.capture();
         }
@@ -97,34 +110,44 @@ window.GameModules.flappy = {
         });
       }
 
-      if (this.rockets[0].score >= this.targetGates) {
-        SFX.goal();
-        if (this.level < 12) {
-          this.api.unlockLevel(this.level + 1);
-          Core.toast(`🎉 Level ${this.level} Cleared!`);
-          this.setupLevel(this.level + 1);
-        } else {
+      if (this.is2P) {
+        if (!this.rockets[0].alive && this.rockets[1].alive) {
           this.running = false;
-          return this.api.onWin('P1 (Flappy Master - 12 Levels!)');
+          return this.api.onWin('🔴 P2 (রাঙ্গুনিয়া)');
         }
-      } else if (!this.rockets[0].alive && !this.rockets[1].alive) {
-        Core.toast('💥 ক্র্যাশ! লেভেল রিস্টার্ট হচ্ছে...');
-        this.setupLevel(this.level);
+        if (!this.rockets[1].alive && this.rockets[0].alive) {
+          this.running = false;
+          return this.api.onWin('🔵 P1 (রাউজান)');
+        }
+        if (!this.rockets[0].alive && !this.rockets[1].alive) {
+          this.setupLevel(1);
+        }
+      } else {
+        if (this.rockets[0].score >= this.targetGates) {
+          SFX.goal();
+          if (this.level < 12) {
+            this.api.unlockLevel(this.level + 1);
+            Core.toast(`🎉 Level ${this.level} Cleared!`);
+            this.setupLevel(this.level + 1);
+          } else {
+            this.running = false;
+            return this.api.onWin('P1 (Flappy Rocket Master!)');
+          }
+        } else if (!this.rockets[0].alive) {
+          Core.toast('💥 ক্র্যাশ! লেভেল রিস্টার্ট হচ্ছে...');
+          this.setupLevel(this.level);
+        }
       }
     }
-    this.draw();
-    requestAnimationFrame(() => this.loop());
-  },
 
-  draw() {
     const ctx = this.ctx;
     ctx.fillStyle = '#031510';
-    ctx.fillRect(0, 0, 340, 340);
+    ctx.fillRect(0, 0, 340, h);
 
     ctx.fillStyle = '#10b981';
     this.pipes.forEach((p) => {
       ctx.fillRect(p.x, 0, 36, p.topH);
-      ctx.fillRect(p.x, p.topH + p.gap, 36, 340 - (p.topH + p.gap));
+      ctx.fillRect(p.x, p.topH + p.gap, 36, h - (p.topH + p.gap));
     });
 
     this.rockets.forEach((r) => {
@@ -133,6 +156,8 @@ window.GameModules.flappy = {
       ctx.beginPath(); ctx.arc(65, r.y, 11, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.stroke();
     });
+
+    requestAnimationFrame(() => this.loop());
   },
 
   destroy() { this.running = false; }
