@@ -56,3 +56,4 @@ window.GameModules.spaceimpact = {
     this.running = true;
     this.loop();
   },
+  
