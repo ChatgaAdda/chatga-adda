@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chatga-adda-v20-offline';
+const CACHE_NAME = 'chatga-adda-v21-pro';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -46,7 +46,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/api/') || url.pathname === '/ping') return;
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
