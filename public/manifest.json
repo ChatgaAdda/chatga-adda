@@ -23,3 +23,29 @@
     }
   ]
 }
+{
+  "id": "/",
+  "name": "Chatga Adda (চাটগাঁ আড্ডা)",
+  "short_name": "Chatga Adda",
+  "description": "20-in-1 Offline & Online Multiplayer Game Hub",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#022c22",
+  "theme_color": "#064e3b",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
