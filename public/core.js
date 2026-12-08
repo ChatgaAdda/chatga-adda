@@ -59,23 +59,23 @@ class SoundEngine {
 const SFX = new SoundEngine();
 
 const GAMES_LIST = [
-  { id: 'ludo', name: 'Ludo Star', sub: '4-Corner Tabletop Dice', icon: '🎲', badge: '2.5D Classic', maxLvl: 0 },
-  { id: 'snake', name: 'Nokia Classic Snake', sub: '#9BBC0F Dual D-Pad', icon: '🐍', badge: 'Retro LCD', maxLvl: 0 },
-  { id: 'hockey', name: 'Neon Air Hockey', sub: 'Multi-Touch Physics', icon: '🏒', badge: '2 Player', maxLvl: 0 },
-  { id: 'carrom', name: 'Carrom Mini', sub: 'Tabletop Auto-Flip', icon: '🎯', badge: '2.5D Board', maxLvl: 0 },
-  { id: 'tank', name: 'Tank Battle', sub: 'Maze & Ricochet Bullets', icon: '🚜', badge: 'Action 2P', maxLvl: 0 },
-  { id: 'pong', name: 'Ping Pong Battle', sub: 'Fast Neon Rally', icon: '🏓', badge: 'Arcade 2P', maxLvl: 0 },
+  { id: 'ludo', name: 'Ludo Star', sub: '4 Modes & 3D Tokens', icon: '🎲', badge: '2.5D Classic', maxLvl: 0 },
+  { id: 'snake', name: 'Nokia Classic Snake', sub: '5 Modes & 15 Levels', icon: '🐍', badge: '15 Levels', maxLvl: 15 },
+  { id: 'hockey', name: 'Neon Air Hockey', sub: '10-Goal Multi-Touch', icon: '🏒', badge: '2 Player', maxLvl: 0 },
+  { id: 'carrom', name: 'Carrom Mini', sub: 'Aim Guide & 3 Modes', icon: '🎯', badge: '2.5D Board', maxLvl: 0 },
+  { id: 'tank', name: 'Tank Battle', sub: '5 Arenas & 3 Rules', icon: '🚜', badge: 'Action 2P', maxLvl: 5 },
+  { id: 'pong', name: 'Ping Pong Battle', sub: '20 Progressive Missions', icon: '🏓', badge: '20 Missions', maxLvl: 20 },
   { id: 'penalty', name: 'Penalty Shootout', sub: 'Tabletop Simultaneous', icon: '⚽', badge: 'Sports 2P', maxLvl: 0 },
   { id: 'dots', name: 'Dots & Boxes', sub: 'Claim Glowing Boxes', icon: '🟦', badge: 'Brain 2P', maxLvl: 0 },
   { id: 'tictactoe', name: 'Tic-Tac-Toe Neon', sub: '3x3 Glowing Grid', icon: '❌', badge: 'Quick 2P', maxLvl: 0 },
   { id: 'sumo', name: 'Sumo Tap Battle', sub: 'Rapid Tap Ring Push', icon: '🤼', badge: 'Party 2P', maxLvl: 0 },
-  { id: 'bounce', name: 'Nokia Bounce', sub: '15 Levels & Rings', icon: '🔴', badge: '15 Levels', maxLvl: 15 },
+  { id: 'bounce', name: 'Nokia Bounce', sub: '15 Side-Scroll Levels', icon: '🔴', badge: '15 Levels', maxLvl: 15 },
   { id: 'spaceimpact', name: 'Nokia Space Impact', sub: '10 Stages & Bosses', icon: '🚀', badge: '10 Stages', maxLvl: 10 },
   { id: 'brick', name: 'Brick Breaker DX', sub: '15 Levels & Power-Ups', icon: '🧱', badge: '15 Levels', maxLvl: 15 },
-  { id: 'knife', name: 'Knife Hit', sub: '15 Levels & Wood Boss', icon: '🗡️', badge: '15 Levels', maxLvl: 15 },
+  { id: 'knife', name: 'Knife Hit', sub: '15 Hard Boss Levels', icon: '🗡️', badge: '15 Levels', maxLvl: 15 },
   { id: 'colorswitch', name: 'Color Switch', sub: '15 Rotating Rings', icon: '🎡', badge: '15 Levels', maxLvl: 15 },
-  { id: 'flappy', name: 'Flappy Rocket', sub: '12 Levels & 2P Race', icon: '🛸', badge: '12 Levels', maxLvl: 12 },
-  { id: 'memory', name: 'Memory Match', sub: '12 Levels & 2P Duel', icon: '🃏', badge: '12 Levels', maxLvl: 12 },
+  { id: 'flappy', name: 'Flappy Rocket', sub: '12 Levels & 2P Split', icon: '🛸', badge: '12 Levels', maxLvl: 12 },
+  { id: 'memory', name: 'Memory Match', sub: '12 Levels & Preview', icon: '🃏', badge: '12 Levels', maxLvl: 12 },
   { id: 'fruit', name: 'Fruit Slicer', sub: '15 Levels & Juice FX', icon: '🍉', badge: '15 Levels', maxLvl: 15 },
   { id: 'stack', name: 'Stack Tower', sub: '15 Levels + Endless', icon: '🏗️', badge: '15 Levels', maxLvl: 15 },
   { id: 'tug', name: 'Tug of War', sub: '2P Tabletop Rope Pull', icon: '🪢', badge: 'Tabletop 2P', maxLvl: 0 }
@@ -163,8 +163,17 @@ const Core = {
       e.preventDefault();
       this.deferredPrompt = e;
       const btn = document.getElementById('installAppBtn');
-      if (btn) btn.innerText = '📲 Install Chatga Adda App Now (Free)';
+      if (btn) btn.innerText = '📲 Install Official Android App (APK)';
     });
+  },
+
+  handleApkDownload() {
+    SFX.click();
+    if (APK_DOWNLOAD_URL && APK_DOWNLOAD_URL !== '#install-pwa') {
+      window.open(APK_DOWNLOAD_URL, '_blank', 'noopener,noreferrer');
+    } else {
+      this.triggerInstall();
+    }
   },
 
   async triggerInstall() {
@@ -182,16 +191,11 @@ const Core = {
       this.toast('📲 নিচের নির্দেশনা অনুযায়ী Home Screen-এ যোগ করুন!');
     }
   },
-
   setupNetworkStatus() {
     const updateNet = () => {
       const badge = document.getElementById('onlineBadge');
       if (!badge) return;
-      if (!navigator.onLine) {
-        badge.innerText = '🟠 Offline Mode';
-      } else {
-        badge.innerText = '🟢 Online';
-      }
+      badge.innerText = navigator.onLine ? '🟢 Online' : '🟠 Offline Mode';
     };
     window.addEventListener('online', updateNet);
     window.addEventListener('offline', updateNet);
@@ -255,7 +259,8 @@ const Core = {
       }
     });
   },
-    applyLiveConfig(cfg) {
+
+  applyLiveConfig(cfg) {
     const noticeBar = document.getElementById('noticeBar');
     if (cfg.notice) {
       noticeBar.classList.remove('hidden');
@@ -330,8 +335,7 @@ const Core = {
     const txt = document.getElementById(elemId).innerText;
     navigator.clipboard.writeText(txt).then(() => this.toast(`📋 কপি হয়েছে: ${txt}`));
   },
-
-  selectPkg(el) {
+    selectPkg(el) {
     SFX.click();
     document.querySelectorAll('.pkg-card').forEach((c) => c.classList.remove('active'));
     el.classList.add('active');
@@ -414,7 +418,6 @@ const Core = {
     socket.emit('join_room', { playerId: this.saveData.id, playerName: this.saveData.name, code });
   },
 
-  // Universal Pause, Resume, Restart & Level Select Controls
   pauseGame() {
     SFX.click();
     window.isGamePaused = true;
@@ -423,11 +426,8 @@ const Core = {
     const lvlBtn = document.getElementById('openLvlGridBtn');
     const lvlGrid = document.getElementById('levelSelectGrid');
     lvlGrid.classList.add('hidden');
-    if (gMeta && gMeta.maxLvl > 0) {
-      lvlBtn.classList.remove('hidden');
-    } else {
-      lvlBtn.classList.add('hidden');
-    }
+    if (gMeta && gMeta.maxLvl > 0) lvlBtn.classList.remove('hidden');
+    else lvlBtn.classList.add('hidden');
     document.getElementById('pauseModal').classList.remove('hidden');
   },
 
@@ -515,7 +515,6 @@ const Core = {
         },
         onWin: (winnerLabel) => {
           SFX.win();
-          SFX.win();
           this.saveData.wins += 1;
           this.persistSaveData();
           this.updateProfileUI();
@@ -527,7 +526,8 @@ const Core = {
       });
     }
   },
-    exitToLobby() {
+
+  exitToLobby() {
     SFX.click();
     window.isGamePaused = false;
     document.getElementById('pauseModal').classList.add('hidden');
