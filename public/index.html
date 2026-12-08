@@ -3,14 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Chatga Adda (চাটগাঁ আড্ডা) — 12-in-1 Multiplayer Game Hub</title>
+  <meta name="theme-color" content="#064e3b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <title>Chatga Adda (চাটগাঁ আড্ডা) — 20-in-1 Multiplayer Game Hub</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
   <!-- Live Scrolling Notice Ticker -->
   <div id="noticeBar" class="notice-bar">
-    <div id="noticeText" class="notice-scroll">🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ১২টি গেম খেলুন অফলাইন ও অনলাইনে!</div>
+    <div id="noticeText" class="notice-scroll">🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ২০টি গেম খেলুন অফলাইন ও অনলাইনে!</div>
   </div>
 
   <!-- Top Header -->
@@ -59,9 +63,24 @@
       </a>
     </section>
 
-    <!-- 12-in-1 Games Grid -->
-    <div class="section-heading">🎮 ১২-ইন-১ গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)</div>
+    <!-- 20-in-1 Games Grid -->
+    <div class="section-heading">🎮 ২০-ইন-১ মেগা গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)</div>
     <section id="gamesGrid" class="games-grid"></section>
+
+    <!-- Official App Download Card (PWA) -->
+    <section class="app-download-card">
+      <div class="app-dl-head">
+        <span class="app-dl-icon">📲</span>
+        <div>
+          <div class="app-dl-title">Download Chatga Adda Official App</div>
+          <div class="app-dl-sub">ইন্টারনেট ছাড়াই ২০টি গেম অফলাইনে খেলতে ফোনে ইনস্টল করুন!</div>
+        </div>
+      </div>
+      <button id="installAppBtn" class="btn-gold full-btn" style="margin-bottom:0;" onclick="Core.triggerInstall()">⬇️ Install App Now (Free)</button>
+      <div id="iosInstallHint" class="ios-hint hidden">
+        📱 <strong>iPhone / Safari বা ব্রাউজার থেকে ইনস্টল:</strong> নিচে <strong>Share (⬆️)</strong> অথবা মেনু <strong>(⋮)</strong> বাটনে চাপ দিয়ে <strong>"Add to Home Screen"</strong> সিলেক্ট করুন।
+      </div>
+    </section>
 
     <!-- Footer Support Links -->
     <footer class="hub-footer">
@@ -81,7 +100,7 @@
   <!-- Active Game Arena View -->
   <section id="arenaView" class="arena-view hidden">
     <div class="arena-top">
-      <button class="btn-dark-sm" onclick="Core.exitToLobby()">⬅ লবি</button>
+      <button class="pause-btn" onclick="Core.pauseGame()">⏸ Pause</button>
       <div class="arena-center">
         <div id="arenaGameTitle" class="arena-title">Ludo Star</div>
         <div id="arenaModeBadge" class="arena-sub">Offline Mode</div>
@@ -95,7 +114,20 @@
 
   <!-- Floating 24/7 Support Button -->
   <div class="floating-support" onclick="Core.openModal('supportModal')">🎧</div>
-    <!-- Modal 1: Dual Mode Selector -->
+    <!-- Modal 0: Universal Pause & Level Select Modal -->
+  <div id="pauseModal" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="pauseTitle" class="modal-title">⏸ গেম বিরতি (Paused)</h3>
+      <p class="modal-sub">আপনার বর্তমান গেমের অবস্থা সংরক্ষিত আছে। নিচের অপশন বেছে নিন:</p>
+      <button class="btn-emerald full-btn" onclick="Core.resumeGame()">▶ Resume (খেলা চালিয়ে যান)</button>
+      <button class="btn-gold full-btn" onclick="Core.restartCurrentGame()">🔄 New Game (নতুন করে শুরু)</button>
+      <button id="openLvlGridBtn" class="btn-royal full-btn hidden" onclick="Core.toggleLevelGrid()">🔢 Select Level (লেভেল বেছে নিন)</button>
+      <div id="levelSelectGrid" class="lvl-grid hidden"></div>
+      <button class="btn-dark full-btn" onclick="Core.exitToLobby()">🏠 Exit to Lobby (লবিতে ফিরুন)</button>
+    </div>
+  </div>
+
+  <!-- Modal 1: Dual Mode Selector -->
   <div id="modeModal" class="modal hidden">
     <div class="modal-box">
       <h3 id="modeGameName" class="modal-title">🎮 গেম মোড নির্বাচন করুন</h3>
@@ -184,7 +216,7 @@
   <!-- Toast Notification -->
   <div id="toastBox" class="toast hidden"></div>
 
-  <!-- Core & All 12 Game Modules -->
+  <!-- Core & All 20 Game Modules -->
   <script src="/core.js"></script>
   <script src="/games/ludo.js"></script>
   <script src="/games/snake.js"></script>
@@ -198,5 +230,13 @@
   <script src="/games/sumo.js"></script>
   <script src="/games/bounce.js"></script>
   <script src="/games/spaceimpact.js"></script>
+  <script src="/games/brick.js"></script>
+  <script src="/games/knife.js"></script>
+  <script src="/games/colorswitch.js"></script>
+  <script src="/games/flappy.js"></script>
+  <script src="/games/memory.js"></script>
+  <script src="/games/fruit.js"></script>
+  <script src="/games/stack.js"></script>
+  <script src="/games/tug.js"></script>
 </body>
 </html>
