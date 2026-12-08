@@ -1,12 +1,12 @@
-const CACHE_NAME = 'chatga-adda-v30-final';
+const CACHE_NAME = 'chatga-adda-v31-logo';
 const ASSETS_TO_CACHE = new Array(
   '/',
   '/index.html',
   '/style.css',
   '/core.js',
   '/manifest.json',
-  '/pwa-icon-192.png',
-  '/pwa-icon-512.png',
+  '/logo-192.png',
+  '/logo-512.png',
   '/games/ludo.js',
   '/games/snake.js',
   '/games/hockey.js',
