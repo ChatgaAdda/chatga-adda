@@ -1,5 +1,5 @@
 const APK_DOWNLOAD_URL = "#install-pwa";
-const socket = io();
+const socket = typeof io !== "undefined" ? io() : { on() {}, emit() {} };
 window.isGamePaused = false;
 
 class SoundEngine {
