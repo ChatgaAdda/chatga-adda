@@ -50,9 +50,6 @@ window.GameModules.tug = {
     }
   },
 
-
-
-
   onRemoteState() {},
 
   draw() {
@@ -88,7 +85,3 @@ window.GameModules.tug = {
 
   destroy() { clearInterval(this.botTimer); }
 };
-
-
-
-
