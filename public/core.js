@@ -615,4 +615,43 @@ const Core = {
 };
 
 window.addEventListener('DOMContentLoaded', () => Core.init());
+window.addEventListener('DOMContentLoaded', () => {
+  const supBtn = document.querySelector('.floating-support');
+  if (supBtn) {
+    const hideUntil = Number(localStorage.getItem('ca_sup_hide_until') || 0);
+    if (Date.now() < hideUntil) {
+      supBtn.style.display = 'none';
+    }
+    supBtn.style.touchAction = 'none';
+    const closeBadge = document.createElement('span');
+    closeBadge.innerText = '✕';
+    closeBadge.title = '১০ মিনিটের জন্য বন্ধ করুন';
+    closeBadge.style.cssText = 'position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; background:#0f172a; color:#fde047; border:1.5px solid #fde047; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:70;';
+    closeBadge.onclick = (e) => {
+      e.stopPropagation();
+      localStorage.setItem('ca_sup_hide_until', String(Date.now() + 10 * 60 * 1000));
+      supBtn.style.display = 'none';
+      Core.toast('🔕 সাপোর্ট বাটন ১০ মিনিটের জন্য বন্ধ করা হয়েছে');
+    };
+    supBtn.appendChild(closeBadge);
+
+    let dragging = false;
+    supBtn.addEventListener('touchmove', (e) => {
+      dragging = true;
+      const t = e.touches.item(0);
+      supBtn.style.right = 'auto';
+      supBtn.style.bottom = 'auto';
+      supBtn.style.left = Math.max(8, Math.min(window.innerWidth - 56, t.clientX - 24)) + 'px';
+      supBtn.style.top = Math.max(60, Math.min(window.innerHeight - 56, t.clientY - 24)) + 'px';
+    }, { passive: true });
+    supBtn.addEventListener('touchend', () => {
+      setTimeout(() => { dragging = false; }, 120);
+    });
+    const origClick = supBtn.onclick;
+    supBtn.onclick = (e) => {
+      if (dragging) return;
+      if (origClick) origClick.call(supBtn, e);
+    };
+  }
+});
 
