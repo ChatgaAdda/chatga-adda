@@ -8,7 +8,7 @@ window.GameModules.pong = {
     this.canvas.height = 400;
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
-    api.controls.innerHTML = `<div id="pgHud" style="font-size:12px; font-weight:800; color:#fde047;">🏓 Mission 1/20 • প্রতি ৩ হিটে বলের গতি বাড়বে!</div>`;
+    api.controls.innerHTML = '<div id="pgHud" style="font-size:12px; font-weight:800; color:#fde047;">🏓 Mission 1/20 • প্রতি ৩ হিটে বলের গতি বাড়বে!</div>';
 
     this.particles = [];
     this.setupLevel(api.startLevel || 1);
@@ -31,6 +31,7 @@ window.GameModules.pong = {
     this.loop();
   },
 
+
   setupLevel(lvl) {
     this.mission = Math.min(20, Math.max(1, lvl));
     const padW = this.mission % 3 === 0 ? 54 : 78;
@@ -44,9 +45,12 @@ window.GameModules.pong = {
   },
 
   updateHUD() {
-    this.api.setTurn(`P1: ${this.p1.score}/${this.targetPts} | P2: ${this.p2.score}`, '#065f46');
+    this.api.setTurn('Mission ' + this.mission + '/20', '#065f46');
+    if (this.api.updateScore) {
+      this.api.updateScore(this.p1.score, this.p2.score, 'P1: ' + this.p1.score + '/' + this.targetPts + ' | P2: ' + this.p2.score);
+    }
     const h = document.getElementById('pgHud');
-    if (h) h.innerText = `🏓 Mission ${this.mission}/20 • Target: ${this.targetPts} Goals`;
+    if (h) h.innerText = '🏓 Mission ' + this.mission + '/20 • Target: ' + this.targetPts + ' Goals';
   },
 
   resetBall(dirY) {
@@ -55,10 +59,11 @@ window.GameModules.pong = {
     this.hits = 0;
   },
 
+
   loop() {
     if (!this.running) return;
     if (!window.isGamePaused) {
-      if (this.api.mode === 'offline_bot') {
+      if (this.api.mode !== 'offline_p2') {
         const botSpd = Math.min(0.16, 0.08 + this.mission * 0.004);
         this.p2.x += (Math.max(42, Math.min(298, this.ball.x)) - this.p2.x) * botSpd;
       }
@@ -98,7 +103,7 @@ window.GameModules.pong = {
         if (this.p1.score >= this.targetPts) {
           if (this.mission < 20) {
             this.api.unlockLevel(this.mission + 1);
-            Core.toast(`🎉 Mission ${this.mission} Cleared!`);
+            Core.toast('🎉 Mission ' + this.mission + ' Cleared!');
             this.setupLevel(this.mission + 1);
           } else {
             this.running = false;
@@ -133,3 +138,5 @@ window.GameModules.pong = {
     this.canvas.removeEventListener('touchmove', this.touchHandler);
   }
 };
+
+
