@@ -12,12 +12,10 @@
   <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
-  <!-- Live Scrolling Notice Ticker -->
   <div id="noticeBar" class="notice-bar">
     <div id="noticeText" class="notice-scroll">🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ২০টি গেম খেলুন অফলাইন ও অনলাইনে!</div>
   </div>
 
-  <!-- Top Header -->
   <header class="top-header">
     <div class="brand-box">
       <div class="brand-title">👑 Chatga Adda <span class="bn-sub">(চাটগাঁ আড্ডা)</span></div>
@@ -31,9 +29,7 @@
     </div>
   </header>
 
-  <!-- Main Lobby View -->
   <main id="lobbyView">
-    <!-- Player Profile Card -->
     <section class="profile-card">
       <div class="prof-left">
         <div class="prof-avatar">🇧🇩</div>
@@ -51,38 +47,53 @@
       </div>
     </section>
 
-    <!-- Partner Promotions Banner -->
+    <!-- Gorgeous 3D Glassmorphism Partner Banners -->
     <section class="promo-grid">
-      <a id="promo1Link" href="https://shykatmart.com" target="_blank" rel="noopener noreferrer" class="promo-card promo-emerald">
-        <div class="promo-title">🛍 <span id="promo1Title">ShykatMart.com</span></div>
-        <div class="promo-desc">সেরা দামে অনলাইন শপিং করুন ➔</div>
+      <a id="promo1Link" href="https://shykatmart.com" target="_blank" rel="noopener noreferrer" class="promo-card-3d promo-mart">
+        <div class="promo-chip">🔥 OFFICIAL STORE</div>
+        <div class="promo-title-3d">🛍 <span id="promo1Title">ShykatMart.com</span></div>
+        <div class="promo-desc-3d">সেরা দামে ফ্যাশন ও গ্যাজেট শপিং</div>
+        <span class="promo-cta-btn">Shop Now ➔</span>
       </a>
-      <a id="promo2Link" href="https://diamondshopbd.com" target="_blank" rel="noopener noreferrer" class="promo-card promo-royal">
-        <div class="promo-title">💎 <span id="promo2Title">DiamondShopBD.com</span></div>
-        <div class="promo-desc">ইনস্ট্যান্ট গেম টপ-আপ ২৪/৭ ➔</div>
+      <a id="promo2Link" href="https://diamondshopbd.com" target="_blank" rel="noopener noreferrer" class="promo-card-3d promo-diamond">
+        <div class="promo-chip">⚡ INSTANT TOP-UP</div>
+        <div class="promo-title-3d">💎 <span id="promo2Title">DiamondShopBD.com</span></div>
+        <div class="promo-desc-3d">ফ্রি ফায়ার ও গেম টপ-আপ ২৪/৭</div>
+        <span class="promo-cta-btn">Top-Up Now ➔</span>
       </a>
     </section>
 
-    <!-- 20-in-1 Games Grid -->
     <div class="section-heading">🎮 ২০-ইন-১ মেগা গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)</div>
     <section id="gamesGrid" class="games-grid"></section>
 
-    <!-- Official App Download Card (PWA) -->
+    <!-- AmarKhata Digital Tally & Recharge Promo Card -->
+    <section class="amarkhata-card">
+      <div class="ak-badge">⭐ RECOMMENDED BUSINESS APP</div>
+      <div class="ak-row">
+        <div class="ak-icon">📕</div>
+        <div class="ak-info">
+          <div class="ak-title">AmarKhata - ডিজিটাল টালিখাতা ও রিচার্জ</div>
+          <div class="ak-desc">ব্যবসার বাকি হিসাব ও মোবাইল রিচার্জের সেরা অ্যাপ</div>
+        </div>
+      </div>
+      <a href="https://amarkhata-app.onrender.com" target="_blank" rel="noopener noreferrer" class="btn-emerald full-btn" style="margin-top:10px; margin-bottom:0;">🚀 AmarKhata ওপেন করুন ➔</a>
+    </section>
+
+    <!-- Official Android App (APK / PWA) Download Card -->
     <section class="app-download-card">
       <div class="app-dl-head">
         <span class="app-dl-icon">📲</span>
         <div>
-          <div class="app-dl-title">Download Chatga Adda Official App</div>
-          <div class="app-dl-sub">ইন্টারনেট ছাড়াই ২০টি গেম অফলাইনে খেলতে ফোনে ইনস্টল করুন!</div>
+          <div class="app-dl-title">Download Official Android App (APK)</div>
+          <div class="app-dl-sub">ইন্টারনেট ছাড়াই ২০টি গেম অফলাইনে খেলতে অ্যাপটি ইনস্টল করুন!</div>
         </div>
       </div>
-      <button id="installAppBtn" class="btn-gold full-btn" style="margin-bottom:0;" onclick="Core.triggerInstall()">⬇️ Install App Now (Free)</button>
+      <button id="installAppBtn" class="btn-gold full-btn" style="margin-bottom:0;" onclick="Core.handleApkDownload()">📲 Download Official Android App (APK)</button>
       <div id="iosInstallHint" class="ios-hint hidden">
-        📱 <strong>iPhone / Safari বা ব্রাউজার থেকে ইনস্টল:</strong> নিচে <strong>Share (⬆️)</strong> অথবা মেনু <strong>(⋮)</strong> বাটনে চাপ দিয়ে <strong>"Add to Home Screen"</strong> সিলেক্ট করুন।
+        📱 <strong>ফোনে ইনস্টল করার নিয়ম:</strong> ব্রাউজারের মেনু <strong>(⋮ বা Share ⬆️)</strong> তে চাপ দিয়ে <strong>"Add to Home Screen" / "Install App"</strong> সিলেক্ট করুন।
       </div>
     </section>
 
-    <!-- Footer Support Links -->
     <footer class="hub-footer">
       <div class="footer-title">🎧 ২৪/৭ কাস্টমার সাপোর্ট (চাটগাঁ আড্ডা)</div>
       <div class="support-row">
@@ -112,10 +123,9 @@
     <div id="arenaControls" class="arena-controls"></div>
   </section>
 
-  <!-- Floating 24/7 Support Button -->
   <div class="floating-support" onclick="Core.openModal('supportModal')">🎧</div>
-    <!-- Modal 0: Universal Pause & Level Select Modal -->
-  <div id="pauseModal" class="modal hidden">
+    <!-- Modal 0: Universal Pause & Level Select Modal (z-index: 99999) -->
+  <div id="pauseModal" class="modal pause-overlay hidden">
     <div class="modal-box">
       <h3 id="pauseTitle" class="modal-title">⏸ গেম বিরতি (Paused)</h3>
       <p class="modal-sub">আপনার বর্তমান গেমের অবস্থা সংরক্ষিত আছে। নিচের অপশন বেছে নিন:</p>
@@ -132,8 +142,8 @@
     <div class="modal-box">
       <h3 id="modeGameName" class="modal-title">🎮 গেম মোড নির্বাচন করুন</h3>
       <p class="modal-sub">অফলাইনে বন্ধুদের সাথে বা বটের সাথে একদম ফ্রি খেলুন, অথবা অনলাইন রুম তৈরি করুন।</p>
-      <button class="btn-emerald full-btn" onclick="Core.launchSelected('offline_p2')">👥 Offline: ২ প্লেয়ার (Pass & Play — Free)</button>
-      <button class="btn-royal full-btn" onclick="Core.launchSelected('offline_bot')">🤖 Offline: vs Smart Bot (Free)</button>
+      <button class="btn-emerald full-btn" onclick="Core.launchSelected('offline_p2')">👥 Offline: Pass & Play (Friends — Free)</button>
+      <button class="btn-royal full-btn" onclick="Core.launchSelected('offline_bot')">🤖 Offline: vs Smart Bot (1P — Free)</button>
       <button class="btn-gold full-btn" onclick="Core.launchSelected('online_create')">🌐 Online: Create Room (50 Coins)</button>
       <button class="btn-dark full-btn" onclick="Core.closeModal('modeModal')">বন্ধ করুন</button>
     </div>
@@ -213,10 +223,8 @@
     </div>
   </div>
 
-  <!-- Toast Notification -->
   <div id="toastBox" class="toast hidden"></div>
 
-  <!-- Core & All 20 Game Modules -->
   <script src="/core.js"></script>
   <script src="/games/ludo.js"></script>
   <script src="/games/snake.js"></script>
