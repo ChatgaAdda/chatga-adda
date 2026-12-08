@@ -107,6 +107,61 @@ function getOrCreatePlayer(playerId, name, clientCoins = null) {
 app.get('/ping', (req, res) => {
   res.status(200).send('pong');
 });
+const zlib = require('zlib');
+
+function createSolidPng(size, r, g, b) {
+  const width = size;
+  const height = size;
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * (width * 3 + 1);
+    raw.writeUInt8(0, rowStart);
+    for (let x = 0; x < width; x++) {
+      const px = rowStart + 1 + x * 3;
+      const isBorder = x < 14 || y < 14 || x >= width - 14 || y >= height - 14;
+      raw.writeUInt8(isBorder ? 245 : r, px);
+      raw.writeUInt8(isBorder ? 158 : g, px + 1);
+      raw.writeUInt8(isBorder ? 11 : b, px + 2);
+    }
+  }
+  const compressed = zlib.deflateSync(raw);
+  function chunk(type, data) {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length, 0);
+    const name = Buffer.from(type, 'ascii');
+    const crcBuf = Buffer.concat([name, data]);
+    let crc = 0xffffffff;
+    for (let i = 0; i < crcBuf.length; i++) {
+      crc ^= crcBuf.readUInt8(i);
+      for (let k = 0; k < 8; k++) {
+        crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1);
+      }
+    }
+    const crcOut = Buffer.alloc(4);
+    crcOut.writeUInt32BE((crc ^ 0xffffffff) >>> 0, 0);
+    return Buffer.concat([len, name, data, crcOut]);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.writeUInt8(8, 8);
+  ihdr.writeUInt8(2, 9);
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  return Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', compressed), chunk('IEND', Buffer.alloc(0))]);
+}
+
+const PNG_192_BUF = createSolidPng(192, 6, 78, 59);
+const PNG_512_BUF = createSolidPng(512, 6, 78, 59);
+
+app.get('/pwa-icon-192.png', (req, res) => {
+  res.setHeader('Content-Type', 'image/png');
+  res.send(PNG_192_BUF);
+});
+
+app.get('/pwa-icon-512.png', (req, res) => {
+  res.setHeader('Content-Type', 'image/png');
+  res.send(PNG_512_BUF);
+});
 
 app.get('/api/config', (req, res) => {
   res.json(siteConfig);
