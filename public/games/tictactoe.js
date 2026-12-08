@@ -65,8 +65,6 @@ window.GameModules.tictactoe = {
       }
     }
 
-
-
     if (!this.board.includes(null)) {
       this.draw();
       Core.toast('🤝 ম্যাচ ড্র হয়েছে! আবার শুরু হচ্ছে...');
@@ -144,6 +142,3 @@ window.GameModules.tictactoe = {
 
   destroy() {}
 };
-
-
-
