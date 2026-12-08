@@ -1,35 +1,37 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#064e3b">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="/manifest.json">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Chatga Adda (চাটগাঁ আড্ডা) — 20-in-1 Multiplayer Game Hub</title>
-  <link rel="stylesheet" href="/style.css">
+  <meta name="theme-color" content="#064e3b" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/style.css" />
   <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
+  <!-- Live Notice Ticker -->
   <div id="noticeBar" class="notice-bar">
     <div id="noticeText" class="notice-scroll">🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ২০টি গেম খেলুন অফলাইন ও অনলাইনে!</div>
   </div>
 
-  <header class="top-header">
-    <div class="brand-box">
+  <!-- Top Header -->
+  <header id="mainHeader" class="top-header">
+    <div class="brand-wrap">
       <div class="brand-title">👑 Chatga Adda <span class="bn-sub">(চাটগাঁ আড্ডা)</span></div>
       <div class="made-tag">Made in Raozan, Chittagong 🇧🇩 • <span id="onlineBadge">🟢 1 Online</span></div>
     </div>
     <div class="header-actions">
-      <button id="muteBtn" class="icon-btn" onclick="Core.toggleMute()" title="Sound Toggle">🔊</button>
+      <button id="muteBtn" class="icon-btn" onclick="Core.toggleMute()" title="Sound">🔊</button>
       <div class="coin-badge" onclick="Core.openModal('storeModal')">
         🪙 <span id="coinDisplay">500</span> <span class="plus-tag">+</span>
       </div>
     </div>
   </header>
 
+  <!-- Main Lobby View -->
   <main id="lobbyView">
+    <!-- Player Profile Card -->
     <section class="profile-card">
       <div class="prof-left">
         <div class="prof-avatar">🇧🇩</div>
@@ -47,26 +49,27 @@
       </div>
     </section>
 
-    <!-- Gorgeous 3D Glassmorphism Partner Banners -->
+    <!-- 3D Glassmorphism Partner Banners -->
     <section class="promo-grid">
       <a id="promo1Link" href="https://shykatmart.com" target="_blank" rel="noopener noreferrer" class="promo-card-3d promo-mart">
         <div class="promo-chip">🔥 OFFICIAL STORE</div>
-        <div class="promo-title-3d">🛍 <span id="promo1Title">ShykatMart.com</span></div>
+        <div id="promo1Title" class="promo-title-3d">🛍️ ShykatMart.com</div>
         <div class="promo-desc-3d">সেরা দামে ফ্যাশন ও গ্যাজেট শপিং</div>
         <span class="promo-cta-btn">Shop Now ➔</span>
       </a>
       <a id="promo2Link" href="https://diamondshopbd.com" target="_blank" rel="noopener noreferrer" class="promo-card-3d promo-diamond">
         <div class="promo-chip">⚡ INSTANT TOP-UP</div>
-        <div class="promo-title-3d">💎 <span id="promo2Title">DiamondShopBD.com</span></div>
+        <div id="promo2Title" class="promo-title-3d">💎 DiamondShopBD.com</div>
         <div class="promo-desc-3d">ফ্রি ফায়ার ও গেম টপ-আপ ২৪/৭</div>
         <span class="promo-cta-btn">Top-Up Now ➔</span>
       </a>
     </section>
 
+    <!-- 20 Games Grid -->
     <div class="section-heading">🎮 ২০-ইন-১ মেগা গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)</div>
     <section id="gamesGrid" class="games-grid"></section>
 
-    <!-- AmarKhata Digital Tally & Recharge Promo Card -->
+    <!-- AmarKhata Partner App Card -->
     <section class="amarkhata-card">
       <div class="ak-badge">⭐ RECOMMENDED BUSINESS APP</div>
       <div class="ak-row">
@@ -76,10 +79,12 @@
           <div class="ak-desc">ব্যবসার বাকি হিসাব ও মোবাইল রিচার্জের সেরা অ্যাপ</div>
         </div>
       </div>
-      <a href="https://amarkhata-app.onrender.com" target="_blank" rel="noopener noreferrer" class="btn-emerald full-btn" style="margin-top:10px; margin-bottom:0;">🚀 AmarKhata ওপেন করুন ➔</a>
+      <a href="https://onrender.com" target="_blank" rel="noopener noreferrer" class="full-btn btn-emerald" style="margin-top:10px; margin-bottom:0;">
+        🚀 AmarKhata ওপেন করুন ➔
+      </a>
     </section>
 
-    <!-- Official Android App (APK / PWA) Download Card -->
+    <!-- Official Android App / PWA Download Card -->
     <section class="app-download-card">
       <div class="app-dl-head">
         <span class="app-dl-icon">📲</span>
@@ -88,21 +93,20 @@
           <div class="app-dl-sub">ইন্টারনেট ছাড়াই ২০টি গেম অফলাইনে খেলতে অ্যাপটি ইনস্টল করুন!</div>
         </div>
       </div>
-      <button id="installAppBtn" class="btn-gold full-btn" style="margin-bottom:0;" onclick="Core.handleApkDownload()">📲 Download Official Android App (APK)</button>
+      <button id="installAppBtn" class="full-btn btn-gold" onclick="Core.handleApkDownload()">
+        📲 Download Official Android App (APK)
+      </button>
       <div id="iosInstallHint" class="ios-hint hidden">
         📱 <strong>ফোনে ইনস্টল করার নিয়ম:</strong> ব্রাউজারের মেনু <strong>(⋮ বা Share ⬆️)</strong> তে চাপ দিয়ে <strong>"Add to Home Screen" / "Install App"</strong> সিলেক্ট করুন।
       </div>
     </section>
 
+    <!-- 24/7 Support Footer -->
     <footer class="hub-footer">
       <div class="footer-title">🎧 ২৪/৭ কাস্টমার সাপোর্ট (চাটগাঁ আড্ডা)</div>
       <div class="support-row">
-        <a id="waFooterLink" href="https://whatsapp.com" target="_blank" rel="noopener noreferrer" class="sup-btn sup-wa">
-          📞 WhatsApp: <span id="waNumberText">01871682222</span>
-        </a>
-        <a id="tgFooterLink" href="https://t.me/ShykatAllinOneBot" target="_blank" rel="noopener noreferrer" class="sup-btn sup-tg">
-          ✈ Telegram Support
-        </a>
+        <a id="waFooterLink" href="https://wa.me" target="_blank" class="sup-btn sup-wa">📞 WhatsApp: <span id="waNumberText">01871682222</span></a>
+        <a id="tgFooterLink" href="://t.me" target="_blank" class="sup-btn sup-tg">✈️ Telegram Support</a>
       </div>
       <div class="footer-copy">Made with ❤️ in Raozan, Chittagong 🇧🇩 • Chatga Adda</div>
     </footer>
@@ -111,61 +115,67 @@
   <!-- Active Game Arena View -->
   <section id="arenaView" class="arena-view hidden">
     <div class="arena-top">
-      <button class="pause-btn" onclick="Core.pauseGame()">⏸ Pause</button>
+      <div class="arena-nav-btns">
+        <button class="pause-btn" onclick="Core.pauseGame()" title="Pause">⏸ Pause</button>
+        <button class="exit-btn" onclick="Core.confirmExit()" title="Exit">🏠 Exit</button>
+      </div>
       <div class="arena-center">
         <div id="arenaGameTitle" class="arena-title">Ludo Star</div>
         <div id="arenaModeBadge" class="arena-sub">Offline Mode</div>
       </div>
-      <div id="arenaTurnPill" class="turn-pill">Turn: P1</div>
+      <div class="arena-status-col">
+        <div id="arenaScorePill" class="score-pill">P1: 0 | P2: 0</div>
+        <div id="arenaTurnPill" class="turn-pill">Turn: P1</div>
+      </div>
     </div>
-
     <div id="arenaStage" class="arena-stage"></div>
     <div id="arenaControls" class="arena-controls"></div>
   </section>
 
-  <div class="floating-support" onclick="Core.openModal('supportModal')">🎧</div>
-    <!-- Modal 0: Universal Pause & Level Select Modal (z-index: 99999) -->
+  <!-- Floating Support Button -->
+  <div class="floating-support" onclick="Core.openModal('supportModal')" title="24/7 Support">🎧</div>
+
+  <!-- Pause & Level Selector Modal -->
   <div id="pauseModal" class="modal pause-overlay hidden">
     <div class="modal-box">
-      <h3 id="pauseTitle" class="modal-title">⏸ গেম বিরতি (Paused)</h3>
-      <p class="modal-sub">আপনার বর্তমান গেমের অবস্থা সংরক্ষিত আছে। নিচের অপশন বেছে নিন:</p>
-      <button class="btn-emerald full-btn" onclick="Core.resumeGame()">▶ Resume (খেলা চালিয়ে যান)</button>
-      <button class="btn-gold full-btn" onclick="Core.restartCurrentGame()">🔄 New Game (নতুন করে শুরু)</button>
-      <button id="openLvlGridBtn" class="btn-royal full-btn hidden" onclick="Core.toggleLevelGrid()">🔢 Select Level (লেভেল বেছে নিন)</button>
+      <div id="pauseTitle" class="modal-title">⏸ গেম বিরতি (Paused)</div>
+      <div class="modal-sub">আপনার বর্তমান গেমের অবস্থা সংরক্ষিত আছে। নিচের অপশন বেছে নিন:</div>
+      <button class="full-btn btn-emerald" onclick="Core.resumeGame()">▶️ Resume (খেলা চালিয়ে যান)</button>
+      <button class="full-btn btn-gold" onclick="Core.restartCurrentGame()">🔄 New Game (নতুন করে শুরু)</button>
+      <button id="openLvlGridBtn" class="full-btn btn-dark hidden" onclick="Core.toggleLevelGrid()">🔢 Select Level (লেভেল বেছে নিন)</button>
       <div id="levelSelectGrid" class="lvl-grid hidden"></div>
-      <button class="btn-dark full-btn" onclick="Core.exitToLobby()">🏠 Exit to Lobby (লবিতে ফিরুন)</button>
+      <button class="full-btn btn-royal" onclick="Core.exitToLobby()">🏠 Exit to Lobby (লবিতে ফিরুন)</button>
     </div>
   </div>
 
-  <!-- Modal 1: Dual Mode Selector -->
+  <!-- Mode Selection Modal -->
   <div id="modeModal" class="modal hidden">
     <div class="modal-box">
-      <h3 id="modeGameName" class="modal-title">🎮 গেম মোড নির্বাচন করুন</h3>
-      <p class="modal-sub">অফলাইনে বন্ধুদের সাথে বা বটের সাথে একদম ফ্রি খেলুন, অথবা অনলাইন রুম তৈরি করুন।</p>
-      <button class="btn-emerald full-btn" onclick="Core.launchSelected('offline_p2')">👥 Offline: Pass & Play (Friends — Free)</button>
-      <button class="btn-royal full-btn" onclick="Core.launchSelected('offline_bot')">🤖 Offline: vs Smart Bot (1P — Free)</button>
-      <button class="btn-gold full-btn" onclick="Core.launchSelected('online_create')">🌐 Online: Create Room (50 Coins)</button>
-      <button class="btn-dark full-btn" onclick="Core.closeModal('modeModal')">বন্ধ করুন</button>
+      <div id="modeGameName" class="modal-title">🎮 গেম মোড নির্বাচন করুন</div>
+      <div class="modal-sub">অফলাইনে বন্ধুদের সাথে বা বটের সাথে একদম ফ্রি খেলুন, অথবা অনলাইন রুম তৈরি করুন।</div>
+      <button class="full-btn btn-emerald" onclick="Core.launchSelected('offline_p2')">👥 Offline: Pass & Play (Friends — Free)</button>
+      <button class="full-btn btn-gold" onclick="Core.launchSelected('offline_bot')">🤖 Offline: vs Smart Bot (1P — Free)</button>
+      <button class="full-btn btn-royal" onclick="Core.launchSelected('online_create')">🌐 Online: Create Room (50 Coins)</button>
+      <button class="full-btn btn-dark" onclick="Core.closeModal('modeModal')">বন্ধ করুন</button>
     </div>
   </div>
 
-  <!-- Modal 2: Join Online Room -->
+  <!-- Join Online Room Modal -->
   <div id="joinRoomModal" class="modal hidden">
     <div class="modal-box">
-      <h3 class="modal-title">🌐 অনলাইন রুমে জয়েন করুন</h3>
-      <p class="modal-sub">বন্ধুর দেওয়া ৪ ডিজিটের রুম কোডটি লিখুন (এন্ট্রি ফি: ৫০ কয়েন):</p>
-      <input type="tel" id="roomCodeInput" maxlength="4" class="code-input" placeholder="4829">
-      <button class="btn-gold full-btn" onclick="Core.joinRoomSubmit()">রুমে প্রবেশ করুন ➔</button>
-      <button class="btn-dark full-btn" onclick="Core.closeModal('joinRoomModal')">বন্ধ করুন</button>
+      <div class="modal-title">🌐 অনলাইন রুমে জয়েন করুন</div>
+      <div class="modal-sub">বন্ধুর দেওয়া ৪ ডিজিটের রুম কোডটি লিখুন (এন্ট্রি ফি: ৫০ কয়েন):</div>
+      <input id="roomCodeInput" type="tel" maxlength="4" placeholder="যেমন: 4829" class="code-input" />
+      <button class="full-btn btn-emerald" onclick="Core.joinRoomSubmit()">রুমে প্রবেশ করুন ➔</button>
+      <button class="full-btn btn-dark" onclick="Core.closeModal('joinRoomModal')">বন্ধ করুন</button>
     </div>
   </div>
 
-  <!-- Modal 3: Coin Store & Checkout -->
+  <!-- Coin Store Modal -->
   <div id="storeModal" class="modal hidden">
-    <div class="modal-box">
-      <h3 class="modal-title">🛒 Chatga Adda কয়েন স্টোর</h3>
-      <p class="modal-sub">প্যাকেজ সিলেক্ট করে নিচের নম্বরে টাকা পাঠান এবং TrxID সাবমিট করুন:</p>
-
+    <div class="modal-box store-box">
+      <div class="modal-title">🛒 Chatga Adda কয়েন স্টোর</div>
+      <div class="modal-sub">প্যাকেজ সিলেক্ট করে নিচের নম্বরে টাকা পাঠান এবং TrxID সাবমিট করুন:</div>
       <div class="pkg-grid" id="pkgGrid">
         <div class="pkg-card active" data-coins="1000" data-price="50" onclick="Core.selectPkg(this)">
           <div class="pkg-coins">🪙 1,000 Coins</div>
@@ -184,47 +194,37 @@
           <div class="pkg-price">500 BDT</div>
         </div>
       </div>
-
       <div class="pay-numbers-box">
-        <div class="pay-row">
-          <span>🔴 bKash (Merchant - Payment): <strong id="bkashNum">01609471814</strong></span>
-          <button class="copy-btn" onclick="Core.copyNum('bkashNum')">Copy</button>
-        </div>
-        <div class="pay-row">
-          <span>🟠 Nagad (Personal - Send Money): <strong id="nagadNum">01607518848</strong></span>
-          <button class="copy-btn" onclick="Core.copyNum('nagadNum')">Copy</button>
-        </div>
-        <div class="pay-row">
-          <span>🟣 Rocket (Personal - Send Money): <strong id="rocketNum">016075188487</strong></span>
-          <button class="copy-btn" onclick="Core.copyNum('rocketNum')">Copy</button>
-        </div>
+        <div class="pay-row"><span>🔴 bKash (Merchant - Payment):</span> <strong id="bkashNum">01609471814</strong> <button class="copy-btn" onclick="Core.copyNum('bkashNum')">Copy</button></div>
+        <div class="pay-row"><span>🟠 Nagad (Personal - Send Money):</span> <strong id="nagadNum">01607518848</strong> <button class="copy-btn" onclick="Core.copyNum('nagadNum')">Copy</button></div>
+        <div class="pay-row"><span>🟣 Rocket (Personal - Send Money):</span> <strong id="rocketNum">016075188487</strong> <button class="copy-btn" onclick="Core.copyNum('rocketNum')">Copy</button></div>
       </div>
-
       <select id="payMethodSelect" class="form-inp">
-        <option value="bKash Merchant">bKash (Merchant - Payment)</option>
-        <option value="Nagad Personal">Nagad (Personal - Send Money)</option>
-        <option value="Rocket Personal">Rocket (Personal - Send Money)</option>
+        <option value="bKash (Merchant)">bKash (Merchant - Payment)</option>
+        <option value="Nagad (Personal)">Nagad (Personal - Send Money)</option>
+        <option value="Rocket (Personal)">Rocket (Personal - Send Money)</option>
       </select>
-      <input type="tel" id="senderNumInput" class="form-inp" placeholder="আপনার পেমেন্ট নম্বর (Sender Number)">
-      <input type="text" id="trxIdInput" class="form-inp" placeholder="Transaction ID (TrxID) লিখুন">
-      <button class="btn-emerald full-btn" onclick="Core.submitOrder()">✅ পেমেন্ট সাবমিট করুন</button>
-      <button class="btn-dark full-btn" onclick="Core.closeModal('storeModal')">বন্ধ করুন</button>
+      <input id="senderNumInput" type="tel" placeholder="যে নম্বর থেকে টাকা পাঠিয়েছেন (01XXXXXXXXX)" class="form-inp" />
+      <input id="trxIdInput" type="text" placeholder="Transaction ID (TrxID) লিখুন" class="form-inp" />
+      <button class="full-btn btn-gold" onclick="Core.submitOrder()">✅ পেমেন্ট সাবমিট করুন</button>
+      <button class="full-btn btn-dark" onclick="Core.closeModal('storeModal')">বন্ধ করুন</button>
     </div>
   </div>
 
-  <!-- Modal 4: 24/7 Support Modal -->
+  <!-- Support Modal -->
   <div id="supportModal" class="modal hidden">
     <div class="modal-box">
-      <h3 class="modal-title">🎧 ২৪/৭ কাস্টমার সাপোর্ট</h3>
-      <p class="modal-sub">কয়েন ক্রয় বা যেকোনো সাহায্যের জন্য সরাসরি যোগাযোগ করুন:</p>
-      <a id="waModalLink" href="https://whatsapp.com" target="_blank" rel="noopener noreferrer" class="btn-emerald full-btn link-btn">📞 WhatsApp (<span id="waModalText">01871682222</span>)</a>
-      <a id="tgModalLink" href="https://t.me/ShykatAllinOneBot" target="_blank" rel="noopener noreferrer" class="btn-royal full-btn link-btn">✈ Telegram Official Support</a>
-      <button class="btn-dark full-btn" onclick="Core.closeModal('supportModal')">বন্ধ করুন</button>
+      <div class="modal-title">🎧 ২৪/৭ কাস্টমার সাপোর্ট</div>
+      <div class="modal-sub">কয়েন ক্রয় বা যেকোনো সাহায্যের জন্য সরাসরি যোগাযোগ করুন:</div>
+      <a id="waModalLink" href="https://wa.me" target="_blank" class="full-btn btn-emerald">📞 WhatsApp (<span id="waModalText">01871682222</span>)</a>
+      <a id="tgModalLink" href="https://t.me/ShykatAllinOneBot" target="_blank" class="full-btn btn-gold">✈️ Telegram Official Support</a>
+      <button class="full-btn btn-dark" onclick="Core.closeModal('supportModal')">বন্ধ করুন</button>
     </div>
   </div>
 
   <div id="toastBox" class="toast hidden"></div>
 
+  <!-- Core & 20 Offline-Ready Game Scripts -->
   <script src="/core.js"></script>
   <script src="/games/ludo.js"></script>
   <script src="/games/snake.js"></script>
@@ -248,3 +248,4 @@
   <script src="/games/tug.js"></script>
 </body>
 </html>
+
