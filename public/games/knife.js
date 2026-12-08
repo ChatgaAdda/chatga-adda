@@ -5,17 +5,16 @@ window.GameModules.knife = {
     this.api = api;
     this.canvas = document.createElement('canvas');
     this.canvas.width = 340;
-    this.canvas.height = 370;
+    this.canvas.height = 365;
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
 
-    api.controls.innerHTML = `
-      <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047; margin-bottom:6px;">
-        <span id="knHud">Level 1/15 • 🗡️6</span>
-        <span>⚠️ কাঠের শিল্ড ও পুরোনো ছুরি এড়িয়ে মারুন!</span>
-      </div>
-      <button class="btn-gold" style="width:100%; padding:13px; border:none; border-radius:12px; font-weight:900; font-size:15px;" ontouchstart="GameModules.knife.throwKnife()" onclick="GameModules.knife.throwKnife()">🗡️ THROW KNIFE</button>
-    `;
+    api.controls.innerHTML =
+      '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047; margin-bottom:6px;">' +
+        '<span id="knHud">Level 1/15 • 🗡️6</span>' +
+        '<span>⚠️ শিল্ড ও ছুরি এড়িয়ে মারুন!</span>' +
+      '</div>' +
+      '<button class="full-btn btn-gold" style="margin:0; padding:13px; font-size:16px;" ontouchstart="GameModules.knife.throwKnife()" onclick="GameModules.knife.throwKnife()">🗡️ THROW KNIFE</button>';
 
     this.score = 0;
     this.particles = [];
@@ -35,7 +34,6 @@ window.GameModules.knife = {
     this.stuck = [];
     this.shields = [];
 
-    // Level 2+ spawns pre-stuck obstacle knives & rotating wooden shields/bombs
     const preKnives = this.level === 1 ? 0 : Math.min(6, 1 + Math.floor(this.level / 2));
     for (let i = 0; i < preKnives; i++) {
       this.stuck.push((Math.PI * 2 * i) / preKnives);
@@ -53,15 +51,20 @@ window.GameModules.knife = {
   },
 
   updateHUD() {
-    this.api.setTurn(`Score: ${this.score}`, '#991b1b');
+    this.api.setTurn('Lvl ' + this.level + '/15', '#991b1b');
+    if (this.api.updateScore) {
+      this.api.updateScore(this.score, 0, 'Score: ' + this.score + ' | 🗡️' + this.knivesLeft);
+    }
     const h = document.getElementById('knHud');
-    if (h) h.innerText = `${this.isBoss ? '👑 BOSS ' : ''}Level ${this.level}/15 • 🗡️${this.knivesLeft}`;
+    if (h) h.innerText = (this.isBoss ? '👑 BOSS ' : '') + 'Level ' + this.level + '/15 • 🗡️' + this.knivesLeft;
   },
+
+
 
   throwKnife() {
     if (!this.running || window.isGamePaused || this.flying || this.knivesLeft <= 0) return;
     SFX.move();
-    this.flying = { y: 325 };
+    this.flying = { y: 320 };
     this.knivesLeft -= 1;
     this.updateHUD();
   },
@@ -70,7 +73,6 @@ window.GameModules.knife = {
     if (!this.running) return;
     if (!window.isGamePaused) {
       this.spinTick++;
-      // Erratic reverse-spin and speed surges on Level 2+
       if (this.level >= 2 && this.spinTick % Math.max(45, 95 - this.level * 3) === 0) {
         const dir = Math.random() > 0.45 ? -1 : 1;
         const boost = 0.8 + Math.random() * 0.9;
@@ -108,7 +110,7 @@ window.GameModules.knife = {
               SFX.goal();
               if (this.level < 15) {
                 this.api.unlockLevel(this.level + 1);
-                Core.toast(`🎉 Level ${this.level} Cleared!`);
+                Core.toast('🎉 Level ' + this.level + ' Cleared!');
                 this.setupLevel(this.level + 1);
               } else {
                 this.running = false;
@@ -120,11 +122,12 @@ window.GameModules.knife = {
       }
     }
 
+
+
     const ctx = this.ctx;
     ctx.fillStyle = '#04130f';
-    ctx.fillRect(0, 0, 340, 370);
+    ctx.fillRect(0, 0, 340, 365);
 
-    // Stuck knives
     this.stuck.forEach((ang) => {
       const a = ang + this.rot;
       ctx.save();
@@ -137,7 +140,6 @@ window.GameModules.knife = {
       ctx.restore();
     });
 
-    // Rotating Wooden Shields / Bombs
     this.shields.forEach((ang) => {
       const a = ang + this.rot;
       ctx.save();
@@ -151,7 +153,6 @@ window.GameModules.knife = {
       ctx.restore();
     });
 
-    // Spinning Wooden Log
     ctx.save();
     ctx.translate(170, 128);
     ctx.rotate(this.rot);
@@ -162,7 +163,7 @@ window.GameModules.knife = {
     ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    const ky = this.flying ? this.flying.y : 310;
+    const ky = this.flying ? this.flying.y : 305;
     if (this.knivesLeft > 0 || this.flying) {
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(167, ky, 6, 34);
@@ -176,3 +177,6 @@ window.GameModules.knife = {
 
   destroy() { this.running = false; }
 };
+
+
+
