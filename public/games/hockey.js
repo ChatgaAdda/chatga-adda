@@ -8,7 +8,7 @@ window.GameModules.hockey = {
     this.canvas.height = 420;
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
-    api.controls.innerHTML = `<div style="font-size:12px; font-weight:800; color:#fde047;">🏒 ১০ গোলে জয়! (First to 10 Goals Wins)</div>`;
+    api.controls.innerHTML = '<div style="font-size:12px; font-weight:800; color:#fde047;">🏒 ১০ গোলে জয়! (আঙুল দিয়ে প্যাডেল মুভ করুন)</div>';
 
     this.puck = { x: 170, y: 210, vx: 3.6, vy: 4.2, r: 14 };
     this.p1 = { x: 170, y: 370, r: 25, score: 0 };
@@ -17,6 +17,9 @@ window.GameModules.hockey = {
     this.paused = false;
     this.cornerTimer = 0;
     this.running = true;
+
+    this.api.setTurn('Target: 10 Goals', '#047857');
+    if (this.api.updateScore) this.api.updateScore(0, 0, 'P1: 0 | P2: 0');
 
     this.touchMove = (e) => {
       if (window.isGamePaused) return;
@@ -41,15 +44,35 @@ window.GameModules.hockey = {
     this.loop();
   },
 
+
   triggerGoal(scorer, dirY) {
     SFX.goal();
     this.paused = true;
-    if (scorer === 1) { this.p1.score++; Core.spawnParticles(this.particles, this.puck.x, 20, '#fde047', 24); }
-    else { this.p2.score++; Core.spawnParticles(this.particles, this.puck.x, 400, '#ef4444', 24); }
-    this.puck.x = 170; this.puck.y = 210; this.puck.vx = 0; this.puck.vy = 0;
-    this.api.setTurn(`P1: ${this.p1.score}/10 | P2: ${this.p2.score}/10`, '#047857');
-    if (this.p1.score >= 10) { this.running = false; return this.api.onWin('P1 (রাউজান)'); }
-    if (this.p2.score >= 10) { this.running = false; return this.api.onWin('P2 (রাঙ্গুনিয়া)'); }
+    if (scorer === 1) {
+      this.p1.score++;
+      Core.spawnParticles(this.particles, this.puck.x, 20, '#fde047', 24);
+    } else {
+      this.p2.score++;
+      Core.spawnParticles(this.particles, this.puck.x, 400, '#ef4444', 24);
+    }
+    this.puck.x = 170;
+    this.puck.y = 210;
+    this.puck.vx = 0;
+    this.puck.vy = 0;
+
+    if (this.api.updateScore) {
+      this.api.updateScore(this.p1.score, this.p2.score, 'P1: ' + this.p1.score + ' | P2: ' + this.p2.score);
+    }
+    this.api.setTurn('Goal! ' + this.p1.score + '-' + this.p2.score, '#047857');
+
+    if (this.p1.score >= 10) {
+      this.running = false;
+      return this.api.onWin('P1 (রাউজান)');
+    }
+    if (this.p2.score >= 10) {
+      this.running = false;
+      return this.api.onWin('P2 (রাঙ্গুনিয়া)');
+    }
     setTimeout(() => {
       if (!this.running) return;
       this.puck.vx = (Math.random() > 0.5 ? 1 : -1) * 3.6;
@@ -59,10 +82,13 @@ window.GameModules.hockey = {
   },
 
   checkHit(pad, isBot = false) {
-    const dx = this.puck.x - pad.x, dy = this.puck.y - pad.y, dist = Math.hypot(dx, dy);
+    const dx = this.puck.x - pad.x;
+    const dy = this.puck.y - pad.y;
+    const dist = Math.hypot(dx, dy);
     if (dist < this.puck.r + pad.r && dist > 0) {
       SFX.move();
-      const nx = dx / dist, ny = dy / dist;
+      const nx = dx / dist;
+      const ny = dy / dist;
       const spd = Math.min(10.5, Math.hypot(this.puck.vx, this.puck.vy) * 1.05 + 0.6);
       this.puck.vx = nx * spd;
       this.puck.vy = isBot ? Math.max(3.5, Math.abs(ny * spd)) : ny * spd;
@@ -70,6 +96,7 @@ window.GameModules.hockey = {
       this.puck.y = pad.y + ny * (this.puck.r + pad.r + 3);
     }
   },
+
 
   loop() {
     if (!this.running) return;
@@ -81,7 +108,8 @@ window.GameModules.hockey = {
         this.p2.y += (safeY - this.p2.y) * 0.08;
       }
       if (!this.paused) {
-        this.puck.x += this.puck.vx; this.puck.y += this.puck.vy;
+        this.puck.x += this.puck.vx;
+        this.puck.y += this.puck.vy;
         const nearCorner = (this.puck.x < 55 || this.puck.x > 285) && (this.puck.y < 55 || this.puck.y > 365);
         if (nearCorner) {
           this.cornerTimer++;
@@ -90,7 +118,9 @@ window.GameModules.hockey = {
             this.puck.vy = (210 - this.puck.y) * 0.05;
             this.cornerTimer = 0;
           }
-        } else { this.cornerTimer = 0; }
+        } else {
+          this.cornerTimer = 0;
+        }
 
         const inGoal = this.puck.x > 105 && this.puck.x < 235;
         if (this.puck.y <= 20 && inGoal) this.triggerGoal(1, 1);
@@ -124,3 +154,5 @@ window.GameModules.hockey = {
     this.canvas.removeEventListener('touchmove', this.touchMove);
   }
 };
+
+
