@@ -1,5 +1,4 @@
 window.GameModules = window.GameModules || {};
-
 window.GameModules.carrom = {
   init(api) {
     this.api = api;
@@ -34,29 +33,25 @@ window.GameModules.carrom = {
           '</div>' +
         '</div>' +
       '</div>';
-
     this.canvas = document.getElementById('carromCanvas');
     this.ctx = this.canvas.getContext('2d');
-    this.pockets = [[22, 22], [298, 22], [22, 298], [298, 298]];
+    this.pockets = new Array(new Array(22, 22), new Array(298, 22), new Array(22, 298), new Array(298, 298));
     this.setupBoard();
     this.running = true;
     this.loop();
   },
-
-
   setupBoard() {
     clearInterval(this.timerIv);
     this.rule = document.getElementById('crRuleMode').value;
-    this.scores =;
-    this.angles =;
+    this.scores = new Array(0, 0);
+    this.angles = new Array(0, 0);
     this.turn = 0;
     this.shooting = false;
     this.timeLeft = 60;
-    this.coins = [];
+    this.coins = new Array();
     document.getElementById('crS0').innerText = '0';
     document.getElementById('crS1').innerText = '0';
     if (this.api.updateScore) this.api.updateScore(0, 0, 'P1: 0 | P2: 0');
-
     if (this.rule !== 'pool') {
       this.coins.push({ x: 160, y: 160, vx: 0, vy: 0, r: 9, type: 'queen', color: '#dc2626' });
     }
@@ -87,7 +82,6 @@ window.GameModules.carrom = {
     }
     this.resetStriker();
   },
-
   resetStriker() {
     this.shooting = false;
     this.striker = { x: 160, y: this.turn === 0 ? 265 : 55, vx: 0, vy: 0, r: 12 };
@@ -97,11 +91,8 @@ window.GameModules.carrom = {
       this.api.setTurn(this.turn === 0 ? 'P1 Turn' : 'P2 Turn', this.turn === 0 ? '#15803d' : '#dc2626');
     }
   },
-
-
   setPos(p, v) { if (!this.shooting && this.turn === p) this.striker.x = Number(v); },
   setAng(p, v) { if (!this.shooting && this.turn === p) this.angles[p] = Number(v); },
-
   shoot(p) {
     if (this.shooting || this.turn !== p || window.isGamePaused) return;
     SFX.move();
@@ -110,7 +101,6 @@ window.GameModules.carrom = {
     this.striker.vy = (p === 0 ? -1 : 1) * Math.cos(rad) * 12;
     this.shooting = true;
   },
-
   loop() {
     if (!this.running) return;
     if (!window.isGamePaused) {
@@ -138,7 +128,7 @@ window.GameModules.carrom = {
       let got = false;
       for (let i = this.coins.length - 1; i >= 0; i--) {
         const c = this.coins[i];
-        if (this.pockets.some(([px, py]) => Math.hypot(c.x - px, c.y - py) < 18)) {
+        if (this.pockets.some((pt) => Math.hypot(c.x - pt[0], c.y - pt[1]) < 18)) {
           SFX.coin();
           this.scores[this.turn] += c.type === 'queen' ? 30 : 10;
           document.getElementById('crS' + this.turn).innerText = this.scores[this.turn];
@@ -167,14 +157,11 @@ window.GameModules.carrom = {
     this.draw();
     requestAnimationFrame(() => this.loop());
   },
-
-
   draw() {
     const ctx = this.ctx;
     ctx.fillStyle = '#78350f'; ctx.fillRect(0, 0, 320, 320);
     ctx.fillStyle = '#fef3c7'; ctx.fillRect(16, 16, 288, 288);
     ctx.strokeStyle = '#b91c1c'; ctx.beginPath(); ctx.arc(160, 160, 32, 0, Math.PI * 2); ctx.stroke();
-
     if (!this.shooting) {
       const rad = (this.angles[this.turn] * Math.PI) / 180;
       const dx = Math.sin(rad);
@@ -188,9 +175,8 @@ window.GameModules.carrom = {
         ctx.beginPath(); ctx.arc(px, py, 2.3, 0, Math.PI * 2); ctx.fill();
       }
     }
-
-    this.pockets.forEach(([px, py]) => {
-      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(px, py, 15, 0, Math.PI * 2); ctx.fill();
+    this.pockets.forEach((pt) => {
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(pt[0], pt[1], 15, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.5; ctx.stroke();
     });
     this.coins.forEach((c) => {
@@ -201,5 +187,3 @@ window.GameModules.carrom = {
   },
   destroy() { this.running = false; clearInterval(this.timerIv); }
 };
-
-
