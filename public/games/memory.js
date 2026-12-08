@@ -6,25 +6,40 @@ window.GameModules.memory = {
     api.controls.innerHTML = `
       <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047;">
         <span id="mmHud">Level 1/12</span>
-        <span>🃏 একই জোড়া কার্ড খুঁজে বের করুন!</span>
+        <span>🃏 একই জোড়া কার্ড মিলান!</span>
       </div>
     `;
-    this.emojis = new Array('🦁','🐯','🐼','🐸','🦊','🐵','🦄','🐝','🍎','🍉','🍓','🍍');
+    this.themes = [
+      { name: '🐯 Animals', icons: ['🦁','🐯','🐼','🐸','🦊','🐵','🦄','🐝','🐙','🐬'] },
+      { name: '🍓 Fruits', icons: ['🍎','🍉','🍓','🍍','🥭','🍇','🍌','🍒','🍑','🥝'] },
+      { name: '⚽ Sports', icons: ['⚽','🏏','🏀','🏈','🎾','🏐','🏓','🏸','🥊','⛳'] }
+    ];
     this.scores = new Array(0, 0);
     this.turn = 0;
     this.setupLevel(api.startLevel || 1);
   },
 
   setupLevel(lvl) {
+    clearTimeout(this.previewTimer);
     this.level = Math.min(12, Math.max(1, lvl));
+    const theme = this.themes[(this.level - 1) % this.themes.length];
+    this.currentThemeName = theme.name;
     const pairCount = Math.min(10, 2 + this.level);
-    const pool = this.emojis.slice(0, pairCount);
+    const pool = theme.icons.slice(0, pairCount);
     const deck = [...pool, ...pool].sort(() => Math.random() - 0.5);
-    this.cards = deck.map((icon, idx) => ({ id: idx, icon, flipped: false, matched: false }));
+
+    // Show all cards face-up for 2 seconds at round start
+    this.cards = deck.map((icon, idx) => ({ id: idx, icon, flipped: true, matched: false }));
     this.flipped = [];
-    this.lock = false;
-    this.renderBoard();
+    this.lock = true;
+    this.renderBoard(true);
     this.updateHUD();
+
+    this.previewTimer = setTimeout(() => {
+      this.cards.forEach((c) => { if (!c.matched) c.flipped = false; });
+      this.lock = false;
+      this.renderBoard(false);
+    }, 2000);
   },
 
   updateHUD() {
@@ -33,15 +48,20 @@ window.GameModules.memory = {
     if (h) h.innerText = `Level ${this.level}/12 • Turn: P${this.turn + 1}`;
   },
 
-  renderBoard() {
+  renderBoard(isPreview = false) {
     const cols = this.cards.length <= 6 ? 3 : 4;
     this.api.stage.innerHTML = `
-      <div style="display:grid; grid-template-columns:repeat(${cols}, 1fr); gap:8px; width:100%; max-width:340px; margin:0 auto; padding:8px;">
-        ${this.cards.map((c) => `
-          <div onclick="GameModules.memory.flip(${c.id})" style="height:64px; border-radius:12px; background:${c.matched ? '#065f46' : c.flipped ? '#fde047' : '#1e293b'}; border:2px solid #f59e0b; display:flex; align-items:center; justify-content:center; font-size:28px; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.4);">
-            ${c.flipped || c.matched ? c.icon : '❓'}
-          </div>
-        `).join('')}
+      <div style="width:100%; max-width:348px; margin:0 auto; padding:6px;">
+        <div style="background:rgba(245,158,11,0.2); border:1px solid #fde047; border-radius:10px; padding:6px 10px; margin-bottom:8px; text-align:center; font-size:12px; font-weight:900; color:#fde047;">
+          ${isPreview ? `👀 মনে রাখুন (২ সেকেন্ড প্রিভিউ): ${this.currentThemeName}` : `🔍 Find Matching Pairs: ${this.currentThemeName}`}
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(${cols}, 1fr); gap:8px;">
+          ${this.cards.map((c) => `
+            <div onclick="GameModules.memory.flip(${c.id})" style="height:60px; border-radius:12px; background:${c.matched ? '#065f46' : c.flipped ? '#fde047' : '#1e293b'}; border:2px solid #f59e0b; display:flex; align-items:center; justify-content:center; font-size:26px; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.4);">
+              ${c.flipped || c.matched ? c.icon : '❓'}
+            </div>
+          `).join('')}
+        </div>
       </div>
     `;
   },
@@ -55,7 +75,7 @@ window.GameModules.memory = {
     SFX.click();
     card.flipped = true;
     this.flipped.push(card);
-    this.renderBoard();
+    this.renderBoard(false);
 
     if (this.flipped.length === 2) {
       this.lock = true;
@@ -74,7 +94,7 @@ window.GameModules.memory = {
         }
         this.flipped = [];
         this.lock = false;
-        this.renderBoard();
+        this.renderBoard(false);
         this.updateHUD();
 
         if (this.cards.every((c) => c.matched)) {
@@ -104,25 +124,25 @@ window.GameModules.memory = {
     const rest = avail.filter((c) => c.id !== pick1.id);
     const pick2 = rest[Math.floor(Math.random() * rest.length)];
     pick2.flipped = true;
-    this.renderBoard();
+    this.renderBoard(false);
 
     setTimeout(() => {
       if (pick1.icon === pick2.icon) {
         pick1.matched = true;
         pick2.matched = true;
         this.scores[1] += 10;
-        this.renderBoard();
+        this.renderBoard(false);
         this.updateHUD();
         if (!this.cards.every((c) => c.matched)) setTimeout(() => this.botPlay(), 550);
       } else {
         pick1.flipped = false;
         pick2.flipped = false;
         this.turn = 0;
-        this.renderBoard();
+        this.renderBoard(false);
         this.updateHUD();
       }
     }, 650);
   },
 
-  destroy() {}
+  destroy() { clearTimeout(this.previewTimer); }
 };
