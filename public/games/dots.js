@@ -1,5 +1,4 @@
 window.GameModules = window.GameModules || {};
-
 window.GameModules.dots = {
   init(api) {
     this.api = api;
@@ -8,28 +7,24 @@ window.GameModules.dots = {
     this.canvas.height = 330;
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
-
     api.controls.innerHTML =
       '<div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:900; color:#fde047;">' +
         '<span id="dbP1">🔴 P1: 0</span>' +
         '<span>ডটের মাঝে ট্যাপ করে ঘর দখল করুন</span>' +
         '<span id="dbP2">🔵 P2: 0</span>' +
       '</div>';
-
     this.n = 4;
     this.pad = 45;
     this.gap = 60;
     this.hLines = Array.from({ length: 5 }, () => Array(4).fill(false));
     this.vLines = Array.from({ length: 4 }, () => Array(5).fill(false));
     this.boxes = Array.from({ length: 4 }, () => Array(4).fill(-1));
-    this.scores =;
+    this.scores = new Array(0, 0);
     this.turn = 0;
-
     this.canvas.onclick = (e) => this.handleClick(e);
     this.updateUI();
     this.draw();
   },
-
   updateUI() {
     this.api.setTurn('P' + (this.turn + 1) + ' Turn', this.turn === 0 ? '#ef4444' : '#3b82f6');
     if (this.api.updateScore) {
@@ -40,18 +35,13 @@ window.GameModules.dots = {
     if (s1) s1.innerText = '🔴 P1: ' + this.scores[0];
     if (s2) s2.innerText = '🔵 P2: ' + this.scores[1];
   },
-
-
-
   handleClick(e) {
     if (window.isGamePaused) return;
     if (this.api.mode === 'offline_bot' && this.turn === 1) return;
     if (this.api.mode === 'online' && this.turn !== this.api.mySlot) return;
-
     const rect = this.canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) * (330 / rect.width);
     const y = (e.clientY - rect.top) * (330 / rect.height);
-
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 4; c++) {
         const lx = this.pad + c * this.gap + this.gap / 2;
@@ -61,7 +51,6 @@ window.GameModules.dots = {
         }
       }
     }
-
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 5; c++) {
         const lx = this.pad + c * this.gap;
@@ -72,12 +61,10 @@ window.GameModules.dots = {
       }
     }
   },
-
   claimLine(type, r, c) {
     if (type === 'h') this.hLines[r][c] = true;
     else this.vLines[r][c] = true;
     SFX.move();
-
     let scored = false;
     for (let br = 0; br < 4; br++) {
       for (let bc = 0; bc < 4; bc++) {
@@ -90,37 +77,29 @@ window.GameModules.dots = {
         }
       }
     }
-
     if (scored) SFX.coin();
     else this.turn = 1 - this.turn;
-
     this.updateUI();
     this.draw();
     this.api.syncMove({ hLines: this.hLines, vLines: this.vLines, boxes: this.boxes, scores: this.scores, turn: this.turn });
-
     if (this.scores[0] + this.scores[1] === 16) {
       const win = this.scores[0] >= this.scores[1] ? 'P1 (রাউজান)' : 'P2 (চট্টগ্রাম)';
       return this.api.onWin(win);
     }
-
     if (this.api.mode === 'offline_bot' && this.turn === 1) {
       setTimeout(() => this.botMove(), 450);
     }
   },
-
-
-
   botMove() {
     if (window.isGamePaused) return;
-    const moves = [];
-    for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) if (!this.hLines[r][c]) moves.push(['h', r, c]);
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) if (!this.vLines[r][c]) moves.push(['v', r, c]);
+    const moves = new Array();
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) if (!this.hLines[r][c]) moves.push(new Array('h', r, c));
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) if (!this.vLines[r][c]) moves.push(new Array('v', r, c));
     if (moves.length > 0) {
       const pick = moves[Math.floor(Math.random() * moves.length)];
       this.claimLine(pick[0], pick[1], pick[2]);
     }
   },
-
   onRemoteState(st) {
     if (!st) return;
     this.hLines = st.hLines;
@@ -131,12 +110,10 @@ window.GameModules.dots = {
     this.updateUI();
     this.draw();
   },
-
   draw() {
     const ctx = this.ctx;
     ctx.fillStyle = '#04130f';
     ctx.fillRect(0, 0, 330, 330);
-
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
         if (this.boxes[r][c] !== -1) {
@@ -145,7 +122,6 @@ window.GameModules.dots = {
         }
       }
     }
-
     ctx.lineWidth = 5;
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 4; c++) {
@@ -165,7 +141,6 @@ window.GameModules.dots = {
         ctx.stroke();
       }
     }
-
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 5; c++) {
         ctx.fillStyle = '#10b981';
@@ -175,9 +150,5 @@ window.GameModules.dots = {
       }
     }
   },
-
   destroy() {}
 };
-
-
-
