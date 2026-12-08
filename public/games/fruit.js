@@ -9,14 +9,13 @@ window.GameModules.fruit = {
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
 
-    api.controls.innerHTML = `
-      <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047;">
-        <span id="frHud">Level 1/15 • Target: 100</span>
-        <span>🍉 আঙুল ঘষে ফল কাটুন (💣 বোমা সাবধান!)</span>
-      </div>
-    `;
+    api.controls.innerHTML =
+      '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047;">' +
+        '<span id="frHud">Level 1/15 • Target: 100</span>' +
+        '<span>🍉 আঙুল ঘষে ফল কাটুন (💣 বোমা সাবধান!)</span>' +
+      '</div>';
 
-    this.fruitsList = new Array('🍉','🍎','🍊','🍋','🍓','🍍');
+    this.fruitsList = ['🍉','🍎','🍊','🍋','🍓','🍍'];
     this.particles = [];
     this.trail = [];
     this.score = 0;
@@ -50,10 +49,16 @@ window.GameModules.fruit = {
   },
 
   updateHUD() {
-    this.api.setTurn(`Score: ${this.score}`, '#15803d');
+    this.api.setTurn('Lvl ' + this.level + '/15', '#15803d');
+    if (this.api.updateScore) {
+      this.api.updateScore(this.score, 0, 'Score: ' + this.score + ' | ' + this.levelScore + '/' + this.targetScore);
+    }
     const h = document.getElementById('frHud');
-    if (h) h.innerText = `Level ${this.level}/15 • ${this.levelScore}/${this.targetScore}`;
+    if (h) h.innerText = 'Level ' + this.level + '/15 • ' + this.levelScore + '/' + this.targetScore;
   },
+
+
+
 
   checkSlice(x, y) {
     for (let i = this.items.length - 1; i >= 0; i--) {
@@ -77,7 +82,7 @@ window.GameModules.fruit = {
           SFX.goal();
           if (this.level < 15) {
             this.api.unlockLevel(this.level + 1);
-            Core.toast(`🎉 Level ${this.level} Cleared!`);
+            Core.toast('🎉 Level ' + this.level + ' Cleared!');
             this.setupLevel(this.level + 1);
           } else {
             this.running = false;
@@ -148,3 +153,7 @@ window.GameModules.fruit = {
     this.canvas.removeEventListener('touchmove', this.sliceHandler);
   }
 };
+
+
+
+
