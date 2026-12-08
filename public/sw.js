@@ -1,10 +1,12 @@
-const CACHE_NAME = 'chatga-adda-v25-offline';
-const ASSETS_TO_CACHE = [
+const CACHE_NAME = 'chatga-adda-v30-final';
+const ASSETS_TO_CACHE = new Array(
   '/',
   '/index.html',
   '/style.css',
   '/core.js',
   '/manifest.json',
+  '/pwa-icon-192.png',
+  '/pwa-icon-512.png',
   '/games/ludo.js',
   '/games/snake.js',
   '/games/hockey.js',
@@ -25,7 +27,7 @@ const ASSETS_TO_CACHE = [
   '/games/fruit.js',
   '/games/stack.js',
   '/games/tug.js'
-];
+);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -50,7 +52,20 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/api/') || url.pathname === '/ping') {
+
+  if (url.pathname.startsWith('/socket.io')) {
+    event.respondWith(
+      fetch(event.request).catch(() => {
+        return new Response('window.io = undefined;', {
+          status: 200,
+          headers: { 'Content-Type': 'application/javascript' }
+        });
+      })
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith('/api/') || url.pathname === '/ping') {
     return;
   }
 
@@ -62,7 +77,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
-      }).catch(() => cached);
+      }).catch(() => cached || caches.match('/index.html'));
 
       return cached || networkFetch;
     })
