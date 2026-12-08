@@ -45,21 +45,22 @@ window.GameModules.bounce = {
     this.lvlIdx = Math.min(14, Math.max(0, idx));
     const L = this.lvlIdx + 1;
     const layoutType = this.lvlIdx % 5;
-    this.biome = this.biomes[layoutType];
+    this.biome = this.biomes.at(layoutType);
     this.worldW = 980 + L * 65;
-    this.timeLeft = Math.max(42, 75 - L * 2);
+    this.timeLeft = Math.max(45, 78 - L * 2);
     this.frameTick = 0;
     this.plats = new Array();
     this.lavaPits = new Array();
     this.spikes = new Array();
     this.enemies = new Array();
     this.rings = new Array();
+    const spdMult = 1 + L * 0.08;
     if (layoutType === 0) {
       this.plats.push({ x: 0, y: 262, w: 230, h: 28, vx: 0 });
       this.plats.push({ x: 310, y: 262, w: 210, h: 28, vx: 0 });
       this.plats.push({ x: 610, y: 262, w: this.worldW - 610, h: 28, vx: 0 });
       this.plats.push({ x: 110, y: 202, w: 85, h: 16, vx: 0 });
-      this.plats.push({ x: 245, y: 152, w: 80, h: 16, vx: L >= 3 ? 1.2 : 0, minX: 210, maxX: 330 });
+      this.plats.push({ x: 245, y: 152, w: 80, h: 16, vx: L >= 3 ? 1.1 : 0, minX: 210, maxX: 330 });
       this.plats.push({ x: 410, y: 185, w: 90, h: 16, vx: 0 });
       this.plats.push({ x: 540, y: 135, w: 85, h: 16, vx: 0 });
       this.plats.push({ x: 700, y: 175, w: 95, h: 16, vx: 0 });
@@ -71,12 +72,15 @@ window.GameModules.bounce = {
         { x: 455, y: 155, got: false }, { x: 582, y: 105, got: false },
         { x: 745, y: 145, got: false }, { x: 885, y: 98, got: false }
       );
+      this.enemies.push({ type: 'spider', x: 330, y: 248, minX: 325, maxX: 435, vx: 1.3 * spdMult });
+      this.enemies.push({ type: 'bat', x: 430, y: 92, minX: 360, maxX: 640, vx: 1.6 * spdMult });
+      if (L >= 2) this.enemies.push({ type: 'fireball', x: 660, y: 244, minX: 625, maxX: 830, vx: 1.8 * spdMult });
     } else if (layoutType === 1) {
       this.plats.push({ x: 0, y: 262, w: 180, h: 28, vx: 0 });
       this.plats.push({ x: 240, y: 220, w: 95, h: 16, vx: 0 });
-      this.plats.push({ x: 390, y: 175, w: 95, h: 16, vx: 1.5, minX: 350, maxX: 490 });
+      this.plats.push({ x: 390, y: 175, w: 95, h: 16, vx: 1.3, minX: 350, maxX: 490 });
       this.plats.push({ x: 550, y: 130, w: 95, h: 16, vx: 0 });
-      this.plats.push({ x: 700, y: 185, w: 100, h: 16, vx: -1.6, minX: 660, maxX: 790 });
+      this.plats.push({ x: 700, y: 185, w: 100, h: 16, vx: -1.4, minX: 660, maxX: 790 });
       this.plats.push({ x: 840, y: 262, w: this.worldW - 840, h: 28, vx: 0 });
       this.lavaPits.push({ x: 180, y: 274, w: 660, h: 16 });
       this.spikes.push({ x: 585, y: 114, w: 22, h: 16 }, { x: 910, y: 246, w: 26, h: 16 });
@@ -85,13 +89,15 @@ window.GameModules.bounce = {
         { x: 435, y: 142, got: false }, { x: 595, y: 95, got: false },
         { x: 745, y: 152, got: false }, { x: 960, y: 225, got: false }
       );
+      this.enemies.push({ type: 'bat', x: 320, y: 78, minX: 250, maxX: 520, vx: 1.6 * spdMult });
+      this.enemies.push({ type: 'fireball', x: 680, y: 82, minX: 655, maxX: 840, vx: 1.7 * spdMult });
     } else if (layoutType === 2) {
       this.plats.push({ x: 0, y: 262, w: 260, h: 28, vx: 0 });
       this.plats.push({ x: 140, y: 195, w: 80, h: 16, vx: 0 });
       this.plats.push({ x: 270, y: 135, w: 90, h: 16, vx: 0 });
       this.plats.push({ x: 420, y: 95, w: 110, h: 16, vx: 0 });
       this.plats.push({ x: 350, y: 262, w: 280, h: 28, vx: 0 });
-      this.plats.push({ x: 590, y: 155, w: 90, h: 16, vx: 1.8, minX: 550, maxX: 710 });
+      this.plats.push({ x: 590, y: 155, w: 90, h: 16, vx: 1.5, minX: 550, maxX: 710 });
       this.plats.push({ x: 730, y: 262, w: this.worldW - 730, h: 28, vx: 0 });
       this.lavaPits.push({ x: 260, y: 274, w: 90, h: 16 }, { x: 630, y: 274, w: 100, h: 16 });
       this.spikes.push({ x: 465, y: 79, w: 22, h: 16 }, { x: 490, y: 246, w: 26, h: 16 });
@@ -100,6 +106,9 @@ window.GameModules.bounce = {
         { x: 475, y: 62, got: false }, { x: 490, y: 215, got: false },
         { x: 635, y: 122, got: false }, { x: 840, y: 225, got: false }
       );
+      this.enemies.push({ type: 'spider', x: 370, y: 248, minX: 365, maxX: 470, vx: 1.4 * spdMult });
+      this.enemies.push({ type: 'bat', x: 560, y: 60, minX: 545, maxX: 740, vx: 1.7 * spdMult });
+      if (L >= 3) this.enemies.push({ type: 'fireball', x: 760, y: 244, minX: 745, maxX: 920, vx: 1.8 * spdMult });
     } else if (layoutType === 3) {
       this.plats.push({ x: 0, y: 262, w: 190, h: 28, vx: 0 });
       this.plats.push({ x: 250, y: 262, w: 170, h: 28, vx: 0 });
@@ -107,7 +116,7 @@ window.GameModules.bounce = {
       this.plats.push({ x: 740, y: 262, w: this.worldW - 740, h: 28, vx: 0 });
       this.plats.push({ x: 195, y: 185, w: 75, h: 16, vx: 0 });
       this.plats.push({ x: 430, y: 165, w: 80, h: 16, vx: 0 });
-      this.plats.push({ x: 660, y: 150, w: 85, h: 16, vx: 1.9, minX: 620, maxX: 760 });
+      this.plats.push({ x: 660, y: 150, w: 85, h: 16, vx: 1.6, minX: 620, maxX: 760 });
       this.lavaPits.push({ x: 190, y: 274, w: 60, h: 16 }, { x: 420, y: 274, w: 70, h: 16 }, { x: 670, y: 274, w: 70, h: 16 });
       this.spikes.push({ x: 135, y: 246, w: 22, h: 16 }, { x: 330, y: 246, w: 24, h: 16 }, { x: 575, y: 246, w: 26, h: 16 });
       this.rings.push(
@@ -115,12 +124,14 @@ window.GameModules.bounce = {
         { x: 470, y: 132, got: false }, { x: 580, y: 210, got: false },
         { x: 700, y: 118, got: false }, { x: 860, y: 225, got: false }
       );
+      this.enemies.push({ type: 'bat', x: 280, y: 95, minX: 200, maxX: 430, vx: 1.7 * spdMult });
+      this.enemies.push({ type: 'fireball', x: 520, y: 95, minX: 480, maxX: 660, vx: 1.8 * spdMult });
     } else {
       this.plats.push({ x: 0, y: 262, w: 170, h: 28, vx: 0 });
-      this.plats.push({ x: 220, y: 210, w: 80, h: 16, vx: 2.1, minX: 190, maxX: 330 });
-      this.plats.push({ x: 390, y: 160, w: 80, h: 16, vx: -2.1, minX: 360, maxX: 500 });
+      this.plats.push({ x: 220, y: 210, w: 80, h: 16, vx: 1.8, minX: 190, maxX: 330 });
+      this.plats.push({ x: 390, y: 160, w: 80, h: 16, vx: -1.8, minX: 360, maxX: 500 });
       this.plats.push({ x: 550, y: 215, w: 130, h: 16, vx: 0 });
-      this.plats.push({ x: 720, y: 155, w: 85, h: 16, vx: 2.3, minX: 690, maxX: 830 });
+      this.plats.push({ x: 720, y: 155, w: 85, h: 16, vx: 1.9, minX: 690, maxX: 830 });
       this.plats.push({ x: 860, y: 262, w: this.worldW - 860, h: 28, vx: 0 });
       this.lavaPits.push({ x: 170, y: 274, w: 690, h: 16 });
       this.spikes.push({ x: 605, y: 199, w: 24, h: 16 }, { x: 930, y: 246, w: 28, h: 16 });
@@ -129,15 +140,8 @@ window.GameModules.bounce = {
         { x: 430, y: 125, got: false }, { x: 615, y: 165, got: false },
         { x: 760, y: 120, got: false }, { x: 980, y: 225, got: false }
       );
-    }
-    const spdMult = 1 + L * 0.11;
-    this.enemies.push({ type: 'spider', x: 340, y: 244, minX: 290, maxX: 520, vx: 1.5 * spdMult });
-    this.enemies.push({ type: 'bat', x: 480, y: 105, minX: 360, maxX: 660, vx: 1.9 * spdMult });
-    if (L >= 2) {
-      this.enemies.push({ type: 'fireball', x: 680, y: 145, minX: 560, maxX: 860, vx: -2.2 * spdMult });
-    }
-    if (L >= 5) {
-      this.enemies.push({ type: 'bat', x: 820, y: 135, minX: 700, maxX: this.worldW - 90, vx: 2.4 * spdMult });
+      this.enemies.push({ type: 'bat', x: 340, y: 80, minX: 220, maxX: 520, vx: 1.8 * spdMult });
+      this.enemies.push({ type: 'fireball', x: 660, y: 85, minX: 560, maxX: 830, vx: 2.0 * spdMult });
     }
     this.door = { x: this.worldW - 55, y: 212, w: 32, h: 50 };
     this.ball = { x: 32, y: 230, vx: 0, vy: 0, r: 12, grounded: false };
@@ -219,8 +223,20 @@ window.GameModules.bounce = {
       this.camX = Math.max(0, Math.min(this.worldW - 350, b.x - 135));
       for (const en of this.enemies) {
         en.x += en.vx;
-        if (en.x < en.minX || en.x > en.maxX) en.vx *= -1;
-        if (Math.hypot(b.x - en.x, b.y - en.y) < b.r + 12) {
+        const hitWall = this.plats.some((p) =>
+          en.x + 12 > p.x && en.x - 12 < p.x + p.w && en.y + 8 > p.y && en.y - 8 < p.y + p.h
+        );
+        if (hitWall) {
+          en.x -= en.vx;
+          en.vx *= -1;
+        } else if (en.x <= en.minX) {
+          en.x = en.minX;
+          en.vx = Math.abs(en.vx);
+        } else if (en.x >= en.maxX) {
+          en.x = en.maxX;
+          en.vx = -Math.abs(en.vx);
+        }
+        if (Math.hypot(b.x - en.x, b.y - en.y) < b.r + 11) {
           SFX.capture();
           Core.toast('👾 শত্রুর আঘাতে বল ফেটে গেছে!');
           this.loadLevel(this.lvlIdx);
