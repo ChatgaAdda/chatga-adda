@@ -5,19 +5,18 @@ window.GameModules.colorswitch = {
     this.api = api;
     this.canvas = document.createElement('canvas');
     this.canvas.width = 340;
-    this.canvas.height = 400;
+    this.canvas.height = 385;
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
 
-    api.controls.innerHTML = `
-      <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047; margin-bottom:8px;">
-        <span id="csHud">Level 1/15</span>
-        <span>🎡 শুধু বলের রঙের অংশ দিয়ে পার হোন!</span>
-      </div>
-      <button class="btn-gold" style="width:100%; padding:13px; border:none; border-radius:12px; font-weight:900; font-size:15px;" ontouchstart="GameModules.colorswitch.bounce()" onclick="GameModules.colorswitch.bounce()">⬆️ TAP TO BOUNCE</button>
-    `;
+    api.controls.innerHTML =
+      '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047; margin-bottom:6px;">' +
+        '<span id="csHud">Level 1/15</span>' +
+        '<span>🎡 বলের রঙের অংশ দিয়ে পার হোন!</span>' +
+      '</div>' +
+      '<button class="full-btn btn-gold" style="margin:0; padding:13px; font-size:16px;" ontouchstart="GameModules.colorswitch.bounce()" onclick="GameModules.colorswitch.bounce()">⬆️ TAP TO BOUNCE</button>';
 
-    this.palette = new Array('#ef4444', '#eab308', '#22c55e', '#3b82f6');
+    this.palette = ['#ef4444', '#eab308', '#22c55e', '#3b82f6'];
     this.score = 0;
     this.canvas.onclick = () => this.bounce();
     this.setupLevel(api.startLevel || 1);
@@ -27,16 +26,19 @@ window.GameModules.colorswitch = {
 
   setupLevel(lvl) {
     this.level = Math.min(15, Math.max(1, lvl));
-    this.ball = { y: 345, vy: 0, colorIdx: 0 };
-    this.ring = { y: 175, r: 64, rot: 0, speed: (0.025 + this.level * 0.003) * (this.level % 2 === 0 ? -1 : 1) };
+    this.ball = { y: 340, vy: 0, colorIdx: 0 };
+    this.ring = { y: 170, r: 64, rot: 0, speed: (0.025 + this.level * 0.003) * (this.level % 2 === 0 ? -1 : 1) };
     this.starGot = false;
     this.updateHUD();
   },
 
   updateHUD() {
-    this.api.setTurn(`Score: ${this.score}`, this.palette[this.ball.colorIdx]);
+    this.api.setTurn('Lvl ' + this.level + '/15', this.palette[this.ball.colorIdx]);
+    if (this.api.updateScore) {
+      this.api.updateScore(this.score, 0, 'Score: ' + this.score);
+    }
     const h = document.getElementById('csHud');
-    if (h) h.innerText = `Level ${this.level}/15`;
+    if (h) h.innerText = 'Level ' + this.level + '/15';
   },
 
   bounce() {
@@ -45,6 +47,8 @@ window.GameModules.colorswitch = {
     this.ball.vy = -6.2;
   },
 
+
+
   loop() {
     if (!this.running) return;
     if (!window.isGamePaused) {
@@ -52,8 +56,8 @@ window.GameModules.colorswitch = {
       this.ball.vy += 0.28;
       this.ball.y += this.ball.vy;
 
-      if (this.ball.y > 375) {
-        this.ball.y = 375;
+      if (this.ball.y > 362) {
+        this.ball.y = 362;
         this.ball.vy = 0;
       }
 
@@ -61,9 +65,9 @@ window.GameModules.colorswitch = {
         this.starGot = true;
         SFX.coin();
         this.score += 50;
+        this.updateHUD();
       }
 
-      // Check Ring arc collision (top and bottom of ring)
       const distY = Math.abs(this.ball.y - this.ring.y);
       if (distY > this.ring.r - 12 && distY < this.ring.r + 12) {
         const contactAngle = this.ball.y > this.ring.y ? Math.PI / 2 : (3 * Math.PI) / 2;
@@ -79,9 +83,10 @@ window.GameModules.colorswitch = {
       if (this.ball.y < 42) {
         SFX.goal();
         this.score += 100;
+        this.updateHUD();
         if (this.level < 15) {
           this.api.unlockLevel(this.level + 1);
-          Core.toast(`🎉 Level ${this.level} Cleared!`);
+          Core.toast('🎉 Level ' + this.level + ' Cleared!');
           this.setupLevel(this.level + 1);
         } else {
           this.running = false;
@@ -96,13 +101,11 @@ window.GameModules.colorswitch = {
   draw() {
     const ctx = this.ctx;
     ctx.fillStyle = '#090d16';
-    ctx.fillRect(0, 0, 340, 400);
+    ctx.fillRect(0, 0, 340, 385);
 
-    // Finish line
     ctx.fillStyle = '#fde047';
     ctx.fillRect(60, 35, 220, 6);
 
-    // 4-Color Rotating Ring
     ctx.lineWidth = 14;
     for (let i = 0; i < 4; i++) {
       ctx.strokeStyle = this.palette[i];
@@ -111,7 +114,6 @@ window.GameModules.colorswitch = {
       ctx.stroke();
     }
 
-    // Center Star
     if (!this.starGot) {
       ctx.fillStyle = '#fde047';
       ctx.font = '20px sans-serif';
@@ -119,7 +121,6 @@ window.GameModules.colorswitch = {
       ctx.fillText('⭐', 170, this.ring.y + 7);
     }
 
-    // Player Ball
     ctx.fillStyle = this.palette[this.ball.colorIdx];
     ctx.beginPath();
     ctx.arc(170, this.ball.y, 11, 0, Math.PI * 2);
@@ -131,3 +132,6 @@ window.GameModules.colorswitch = {
 
   destroy() { this.running = false; }
 };
+
+
+
