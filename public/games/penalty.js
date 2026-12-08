@@ -1,5 +1,4 @@
 window.GameModules = window.GameModules || {};
-
 window.GameModules.penalty = {
   init(api) {
     this.api = api;
@@ -25,22 +24,19 @@ window.GameModules.penalty = {
           '</div>' +
         '</div>' +
       '</div>';
-
     this.canvas = document.getElementById('penCanvas');
     this.ctx = this.canvas.getContext('2d');
-    this.scores =;
-    this.shots =;
+    this.scores = new Array(0, 0);
+    this.shots = new Array(0, 0);
     this.striker = 0;
-    this.choices = [null, null];
+    this.choices = new Array(null, null);
     this.ballPos = { x: 175, y: 242, r: 14, rot: 0 };
     this.keeperPos = { x: 175, y: 98, dive: 0 };
-    this.particles = [];
+    this.particles = new Array();
     this.animating = false;
     this.updateRoles();
     this.draw();
   },
-
-
   updateRoles() {
     this.api.setTurn('Round ' + (Math.min(this.shots[0], this.shots[1]) + 1) + '/5', '#15803d');
     if (this.api.updateScore) {
@@ -51,36 +47,30 @@ window.GameModules.penalty = {
     document.getElementById('penTopRole').innerText =
       this.striker === 1 ? '🔴 P2 (রাঙ্গুনিয়া): স্ট্রাইকার (শট নিন)' : '🔴 P2 (রাঙ্গুনিয়া): গোলকিপার (ডাইভ দিন)';
   },
-
   pick(pIdx, dir) {
     if (this.animating || this.choices[pIdx] !== null || window.isGamePaused) return;
     SFX.click();
     this.choices[pIdx] = dir;
-
     if (this.api.mode !== 'offline_p2' && pIdx === 0) {
       this.choices[1] = Math.floor(Math.random() * 3);
     }
-
     if (this.choices[0] !== null && this.choices[1] !== null) {
       const sDir = this.choices[this.striker];
       const kDir = this.choices[1 - this.striker];
-      this.choices = [null, null];
+      this.choices = new Array(null, null);
       this.animateShot(sDir, kDir);
     } else {
       Core.toast('✅ P' + (pIdx + 1) + ' লক করেছে! প্রতিপক্ষের অপেক্ষায়...');
     }
   },
-
-
   animateShot(sDir, kDir) {
     this.animating = true;
-    const xs =;
+    const xs = new Array(88, 175, 262);
     const tx = xs[sDir];
     const kx = xs[kDir];
     const diveTarget = kDir === 0 ? -0.95 : kDir === 2 ? 0.95 : 0;
     let step = 0;
     SFX.move();
-
     const iv = setInterval(() => {
       step++;
       this.ballPos.x += (tx - this.ballPos.x) * 0.22;
@@ -90,7 +80,6 @@ window.GameModules.penalty = {
       this.keeperPos.x += (kx - this.keeperPos.x) * 0.22;
       this.keeperPos.dive += (diveTarget - this.keeperPos.dive) * 0.22;
       this.draw();
-
       if (step >= 15) {
         clearInterval(iv);
         this.shots[this.striker]++;
@@ -106,7 +95,6 @@ window.GameModules.penalty = {
         }
         this.updateRoles();
         this.draw();
-
         setTimeout(() => {
           this.ballPos = { x: 175, y: 242, r: 14, rot: 0 };
           this.keeperPos = { x: 175, y: 98, dive: 0 };
@@ -121,25 +109,17 @@ window.GameModules.penalty = {
       }
     }, 30);
   },
-
-
   drawHumanGoalkeeper(ctx, x, y, diveAngle) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(diveAngle);
-
-    // Shadow on grass
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
     ctx.ellipse(0, 26, 20, 6, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    // Legs & Shorts
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(-10, 6, 8, 18);
     ctx.fillRect(2, 6, 8, 18);
-
-    // Jersey (Neon Orange/Yellow Keeper Kit)
     ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
     ctx.roundRect(-13, -16, 26, 24, 6);
@@ -147,8 +127,6 @@ window.GameModules.penalty = {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-
-    // Outstretched Arms & Goalkeeper Gloves
     ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 6;
     ctx.lineCap = 'round';
@@ -158,15 +136,11 @@ window.GameModules.penalty = {
     ctx.moveTo(13, -10);
     ctx.lineTo(27, -22);
     ctx.stroke();
-
-    // White Keeper Gloves
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(-28, -23, 5.5, 0, Math.PI * 2);
     ctx.arc(28, -23, 5.5, 0, Math.PI * 2);
     ctx.fill();
-
-    // Head & Hair
     ctx.fillStyle = '#fed7aa';
     ctx.beginPath();
     ctx.arc(0, -24, 8.5, 0, Math.PI * 2);
@@ -175,23 +149,16 @@ window.GameModules.penalty = {
     ctx.beginPath();
     ctx.arc(0, -26, 8.5, Math.PI, Math.PI * 2);
     ctx.fill();
-
     ctx.restore();
   },
-
-
   drawFootball(ctx, x, y, r, rot) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
-
-    // Ball Shadow
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.beginPath();
     ctx.ellipse(2, r + 2, r * 0.9, r * 0.35, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    // Classic White Leather Sphere
     const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 1, 0, 0, r);
     grad.addColorStop(0, '#ffffff');
     grad.addColorStop(0.8, '#e2e8f0');
@@ -203,8 +170,6 @@ window.GameModules.penalty = {
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.2;
     ctx.stroke();
-
-    // Black Pentagon Patches
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
     for (let i = 0; i < 5; i++) {
@@ -216,7 +181,6 @@ window.GameModules.penalty = {
     }
     ctx.closePath();
     ctx.fill();
-
     for (let i = 0; i < 5; i++) {
       const a = (i * 2 * Math.PI) / 5 - Math.PI / 2;
       const px = Math.cos(a) * (r * 0.85);
@@ -225,26 +189,19 @@ window.GameModules.penalty = {
       ctx.arc(px, py, r * 0.22, 0, Math.PI * 2);
       ctx.fill();
     }
-
     ctx.restore();
   },
-
   draw() {
     const ctx = this.ctx;
-    // Stadium Night Sky & Crowd
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, 350, 55);
     ctx.fillStyle = '#fde047';
     ctx.beginPath(); ctx.arc(40, 22, 10, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(310, 22, 10, 0, Math.PI * 2); ctx.fill();
-
-    // Lush Green Stadium Turf with Stripes
     for (let i = 0; i < 6; i++) {
       ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
       ctx.fillRect(0, 55 + i * 40, 350, 40);
     }
-
-    // Penalty Box Lines & Spot
     ctx.strokeStyle = 'rgba(255,255,255,0.75)';
     ctx.lineWidth = 2.5;
     ctx.strokeRect(30, 55, 290, 145);
@@ -252,8 +209,6 @@ window.GameModules.penalty = {
     ctx.beginPath();
     ctx.arc(175, 242, 4, 0, Math.PI * 2);
     ctx.fill();
-
-    // Goalpost Frame & Net
     ctx.fillStyle = 'rgba(255,255,255,0.16)';
     ctx.fillRect(55, 42, 240, 75);
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -267,13 +222,9 @@ window.GameModules.penalty = {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     ctx.strokeRect(55, 42, 240, 75);
-
-    // Draw Human Goalkeeper & Classic Football
     this.drawHumanGoalkeeper(ctx, this.keeperPos.x, this.keeperPos.y, this.keeperPos.dive);
     this.drawFootball(ctx, this.ballPos.x, this.ballPos.y, this.ballPos.r, this.ballPos.rot);
     Core.updateAndDrawParticles(ctx, this.particles);
   },
   destroy() {}
 };
-
-
