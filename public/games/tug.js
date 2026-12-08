@@ -13,9 +13,9 @@ window.GameModules.tug = {
     this.canvas = document.getElementById('tugCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.ropeY = 0;
-    this.taps =;
+    this.taps = new Array(0, 0);
     this.over = false;
-    this.particles = [];
+    this.particles = new Array();
     this.api.setTurn('Tug of War!', '#b45309');
     if (this.api.updateScore) this.api.updateScore(0, 0, 'P1: 0 | P2: 0');
 
@@ -57,11 +57,11 @@ window.GameModules.tug = {
     ctx.fillStyle = '#04130f';
     ctx.fillRect(0, 0, 340, 260);
 
-    ctx.setLineDash([8, 6]);
+    ctx.setLineDash(new Array(8, 6));
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(20, 130); ctx.lineTo(320, 130); ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.setLineDash(new Array());
 
     ctx.strokeStyle = '#d97706';
     ctx.lineWidth = 8;
