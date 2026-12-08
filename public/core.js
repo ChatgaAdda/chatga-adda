@@ -1,9 +1,10 @@
 const socket = io();
+window.isGamePaused = false;
 
 class SoundEngine {
   constructor() {
     this.ctx = null;
-    this.muted = localStorage.getItem('ca_muted') === '1';
+    this.muted = false;
   }
   init() {
     if (!this.ctx) {
@@ -57,21 +58,37 @@ class SoundEngine {
 const SFX = new SoundEngine();
 
 const GAMES_LIST = [
-  { id: 'ludo', name: 'Ludo Star', sub: '4-Corner Tabletop Dice', icon: '🎲', badge: '2.5D Classic' },
-  { id: 'snake', name: 'Nokia Classic Snake', sub: '#9BBC0F Dual D-Pad', icon: '🐍', badge: 'Retro LCD' },
-  { id: 'hockey', name: 'Neon Air Hockey', sub: 'Multi-Touch Physics', icon: '🏒', badge: '2 Player' },
-  { id: 'carrom', name: 'Carrom Mini', sub: 'Tabletop Auto-Flip', icon: '🎯', badge: '2.5D Board' },
-  { id: 'tank', name: 'Tank Battle', sub: 'Maze & Ricochet Bullets', icon: '🚜', badge: 'Action 2P' },
-  { id: 'pong', name: 'Ping Pong Battle', sub: 'Fast Neon Rally', icon: '🏓', badge: 'Arcade 2P' },
-  { id: 'penalty', name: 'Penalty Shootout', sub: 'Tabletop Simultaneous', icon: '⚽', badge: 'Sports 2P' },
-  { id: 'dots', name: 'Dots & Boxes', sub: 'Claim Glowing Boxes', icon: '🟦', badge: 'Brain 2P' },
-  { id: 'tictactoe', name: 'Tic-Tac-Toe Neon', sub: '3x3 Glowing Grid', icon: '❌', badge: 'Quick 2P' },
-  { id: 'sumo', name: 'Sumo Tap Battle', sub: 'Rapid Tap Ring Push', icon: '🤼', badge: 'Party 2P' },
-  { id: 'bounce', name: 'Nokia Bounce', sub: 'Red Ball & Golden Rings', icon: '🔴', badge: 'Nokia Retro' },
-  { id: 'spaceimpact', name: 'Nokia Space Impact', sub: '#9BBC0F Space Shooter', icon: '🚀', badge: 'Nokia Boss' }
+  { id: 'ludo', name: 'Ludo Star', sub: '4-Corner Tabletop Dice', icon: '🎲', badge: '2.5D Classic', maxLvl: 0 },
+  { id: 'snake', name: 'Nokia Classic Snake', sub: '#9BBC0F Dual D-Pad', icon: '🐍', badge: 'Retro LCD', maxLvl: 0 },
+  { id: 'hockey', name: 'Neon Air Hockey', sub: 'Multi-Touch Physics', icon: '🏒', badge: '2 Player', maxLvl: 0 },
+  { id: 'carrom', name: 'Carrom Mini', sub: 'Tabletop Auto-Flip', icon: '🎯', badge: '2.5D Board', maxLvl: 0 },
+  { id: 'tank', name: 'Tank Battle', sub: 'Maze & Ricochet Bullets', icon: '🚜', badge: 'Action 2P', maxLvl: 0 },
+  { id: 'pong', name: 'Ping Pong Battle', sub: 'Fast Neon Rally', icon: '🏓', badge: 'Arcade 2P', maxLvl: 0 },
+  { id: 'penalty', name: 'Penalty Shootout', sub: 'Tabletop Simultaneous', icon: '⚽', badge: 'Sports 2P', maxLvl: 0 },
+  { id: 'dots', name: 'Dots & Boxes', sub: 'Claim Glowing Boxes', icon: '🟦', badge: 'Brain 2P', maxLvl: 0 },
+  { id: 'tictactoe', name: 'Tic-Tac-Toe Neon', sub: '3x3 Glowing Grid', icon: '❌', badge: 'Quick 2P', maxLvl: 0 },
+  { id: 'sumo', name: 'Sumo Tap Battle', sub: 'Rapid Tap Ring Push', icon: '🤼', badge: 'Party 2P', maxLvl: 0 },
+  { id: 'bounce', name: 'Nokia Bounce', sub: '15 Levels & Rings', icon: '🔴', badge: '15 Levels', maxLvl: 15 },
+  { id: 'spaceimpact', name: 'Nokia Space Impact', sub: '10 Stages & Bosses', icon: '🚀', badge: '10 Stages', maxLvl: 10 },
+  { id: 'brick', name: 'Brick Breaker DX', sub: '15 Levels & Power-Ups', icon: '🧱', badge: '15 Levels', maxLvl: 15 },
+  { id: 'knife', name: 'Knife Hit', sub: '15 Levels & Wood Boss', icon: '🗡️', badge: '15 Levels', maxLvl: 15 },
+  { id: 'colorswitch', name: 'Color Switch', sub: '15 Rotating Rings', icon: '🎡', badge: '15 Levels', maxLvl: 15 },
+  { id: 'flappy', name: 'Flappy Rocket', sub: '12 Levels & 2P Race', icon: '🛸', badge: '12 Levels', maxLvl: 12 },
+  { id: 'memory', name: 'Memory Match', sub: '12 Levels & 2P Duel', icon: '🃏', badge: '12 Levels', maxLvl: 12 },
+  { id: 'fruit', name: 'Fruit Slicer', sub: '15 Levels & Juice FX', icon: '🍉', badge: '15 Levels', maxLvl: 15 },
+  { id: 'stack', name: 'Stack Tower', sub: '15 Levels + Endless', icon: '🏗️', badge: '15 Levels', maxLvl: 15 },
+  { id: 'tug', name: 'Tug of War', sub: '2P Tabletop Rope Pull', icon: '🪢', badge: 'Tabletop 2P', maxLvl: 0 }
 ];
 const Core = {
-  player: { id: '', name: 'Chittagong Star', coins: 500, wins: 0 },
+  saveKey: 'chatga_adda_save_data',
+  saveData: {
+    id: '',
+    name: 'Chittagong Star',
+    coins: 500,
+    wins: 0,
+    muted: false,
+    unlocked: {}
+  },
   config: {},
   selectedGameId: 'ludo',
   selectedPkg: { coins: 1000, price: 50 },
@@ -79,34 +96,120 @@ const Core = {
   mode: 'offline_p2',
   roomCode: '',
   mySlot: 0,
-  particles: [],
+  deferredPrompt: null,
+
+  loadSaveData() {
+    try {
+      const legacyId = localStorage.getItem('ca_player_id');
+      const legacyName = localStorage.getItem('ca_player_name');
+      const raw = JSON.parse(localStorage.getItem(this.saveKey) || '{}');
+
+      this.saveData = {
+        id: raw.id || legacyId || ('CTG-' + Math.floor(1000 + Math.random() * 9000)),
+        name: raw.name || legacyName || 'Chittagong Star',
+        coins: typeof raw.coins === 'number' ? raw.coins : 500,
+        wins: typeof raw.wins === 'number' ? raw.wins : 0,
+        muted: Boolean(raw.muted),
+        unlocked: raw.unlocked && typeof raw.unlocked === 'object' ? raw.unlocked : {}
+      };
+      this.persistSaveData();
+    } catch (e) {
+      this.saveData.id = 'CTG-' + Math.floor(1000 + Math.random() * 9000);
+    }
+  },
+
+  persistSaveData() {
+    try {
+      localStorage.setItem(this.saveKey, JSON.stringify(this.saveData));
+    } catch (e) {}
+  },
+
+  getUnlockedLevel(gameId) {
+    return Math.max(1, Number(this.saveData.unlocked[gameId] || 1));
+  },
+
+  unlockLevel(gameId, lvlNum) {
+    const cur = this.getUnlockedLevel(gameId);
+    if (lvlNum > cur) {
+      this.saveData.unlocked[gameId] = lvlNum;
+      this.persistSaveData();
+    }
+  },
 
   init() {
-    let savedId = localStorage.getItem('ca_player_id');
-    if (!savedId) {
-      savedId = 'CTG-' + Math.floor(1000 + Math.random() * 9000);
-      localStorage.setItem('ca_player_id', savedId);
-    }
-    const savedName = localStorage.getItem('ca_player_name') || 'Chittagong Star';
-    this.player.id = savedId;
-    this.player.name = savedName;
-
+    this.loadSaveData();
+    SFX.muted = this.saveData.muted;
     document.getElementById('muteBtn').innerText = SFX.muted ? '🔇' : '🔊';
+
     this.renderLobbyGrid();
     this.updateProfileUI();
+    this.setupPWA();
+    this.setupNetworkStatus();
 
-    socket.emit('register_player', { playerId: this.player.id, name: this.player.name });
+    socket.emit('register_player', {
+      playerId: this.saveData.id,
+      name: this.saveData.name,
+      clientCoins: this.saveData.coins
+    });
     this.bindSocketEvents();
+  },
+
+  setupPWA() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredPrompt = e;
+      const btn = document.getElementById('installAppBtn');
+      if (btn) btn.innerText = '📲 Install Chatga Adda App Now (Free)';
+    });
+  },
+
+  async triggerInstall() {
+    SFX.click();
+    if (this.deferredPrompt) {
+      this.deferredPrompt.prompt();
+      const res = await this.deferredPrompt.userChoice;
+      if (res.outcome === 'accepted') {
+        this.toast('✅ Chatga Adda অ্যাপ ইনস্টল হচ্ছে!');
+      }
+      this.deferredPrompt = null;
+    } else {
+      const hint = document.getElementById('iosInstallHint');
+      if (hint) hint.classList.remove('hidden');
+      this.toast('📲 নিচের নির্দেশনা অনুযায়ী Home Screen-এ যোগ করুন!');
+    }
+  },
+
+  setupNetworkStatus() {
+    const updateNet = () => {
+      const badge = document.getElementById('onlineBadge');
+      if (!badge) return;
+      if (!navigator.onLine) {
+        badge.innerText = '🟠 Offline Mode';
+      } else {
+        badge.innerText = '🟢 Online';
+      }
+    };
+    window.addEventListener('online', updateNet);
+    window.addEventListener('offline', updateNet);
+    updateNet();
   },
 
   bindSocketEvents() {
     socket.on('player_sync', (p) => {
-      this.player = p;
+      this.saveData.coins = p.coins;
+      this.saveData.wins = p.wins;
+      if (p.name) this.saveData.name = p.name;
+      this.persistSaveData();
       this.updateProfileUI();
     });
 
     socket.on('online_count', (cnt) => {
-      document.getElementById('onlineBadge').innerText = `🟢 ${cnt} Online`;
+      if (navigator.onLine) {
+        document.getElementById('onlineBadge').innerText = `🟢 ${cnt} Online`;
+      }
     });
 
     socket.on('config_update', (cfg) => {
@@ -119,9 +222,7 @@ const Core = {
       this.toast(`🎉 অভিনন্দন! +${coins} Coins আপনার অ্যাকাউন্টে যোগ হয়েছে!`);
     });
 
-    socket.on('room_error', (msg) => {
-      this.toast(`⚠️ ${msg}`);
-    });
+    socket.on('room_error', (msg) => this.toast(`⚠️ ${msg}`));
 
     socket.on('room_created', ({ code, slot }) => {
       this.mode = 'online';
@@ -136,9 +237,7 @@ const Core = {
       this.selectedGameId = gameId;
       this.mode = 'online';
       this.roomCode = code;
-      if (this.roomCode !== code || this.mySlot === undefined) {
-        this.mySlot = slot;
-      }
+      if (this.roomCode !== code || this.mySlot === undefined) this.mySlot = slot;
       this.closeModal('joinRoomModal');
       if (document.getElementById('arenaView').classList.contains('hidden')) {
         this.startArena(gameId);
@@ -155,8 +254,7 @@ const Core = {
       }
     });
   },
-
-  applyLiveConfig(cfg) {
+    applyLiveConfig(cfg) {
     const noticeBar = document.getElementById('noticeBar');
     if (cfg.notice) {
       noticeBar.classList.remove('hidden');
@@ -164,67 +262,59 @@ const Core = {
     } else {
       noticeBar.classList.add('hidden');
     }
-
     if (cfg.bkash) document.getElementById('bkashNum').innerText = cfg.bkash;
     if (cfg.nagad) document.getElementById('nagadNum').innerText = cfg.nagad;
     if (cfg.rocket) document.getElementById('rocketNum').innerText = cfg.rocket;
-
     if (cfg.promo1Name) document.getElementById('promo1Title').innerText = cfg.promo1Name;
     if (cfg.promo1Url) document.getElementById('promo1Link').href = cfg.promo1Url;
     if (cfg.promo2Name) document.getElementById('promo2Title').innerText = cfg.promo2Name;
     if (cfg.promo2Url) document.getElementById('promo2Link').href = cfg.promo2Url;
-
     if (cfg.whatsappUrl) {
-      const footerEl = document.getElementById('waFooterLink');
-      const modalEl = document.getElementById('waModalLink');
-      if (footerEl) footerEl.href = cfg.whatsappUrl;
-      if (modalEl) modalEl.href = cfg.whatsappUrl;
+      const f = document.getElementById('waFooterLink');
+      const m = document.getElementById('waModalLink');
+      if (f) f.href = cfg.whatsappUrl;
+      if (m) m.href = cfg.whatsappUrl;
     }
     if (cfg.whatsappDisplay) {
       document.getElementById('waNumberText').innerText = cfg.whatsappDisplay;
       document.getElementById('waModalText').innerText = cfg.whatsappDisplay;
     }
     if (cfg.telegramUrl) {
-      const tgFooter = document.getElementById('tgFooterLink');
-      const tgModal = document.getElementById('tgModalLink');
-      if (tgFooter) tgFooter.href = cfg.telegramUrl;
-      if (tgModal) tgModal.href = cfg.telegramUrl;
+      const tf = document.getElementById('tgFooterLink');
+      const tm = document.getElementById('tgModalLink');
+      if (tf) tf.href = cfg.telegramUrl;
+      if (tm) tm.href = cfg.telegramUrl;
     }
   },
-    updateProfileUI() {
-    document.getElementById('coinDisplay').innerText = this.player.coins;
-    document.getElementById('playerNameDisplay').innerText = this.player.name;
-    document.getElementById('playerIdDisplay').innerText = this.player.id;
-    document.getElementById('winDisplay').innerText = this.player.wins;
+
+  updateProfileUI() {
+    document.getElementById('coinDisplay').innerText = this.saveData.coins;
+    document.getElementById('playerNameDisplay').innerText = this.saveData.name;
+    document.getElementById('playerIdDisplay').innerText = this.saveData.id;
+    document.getElementById('winDisplay').innerText = this.saveData.wins;
   },
 
   editName() {
     SFX.click();
-    const n = prompt('আপনার নতুন নাম লিখুন:', this.player.name);
+    const n = prompt('আপনার নতুন নাম লিখুন:', this.saveData.name);
     if (n && n.trim()) {
-      this.player.name = n.trim();
-      localStorage.setItem('ca_player_name', this.player.name);
+      this.saveData.name = n.trim();
+      this.persistSaveData();
       this.updateProfileUI();
-      socket.emit('update_profile', { playerId: this.player.id, name: this.player.name });
+      socket.emit('update_profile', { playerId: this.saveData.id, name: this.saveData.name });
     }
   },
 
   toggleMute() {
     SFX.muted = !SFX.muted;
-    localStorage.setItem('ca_muted', SFX.muted ? '1' : '0');
+    this.saveData.muted = SFX.muted;
+    this.persistSaveData();
     document.getElementById('muteBtn').innerText = SFX.muted ? '🔇' : '🔊';
     if (!SFX.muted) SFX.click();
   },
 
-  openModal(id) {
-    SFX.click();
-    document.getElementById(id).classList.remove('hidden');
-  },
-
-  closeModal(id) {
-    SFX.click();
-    document.getElementById(id).classList.add('hidden');
-  },
+  openModal(id) { SFX.click(); document.getElementById(id).classList.remove('hidden'); },
+  closeModal(id) { SFX.click(); document.getElementById(id).classList.add('hidden'); },
 
   toast(msg) {
     const box = document.getElementById('toastBox');
@@ -237,19 +327,14 @@ const Core = {
   copyNum(elemId) {
     SFX.click();
     const txt = document.getElementById(elemId).innerText;
-    navigator.clipboard.writeText(txt).then(() => {
-      this.toast(`📋 কপি হয়েছে: ${txt}`);
-    });
+    navigator.clipboard.writeText(txt).then(() => this.toast(`📋 কপি হয়েছে: ${txt}`));
   },
 
   selectPkg(el) {
     SFX.click();
     document.querySelectorAll('.pkg-card').forEach((c) => c.classList.remove('active'));
     el.classList.add('active');
-    this.selectedPkg = {
-      coins: Number(el.dataset.coins),
-      price: Number(el.dataset.price)
-    };
+    this.selectedPkg = { coins: Number(el.dataset.coins), price: Number(el.dataset.price) };
   },
 
   async submitOrder() {
@@ -257,18 +342,14 @@ const Core = {
     const method = document.getElementById('payMethodSelect').value;
     const senderNumber = document.getElementById('senderNumInput').value.trim();
     const trxId = document.getElementById('trxIdInput').value.trim();
-
-    if (senderNumber.length < 11 || trxId.length < 5) {
-      return this.toast('⚠️ সঠিক প্রেরক নম্বর ও TrxID দিন!');
-    }
-
+    if (senderNumber.length < 11 || trxId.length < 5) return this.toast('⚠️ সঠিক প্রেরক নম্বর ও TrxID দিন!');
     try {
       const res = await fetch('/api/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          playerId: this.player.id,
-          playerName: this.player.name,
+          playerId: this.saveData.id,
+          playerName: this.saveData.name,
           coins: this.selectedPkg.coins,
           price: this.selectedPkg.price,
           method,
@@ -284,7 +365,7 @@ const Core = {
         this.closeModal('storeModal');
       }
     } catch (e) {
-      this.toast('❌ সার্ভার সংযোগে সমস্যা হয়েছে!');
+      this.toast('❌ অফলাইনে অর্ডার করা যাবে না!');
     }
   },
 
@@ -311,12 +392,9 @@ const Core = {
   launchSelected(modeType) {
     SFX.click();
     if (modeType === 'online_create') {
+      if (!navigator.onLine) return this.toast('⚠️ অনলাইন রুম তৈরি করতে ইন্টারনেট প্রয়োজন!');
       this.mySlot = 0;
-      socket.emit('create_room', {
-        playerId: this.player.id,
-        playerName: this.player.name,
-        gameId: this.selectedGameId
-      });
+      socket.emit('create_room', { playerId: this.saveData.id, playerName: this.saveData.name, gameId: this.selectedGameId });
       return;
     }
     this.mode = modeType;
@@ -328,20 +406,74 @@ const Core = {
 
   joinRoomSubmit() {
     SFX.click();
+    if (!navigator.onLine) return this.toast('⚠️ অনলাইন রুমে জয়েন করতে ইন্টারনেট প্রয়োজন!');
     const code = document.getElementById('roomCodeInput').value.trim();
     if (code.length !== 4) return this.toast('⚠️ ৪ ডিজিটের রুম কোড দিন!');
     this.mySlot = 1;
-    socket.emit('join_room', {
-      playerId: this.player.id,
-      playerName: this.player.name,
-      code
-    });
+    socket.emit('join_room', { playerId: this.saveData.id, playerName: this.saveData.name, code });
   },
 
-  startArena(gameId) {
-    if (this.activeGame && this.activeGame.destroy) {
-      this.activeGame.destroy();
+  // Universal Pause, Resume, Restart & Level Select Controls
+  pauseGame() {
+    SFX.click();
+    window.isGamePaused = true;
+    const gMeta = GAMES_LIST.find((x) => x.id === this.selectedGameId);
+    document.getElementById('pauseTitle').innerText = `⏸ ${gMeta ? gMeta.name : 'Game'} — Paused`;
+    const lvlBtn = document.getElementById('openLvlGridBtn');
+    const lvlGrid = document.getElementById('levelSelectGrid');
+    lvlGrid.classList.add('hidden');
+    if (gMeta && gMeta.maxLvl > 0) {
+      lvlBtn.classList.remove('hidden');
+    } else {
+      lvlBtn.classList.add('hidden');
     }
+    document.getElementById('pauseModal').classList.remove('hidden');
+  },
+
+  resumeGame() {
+    SFX.click();
+    window.isGamePaused = false;
+    document.getElementById('pauseModal').classList.add('hidden');
+  },
+
+  restartCurrentGame() {
+    SFX.click();
+    window.isGamePaused = false;
+    document.getElementById('pauseModal').classList.add('hidden');
+    this.startArena(this.selectedGameId);
+  },
+
+  toggleLevelGrid() {
+    SFX.click();
+    const gMeta = GAMES_LIST.find((x) => x.id === this.selectedGameId);
+    const grid = document.getElementById('levelSelectGrid');
+    if (!gMeta || !gMeta.maxLvl) return;
+    grid.classList.toggle('hidden');
+    const unlocked = this.getUnlockedLevel(gMeta.id);
+    let html = '';
+    for (let i = 1; i <= gMeta.maxLvl; i++) {
+      const isOpen = i <= unlocked;
+      html += `<div class="lvl-cell ${isOpen ? '' : 'locked'}" onclick="${isOpen ? `Core.jumpToLevel(${i})` : ''}">${isOpen ? `🔓 ${i}` : `🔒 ${i}`}</div>`;
+    }
+    grid.innerHTML = html;
+  },
+
+  jumpToLevel(lvlNum) {
+    SFX.click();
+    window.isGamePaused = false;
+    document.getElementById('pauseModal').classList.add('hidden');
+    if (this.activeGame && typeof this.activeGame.loadLevel === 'function') {
+      this.activeGame.loadLevel(lvlNum - 1);
+    } else if (this.activeGame && typeof this.activeGame.setupLevel === 'function') {
+      this.activeGame.setupLevel(lvlNum);
+    } else {
+      this.startArena(this.selectedGameId, lvlNum);
+    }
+  },
+
+  startArena(gameId, startLevel = 1) {
+    window.isGamePaused = false;
+    if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
     document.getElementById('lobbyView').classList.add('hidden');
     document.getElementById('arenaView').classList.remove('hidden');
 
@@ -369,32 +501,36 @@ const Core = {
         mode: this.mode,
         mySlot: this.mySlot,
         roomCode: this.roomCode,
+        startLevel,
+        unlockLevel: (lvl) => this.unlockLevel(gameId, lvl),
+        getUnlockedLevel: () => this.getUnlockedLevel(gameId),
         setTurn: (label, color = '#dc2626') => {
           const pill = document.getElementById('arenaTurnPill');
           pill.innerText = label;
           pill.style.background = color;
         },
         syncMove: (state) => {
-          if (this.mode === 'online' && this.roomCode) {
-            socket.emit('game_move', { code: this.roomCode, state });
-          }
+          if (this.mode === 'online' && this.roomCode) socket.emit('game_move', { code: this.roomCode, state });
         },
         onWin: (winnerLabel) => {
           SFX.win();
+          SFX.win();
+          this.saveData.wins += 1;
+          this.persistSaveData();
+          this.updateProfileUI();
           this.toast(`🏆 অভিনন্দন! ${winnerLabel} জয়ী হয়েছে!`);
           if (this.mode !== 'online' || winnerLabel.includes(`P${this.mySlot + 1}`)) {
-            socket.emit('claim_win', { playerId: this.player.id, code: this.roomCode });
+            socket.emit('claim_win', { playerId: this.saveData.id, code: this.roomCode });
           }
         }
       });
     }
   },
-
-  exitToLobby() {
+    exitToLobby() {
     SFX.click();
-    if (this.activeGame && this.activeGame.destroy) {
-      this.activeGame.destroy();
-    }
+    window.isGamePaused = false;
+    document.getElementById('pauseModal').classList.add('hidden');
+    if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
     this.activeGame = null;
     document.getElementById('arenaView').classList.add('hidden');
     document.getElementById('lobbyView').classList.remove('hidden');
@@ -414,10 +550,7 @@ const Core = {
       p.x += p.vx;
       p.y += p.vy;
       p.life -= 0.035;
-      if (p.life <= 0) {
-        list.splice(i, 1);
-        continue;
-      }
+      if (p.life <= 0) { list.splice(i, 1); continue; }
       ctx.save();
       ctx.globalAlpha = p.life;
       ctx.fillStyle = p.color;
