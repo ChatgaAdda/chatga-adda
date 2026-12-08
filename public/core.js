@@ -59,18 +59,18 @@ class SoundEngine {
 const SFX = new SoundEngine();
 
 const GAMES_LIST = [
-  { id: 'ludo', name: 'Ludo Star', sub: '4 Modes & 3D Tokens', icon: '🎲', badge: '2.5D Classic', maxLvl: 0 },
-  { id: 'snake', name: 'Nokia Classic Snake', sub: '5 Modes & 15 Levels', icon: '🐍', badge: '15 Levels', maxLvl: 15 },
+  { id: 'ludo', name: 'Ludo Star Royal', sub: '3D Glossy Board & 4 Modes', icon: '🎲', badge: 'Royal 3D', maxLvl: 0 },
+  { id: 'snake', name: 'Nokia Classic Snake', sub: 'Pro D-Pad & 15 Levels', icon: '🐍', badge: '15 Levels', maxLvl: 15 },
   { id: 'hockey', name: 'Neon Air Hockey', sub: '10-Goal Multi-Touch', icon: '🏒', badge: '2 Player', maxLvl: 0 },
   { id: 'carrom', name: 'Carrom Mini', sub: 'Aim Guide & 3 Modes', icon: '🎯', badge: '2.5D Board', maxLvl: 0 },
-  { id: 'tank', name: 'Tank Battle', sub: '5 Arenas & 3 Rules', icon: '🚜', badge: 'Action 2P', maxLvl: 5 },
+  { id: 'tank', name: 'Tank Battle', sub: '5 Arenas & Dual Controls', icon: '🚜', badge: 'Action 2P', maxLvl: 5 },
   { id: 'pong', name: 'Ping Pong Battle', sub: '20 Progressive Missions', icon: '🏓', badge: '20 Missions', maxLvl: 20 },
-  { id: 'penalty', name: 'Penalty Shootout', sub: 'Tabletop Simultaneous', icon: '⚽', badge: 'Sports 2P', maxLvl: 0 },
+  { id: 'penalty', name: 'Penalty Shootout Pro', sub: 'Live Goalkeeper & Curve Shot', icon: '⚽', badge: 'Pro 3D', maxLvl: 0 },
   { id: 'dots', name: 'Dots & Boxes', sub: 'Claim Glowing Boxes', icon: '🟦', badge: 'Brain 2P', maxLvl: 0 },
   { id: 'tictactoe', name: 'Tic-Tac-Toe Neon', sub: '3x3 Glowing Grid', icon: '❌', badge: 'Quick 2P', maxLvl: 0 },
-  { id: 'sumo', name: 'Sumo Tap Battle', sub: 'Rapid Tap Ring Push', icon: '🤼', badge: 'Party 2P', maxLvl: 0 },
-  { id: 'bounce', name: 'Nokia Bounce', sub: '15 Side-Scroll Levels', icon: '🔴', badge: '15 Levels', maxLvl: 15 },
-  { id: 'spaceimpact', name: 'Nokia Space Impact', sub: '10 Stages & Bosses', icon: '🚀', badge: '10 Stages', maxLvl: 10 },
+  { id: 'sumo', name: 'Archer Duel 3D', sub: 'Wind & Bow Trajectory', icon: '🏹', badge: 'New Action', maxLvl: 0 },
+  { id: 'bounce', name: 'Nokia Bounce World', sub: '15 Biomes, Enemies & Traps', icon: '🔴', badge: '15 Worlds', maxLvl: 15 },
+  { id: 'spaceimpact', name: 'Space Impact Pro', sub: '10 Stages & Arcade Pad', icon: '🚀', badge: '10 Stages', maxLvl: 10 },
   { id: 'brick', name: 'Brick Breaker DX', sub: '15 Levels & Power-Ups', icon: '🧱', badge: '15 Levels', maxLvl: 15 },
   { id: 'knife', name: 'Knife Hit', sub: '15 Hard Boss Levels', icon: '🗡️', badge: '15 Levels', maxLvl: 15 },
   { id: 'colorswitch', name: 'Color Switch', sub: '15 Rotating Rings', icon: '🎡', badge: '15 Levels', maxLvl: 15 },
@@ -80,6 +80,7 @@ const GAMES_LIST = [
   { id: 'stack', name: 'Stack Tower', sub: '15 Levels + Endless', icon: '🏗️', badge: '15 Levels', maxLvl: 15 },
   { id: 'tug', name: 'Tug of War', sub: '2P Tabletop Rope Pull', icon: '🪢', badge: 'Tabletop 2P', maxLvl: 0 }
 ];
+
 const Core = {
   saveKey: 'chatga_adda_save_data',
   saveData: {
@@ -191,6 +192,7 @@ const Core = {
       this.toast('📲 নিচের নির্দেশনা অনুযায়ী Home Screen-এ যোগ করুন!');
     }
   },
+
   setupNetworkStatus() {
     const updateNet = () => {
       const badge = document.getElementById('onlineBadge');
@@ -213,7 +215,7 @@ const Core = {
 
     socket.on('online_count', (cnt) => {
       if (navigator.onLine) {
-        document.getElementById('onlineBadge').innerText = `🟢 ${cnt} Online`;
+        document.getElementById('onlineBadge').innerText = '🟢 ' + cnt + ' Online';
       }
     });
 
@@ -224,17 +226,17 @@ const Core = {
 
     socket.on('coins_approved', ({ coins }) => {
       SFX.coin();
-      this.toast(`🎉 অভিনন্দন! +${coins} Coins আপনার অ্যাকাউন্টে যোগ হয়েছে!`);
+      this.toast('🎉 অভিনন্দন! +' + coins + ' Coins আপনার অ্যাকাউন্টে যোগ হয়েছে!');
     });
 
-    socket.on('room_error', (msg) => this.toast(`⚠️ ${msg}`));
+    socket.on('room_error', (msg) => this.toast('⚠️ ' + msg));
 
     socket.on('room_created', ({ code, slot }) => {
       this.mode = 'online';
       this.roomCode = code;
       this.mySlot = slot;
       this.closeModal('modeModal');
-      this.toast(`🌐 রুম কোড: ${code} — বন্ধুকে শেয়ার করুন!`);
+      this.toast('🌐 রুম কোড: ' + code + ' — বন্ধুকে শেয়ার করুন!');
       this.startArena(this.selectedGameId);
     });
 
@@ -250,7 +252,7 @@ const Core = {
       if (state && this.activeGame && this.activeGame.onRemoteState) {
         this.activeGame.onRemoteState(state);
       }
-      this.toast(`✅ রুম #${code}-এ প্লেয়ার সংযুক্ত হয়েছে!`);
+      this.toast('✅ রুম #' + code + '-এ প্লেয়ার সংযুক্ত হয়েছে!');
     });
 
     socket.on('remote_move', (state) => {
@@ -319,27 +321,44 @@ const Core = {
     if (!SFX.muted) SFX.click();
   },
 
-  openModal(id) { SFX.click(); document.getElementById(id).classList.remove('hidden'); },
-  closeModal(id) { SFX.click(); document.getElementById(id).classList.add('hidden'); },
+  openModal(id) {
+    SFX.click();
+    document.getElementById(id).classList.remove('hidden');
+  },
+
+  closeModal(id) {
+    SFX.click();
+    document.getElementById(id).classList.add('hidden');
+  },
 
   toast(msg) {
     const box = document.getElementById('toastBox');
     box.innerText = msg;
     box.classList.remove('hidden');
     clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    this._toastTimer = setTimeout(() => {
+      box.classList.add('hidden');
+    }, 3200);
   },
 
   copyNum(elemId) {
     SFX.click();
     const txt = document.getElementById(elemId).innerText;
-    navigator.clipboard.writeText(txt).then(() => this.toast(`📋 কপি হয়েছে: ${txt}`));
+    navigator.clipboard.writeText(txt).then(() => {
+      this.toast('📋 কপি হয়েছে: ' + txt);
+    });
   },
-    selectPkg(el) {
+
+  selectPkg(el) {
     SFX.click();
-    document.querySelectorAll('.pkg-card').forEach((c) => c.classList.remove('active'));
+    document.querySelectorAll('.pkg-card').forEach((c) => {
+      c.classList.remove('active');
+    });
     el.classList.add('active');
-    this.selectedPkg = { coins: Number(el.dataset.coins), price: Number(el.dataset.price) };
+    this.selectedPkg = {
+      coins: Number(el.dataset.coins),
+      price: Number(el.dataset.price)
+    };
   },
 
   async submitOrder() {
@@ -347,7 +366,9 @@ const Core = {
     const method = document.getElementById('payMethodSelect').value;
     const senderNumber = document.getElementById('senderNumInput').value.trim();
     const trxId = document.getElementById('trxIdInput').value.trim();
-    if (senderNumber.length < 11 || trxId.length < 5) return this.toast('⚠️ সঠিক প্রেরক নম্বর ও TrxID দিন!');
+    if (senderNumber.length < 11 || trxId.length < 5) {
+      return this.toast('⚠️ সঠিক প্রেরক নম্বর ও TrxID দিন!');
+    }
     try {
       const res = await fetch('/api/order', {
         method: 'POST',
@@ -376,21 +397,21 @@ const Core = {
 
   renderLobbyGrid() {
     const grid = document.getElementById('gamesGrid');
-    grid.innerHTML = GAMES_LIST.map((g) => `
-      <div class="game-card" onclick="Core.openGameMode('${g.id}')">
-        <span class="game-badge">${g.badge}</span>
-        <span class="game-icon">${g.icon}</span>
-        <div class="game-name">${g.name}</div>
-        <div class="game-sub">${g.sub}</div>
-      </div>
-    `).join('');
+    grid.innerHTML = GAMES_LIST.map((g) =>
+      '<div class="game-card" onclick="Core.openGameMode(\'' + g.id + '\')">' +
+      '<span class="game-badge">' + g.badge + '</span>' +
+      '<span class="game-icon">' + g.icon + '</span>' +
+      '<div class="game-name">' + g.name + '</div>' +
+      '<div class="game-sub">' + g.sub + '</div>' +
+      '</div>'
+    ).join('');
   },
 
   openGameMode(gameId) {
     SFX.click();
     this.selectedGameId = gameId;
     const g = GAMES_LIST.find((x) => x.id === gameId);
-    document.getElementById('modeGameName').innerText = `${g.icon} ${g.name}`;
+    document.getElementById('modeGameName').innerText = g.icon + ' ' + g.name;
     this.openModal('modeModal');
   },
 
@@ -399,7 +420,11 @@ const Core = {
     if (modeType === 'online_create') {
       if (!navigator.onLine) return this.toast('⚠️ অনলাইন রুম তৈরি করতে ইন্টারনেট প্রয়োজন!');
       this.mySlot = 0;
-      socket.emit('create_room', { playerId: this.saveData.id, playerName: this.saveData.name, gameId: this.selectedGameId });
+      socket.emit('create_room', {
+        playerId: this.saveData.id,
+        playerName: this.saveData.name,
+        gameId: this.selectedGameId
+      });
       return;
     }
     this.mode = modeType;
@@ -415,14 +440,18 @@ const Core = {
     const code = document.getElementById('roomCodeInput').value.trim();
     if (code.length !== 4) return this.toast('⚠️ ৪ ডিজিটের রুম কোড দিন!');
     this.mySlot = 1;
-    socket.emit('join_room', { playerId: this.saveData.id, playerName: this.saveData.name, code });
+    socket.emit('join_room', {
+      playerId: this.saveData.id,
+      playerName: this.saveData.name,
+      code
+    });
   },
 
   pauseGame() {
     SFX.click();
     window.isGamePaused = true;
     const gMeta = GAMES_LIST.find((x) => x.id === this.selectedGameId);
-    document.getElementById('pauseTitle').innerText = `⏸ ${gMeta ? gMeta.name : 'Game'} — Paused`;
+    document.getElementById('pauseTitle').innerText = '⏸ ' + (gMeta ? gMeta.name : 'Game') + ' — Paused';
     const lvlBtn = document.getElementById('openLvlGridBtn');
     const lvlGrid = document.getElementById('levelSelectGrid');
     lvlGrid.classList.add('hidden');
@@ -444,6 +473,11 @@ const Core = {
     this.startArena(this.selectedGameId);
   },
 
+  confirmExit() {
+    SFX.click();
+    this.exitToLobby();
+  },
+
   toggleLevelGrid() {
     SFX.click();
     const gMeta = GAMES_LIST.find((x) => x.id === this.selectedGameId);
@@ -454,7 +488,9 @@ const Core = {
     let html = '';
     for (let i = 1; i <= gMeta.maxLvl; i++) {
       const isOpen = i <= unlocked;
-      html += `<div class="lvl-cell ${isOpen ? '' : 'locked'}" onclick="${isOpen ? `Core.jumpToLevel(${i})` : ''}">${isOpen ? `🔓 ${i}` : `🔒 ${i}`}</div>`;
+      const clickAttr = isOpen ? 'Core.jumpToLevel(' + i + ')' : '';
+      const labelTxt = isOpen ? '🔓 ' + i : '🔒 ' + i;
+      html += '<div class="lvl-cell ' + (isOpen ? '' : 'locked') + '" onclick="' + clickAttr + '">' + labelTxt + '</div>';
     }
     grid.innerHTML = html;
   },
@@ -472,6 +508,16 @@ const Core = {
     }
   },
 
+  updateScore(p1Score = 0, p2Score = 0, customText = null) {
+    const pill = document.getElementById('arenaScorePill');
+    if (!pill) return;
+    if (customText) {
+      pill.innerText = customText;
+    } else {
+      pill.innerText = 'P1: ' + p1Score + ' | P2: ' + p2Score;
+    }
+  },
+
   startArena(gameId, startLevel = 1) {
     window.isGamePaused = false;
     if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
@@ -479,13 +525,15 @@ const Core = {
     document.getElementById('arenaView').classList.remove('hidden');
 
     const gMeta = GAMES_LIST.find((x) => x.id === gameId);
-    document.getElementById('arenaGameTitle').innerText = `${gMeta.icon} ${gMeta.name}`;
+    document.getElementById('arenaGameTitle').innerText = gMeta.icon + ' ' + gMeta.name;
     document.getElementById('arenaModeBadge').innerText =
       this.mode === 'online'
-        ? `Online Room #${this.roomCode} (You: P${this.mySlot + 1})`
+        ? 'Online Room #' + this.roomCode + ' (You: P' + (this.mySlot + 1) + ')'
         : this.mode === 'offline_bot'
         ? 'Offline vs Smart Bot'
         : 'Offline Pass & Play (2P)';
+
+    this.updateScore(0, 0);
 
     const stage = document.getElementById('arenaStage');
     const controls = document.getElementById('arenaControls');
@@ -505,21 +553,24 @@ const Core = {
         startLevel,
         unlockLevel: (lvl) => this.unlockLevel(gameId, lvl),
         getUnlockedLevel: () => this.getUnlockedLevel(gameId),
+        updateScore: (s1, s2, txt) => this.updateScore(s1, s2, txt),
         setTurn: (label, color = '#dc2626') => {
           const pill = document.getElementById('arenaTurnPill');
           pill.innerText = label;
           pill.style.background = color;
         },
         syncMove: (state) => {
-          if (this.mode === 'online' && this.roomCode) socket.emit('game_move', { code: this.roomCode, state });
+          if (this.mode === 'online' && this.roomCode) {
+            socket.emit('game_move', { code: this.roomCode, state });
+          }
         },
         onWin: (winnerLabel) => {
           SFX.win();
           this.saveData.wins += 1;
           this.persistSaveData();
           this.updateProfileUI();
-          this.toast(`🏆 অভিনন্দন! ${winnerLabel} জয়ী হয়েছে!`);
-          if (this.mode !== 'online' || winnerLabel.includes(`P${this.mySlot + 1}`)) {
+          this.toast('🏆 অভিনন্দন! ' + winnerLabel + ' জয়ী হয়েছে!');
+          if (this.mode !== 'online' || winnerLabel.includes('P' + (this.mySlot + 1))) {
             socket.emit('claim_win', { playerId: this.saveData.id, code: this.roomCode });
           }
         }
@@ -564,3 +615,4 @@ const Core = {
 };
 
 window.addEventListener('DOMContentLoaded', () => Core.init());
+
