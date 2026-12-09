@@ -4,782 +4,246 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Chatga Adda (চাটগাঁ আড্ডা) — 40-in-1 Multiplayer Game Hub</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#04130f" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#064e3b" />
+  <link rel="stylesheet" href="/style.css" />
   <script src="/socket.io/socket.io.js"></script>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
-    body {
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top, #064e3b 0%, #04130f 65%, #020806 100%);
-      color: #f8fafc;
-      min-height: 100vh;
-      overflow-x: hidden;
-      padding-bottom: 30px;
-    }
-    .top-ticker {
-      background: linear-gradient(90deg, #b45309, #d97706, #b45309);
-      color: #fff; font-size: 11.5px; font-weight: 800;
-      text-align: center; padding: 5px 10px;
-    }
-    .header {
-      background: rgba(4, 19, 15, 0.95);
-      border-bottom: 2px solid #f59e0b;
-      padding: 10px 14px;
-      display: flex; justify-content: space-between; align-items: center;
-      position: sticky; top: 0; z-index: 50;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.55);
-    }
-    .brand h1 { font-size: 16px; font-weight: 900; color: #fde047; }
-    .brand p { font-size: 10.5px; color: #a7f3d0; font-weight: 700; }
-    .hdr-right { display: flex; align-items: center; gap: 7px; }
-    .icon-btn {
-      background: rgba(15,23,42,0.9); border: 1.5px solid #f59e0b;
-      color: #fde047; width: 34px; height: 34px; border-radius: 10px;
-      font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center;
-    }
-    .coin-pill {
-      background: rgba(15,23,42,0.95); border: 1.5px solid #f59e0b;
-      padding: 6px 11px; border-radius: 99px; font-size: 13px;
-      font-weight: 900; color: #fde047; cursor: pointer;
-    }
-    .container { max-width: 480px; margin: 0 auto; padding: 12px; }
-    .profile-card {
-      background: linear-gradient(135deg, rgba(6,78,59,0.9), rgba(15,23,42,0.95));
-      border: 1.5px solid #f59e0b; border-radius: 18px; padding: 12px;
-      margin-bottom: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.4);
-    }
-    .profile-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .profile-info { display: flex; align-items: center; gap: 10px; }
-    .avatar-box {
-      width: 44px; height: 44px; border-radius: 14px;
-      background: linear-gradient(135deg, #10b981, #047857);
-      border: 2px solid #fde047; display: flex; align-items: center; justify-content: center;
-      font-size: 22px;
-    }
-    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .promo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-    .promo-card {
-      background: linear-gradient(145deg, #065f46, #0f172a);
-      border: 1.5px solid rgba(253,224,71,0.5); border-radius: 14px;
-      padding: 10px; text-decoration: none; color: #fff; display: block;
-    }
-    .promo-tag { font-size: 9.5px; font-weight: 900; color: #fde047; text-transform: uppercase; }
-    .promo-title { font-size: 13px; font-weight: 900; margin: 3px 0; color: #fff; }
-    .promo-desc { font-size: 10.5px; color: #d1fae5; margin-bottom: 6px; }
-    .promo-cta { font-size: 11px; font-weight: 900; color: #34d399; }
-    .search-bar {
-      width: 100%; padding: 11px 14px; border-radius: 14px;
-      background: rgba(15,23,42,0.9); border: 1.5px solid rgba(245,158,11,0.55);
-      color: #fff; font-size: 13.5px; font-weight: 700; margin-bottom: 12px; outline: none;
-    }
-    .games-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
-    .game-card {
-      background: linear-gradient(160deg, rgba(6,78,59,0.88), rgba(15,23,42,0.96));
-      border: 1.5px solid rgba(245,158,11,0.45); border-radius: 18px;
-      padding: 14px 10px; text-align: center; cursor: pointer; position: relative;
-      box-shadow: 0 6px 16px rgba(0,0,0,0.35);
-    }
-    .game-card:active { transform: scale(0.96); border-color: #fde047; }
-    .game-badge {
-      position: absolute; top: 8px; right: 8px;
-      background: rgba(245,158,11,0.22); border: 1px solid #f59e0b;
-      color: #fde047; font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 8px;
-    }
-    .game-icon { font-size: 35px; margin-bottom: 6px; display: block; }
-    .game-title { font-size: 13.5px; font-weight: 900; color: #fff; }
-    .game-sub { font-size: 10.5px; color: #a7f3d0; margin-top: 3px; font-weight: 700; }
-    .info-box {
-      background: rgba(15,23,42,0.88); border: 1.5px solid rgba(245,158,11,0.45);
-      border-radius: 16px; padding: 12px; margin-bottom: 12px;
-    }
-    .btn-emerald { background: linear-gradient(135deg, #10b981, #047857); border: 1px solid #34d399; color: #fff; }
-    .btn-royal { background: linear-gradient(135deg, #2563eb, #1d4ed8); border: 1px solid #60a5fa; color: #fff; }
-    .btn-gold { background: linear-gradient(135deg, #f59e0b, #b45309); border: 1px solid #fde047; color: #fff; }
-    .full-btn {
-      width: 100%; padding: 11px; border-radius: 13px; font-size: 13.5px;
-      font-weight: 900; cursor: pointer; margin-top: 7px; border: none; color: #fff;
-      display: block; text-align: center; text-decoration: none;
-    }
-    #arenaView { display: none; }
-    .arena-top {
-      background: rgba(15,23,42,0.94); border: 1.5px solid #f59e0b;
-      border-radius: 16px; padding: 10px 12px; margin-bottom: 10px;
-    }
-    .arena-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .turn-pill { padding: 5px 11px; border-radius: 99px; font-size: 11.5px; font-weight: 900; color: #fff; background: #059669; }
-    .score-line { text-align: center; font-size: 12.5px; font-weight: 900; color: #fde047; margin-top: 6px; }
-    .stage-wrap { display: flex; justify-content: center; align-items: center; min-height: 320px; margin-bottom: 10px; }
-    .controls-wrap { background: rgba(15,23,42,0.88); border: 1.5px solid rgba(245,158,11,0.4); border-radius: 16px; padding: 10px; }
-    .fire-btn { background: linear-gradient(135deg, #ef4444, #b91c1c); border: 1px solid #fca5a5; color: #fff; font-weight: 900; cursor: pointer; }
-    .modal-bg {
-      position: fixed; inset: 0; background: rgba(2,6,23,0.88);
-      display: none; align-items: center; justify-content: center; z-index: 100; padding: 14px;
-    }
-    .modal-box {
-      background: linear-gradient(160deg, #064e3b, #0f172a);
-      border: 2px solid #f59e0b; border-radius: 20px; padding: 16px;
-      width: 100%; max-width: 390px; max-height: 88vh; overflow-y: auto;
-    }
-    .modal-title { font-size: 17px; font-weight: 900; color: #fde047; text-align: center; margin-bottom: 8px; }
-    .mode-btn {
-      width: 100%; padding: 11px 12px; border-radius: 13px;
-      border: 1.5px solid rgba(253,224,71,0.45); background: rgba(15,23,42,0.88);
-      color: #fff; font-size: 13px; font-weight: 800; margin-bottom: 8px; cursor: pointer;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .lvl-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
-    .lvl-btn { padding: 8px 4px; border-radius: 9px; border: 1px solid #f59e0b; background: #065f46; color: #fde047; font-weight: 900; font-size: 12px; cursor: pointer; }
-    .lvl-btn.locked { background: #1e293b; border-color: #475569; color: #64748b; }
-    .pkg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .pkg-card {
-      background: rgba(15,23,42,0.9); border: 1.5px solid #f59e0b; border-radius: 12px;
-      padding: 9px; text-align: center; cursor: pointer;
-    }
-    .pkg-card.active { background: #065f46; border-color: #fde047; }
-    .pay-row {
-      background: rgba(15,23,42,0.85); border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 10px; padding: 7px 10px; margin-bottom: 6px;
-      display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;
-    }
-    #toastBox {
-      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-      background: rgba(15,23,42,0.96); border: 1.5px solid #fde047;
-      color: #fde047; padding: 9px 18px; border-radius: 99px;
-      font-size: 12.5px; font-weight: 900; z-index: 200; display: none; white-space: nowrap;
-    }
-  </style>
 </head>
 <body>
-  <div class="top-ticker">🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ৪০টি গেম খেলুন অফলাইন ও অনলাইনে!</div>
-
-  <div class="header">
-    <div class="brand">
-      <h1>👑 Chatga Adda (চাটগাঁ আড্ডা)</h1>
-      <p>Made in Raozan, Chittagong 🇧🇩 • 🟢 <span id="onlineCount">1</span> Online</p>
-    </div>
-    <div class="hdr-right">
-      <button id="soundToggleBtn" class="icon-btn" onclick="toggleSound()">🔊</button>
-      <div class="coin-pill" onclick="openModal('storeModal')">🪙 <span id="coinDisplay">500</span> +</div>
-    </div>
+  <div id="noticeBar" class="notice-bar">
+    <div id="noticeText" class="notice-scroll">🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ৪০টি গেম খেলুন অফলাইন ও অনলাইনে!</div>
   </div>
 
-  <div class="container">
-    <div id="lobbyView">
-      <div class="profile-card">
-        <div class="profile-top">
-          <div class="profile-info">
-            <div class="avatar-box">🇧🇩</div>
-            <div>
-              <div style="font-size:14.5px; font-weight:900; color:#fde047;">
-                <span id="playerName">Chittagong Star</span>
-                <span onclick="editPlayerName()" style="cursor:pointer; font-size:13px;">✏️</span>
-              </div>
-              <div style="font-size:11px; color:#a7f3d0; font-weight:700;">ID: <span id="playerId">CTG-0000</span> • 🏆 জয়: <span id="winCount">0</span></div>
-            </div>
+  <header class="top-header">
+    <div>
+      <div class="brand-title">👑 Chatga Adda <span class="bn-sub">(চাটগাঁ আড্ডা)</span></div>
+      <div class="made-tag">Made in Raozan, Chittagong 🇧🇩 • <span id="onlineBadge">🟢 1 Online</span></div>
+    </div>
+    <div class="header-actions">
+      <button id="muteBtn" class="icon-btn" onclick="Core.toggleMute()">🔊</button>
+      <div class="coin-badge" onclick="Core.openModal('storeModal')">🪙 <span id="coinDisplay">500</span> <span class="plus-tag">+</span></div>
+    </div>
+  </header>
+
+  <main id="lobbyView">
+    <section class="profile-card">
+      <div class="prof-left">
+        <div class="prof-avatar">🇧🇩</div>
+        <div>
+          <div class="prof-name-row">
+            <strong id="playerNameDisplay">Chittagong Star</strong>
+            <button class="edit-mini" onclick="Core.editName()">✏️</button>
           </div>
-          <button class="icon-btn" onclick="openModal('supportModal')">🎧</button>
-        </div>
-        <div class="action-row">
-          <button class="full-btn btn-gold" style="margin:0;" onclick="openModal('storeModal')">🛒 কয়েন স্টোর</button>
-          <button class="full-btn btn-royal" style="margin:0;" onclick="openModal('joinModal')">🌐 Join Room</button>
+          <div class="prof-meta">ID: <span id="playerIdDisplay">CTG-0000</span> • 🏆 জয়: <span id="winDisplay">0</span></div>
         </div>
       </div>
-
-      <div class="promo-grid">
-        <a href="https://shykatmart.com" target="_blank" class="promo-card">
-          <div class="promo-tag">🔥 OFFICIAL STORE</div>
-          <div class="promo-title">🛍 ShykatMart.com</div>
-          <div class="promo-desc">সেরা দামে ফ্যাশন ও গ্যাজেট শপিং</div>
-          <div class="promo-cta">Shop Now ➔</div>
-        </a>
-        <a href="https://diamondshopbd.com" target="_blank" class="promo-card">
-          <div class="promo-tag">⚡ INSTANT TOP-UP</div>
-          <div class="promo-title">💎 DiamondShopBD.com</div>
-          <div class="promo-desc">ফ্রি ফায়ার ও গেম টপ-আপ ২৪/৭</div>
-          <div class="promo-cta">Top-Up Now ➔</div>
-        </a>
+      <div class="prof-right">
+        <button class="btn-gold-sm" onclick="Core.openModal('storeModal')">🛒 কয়েন স্টোর</button>
+        <button class="btn-dark-sm" onclick="Core.openModal('joinRoomModal')">🌐 Join Room</button>
       </div>
+    </section>
 
-      <div style="font-size:14px; font-weight:900; color:#fde047; margin-bottom:8px;">🎮 ৪০-ইন-১ মেগা গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)</div>
-      <input id="gameSearch" class="search-bar" type="text" placeholder="🔍 ৪০টি গেম খুঁজুন (Ludo, Carrom, Pool, Chess, Tank, Cricket...)" oninput="renderGames()" />
-      <div id="gamesGrid" class="games-grid"></div>
-
-      <div class="info-box">
-        <div style="font-size:11px; font-weight:900; color:#fde047;">⭐ RECOMMENDED BUSINESS APP</div>
-        <div style="font-size:14px; font-weight:900; color:#fff; margin:3px 0;">📕 AmarKhata - ডিজিটাল টালিখাতা ও রিচার্জ</div>
-        <div style="font-size:11.5px; color:#d1fae5; margin-bottom:8px;">ব্যবসার বাকি হিসাব ও মোবাইল রিচার্জের সেরা অ্যাপ</div>
-        <a href="https://amarkhata-app.onrender.com" target="_blank" class="full-btn btn-emerald" style="margin:0;">🚀 AmarKhata ওপেন করুন ➔</a>
-      </div>
-
-      <div class="info-box">
-        <div style="font-size:14px; font-weight:900; color:#fde047;">📲 Download Official Android App (APK)</div>
-        <div style="font-size:11.5px; color:#d1fae5; margin:4px 0 8px;">ইন্টারনেট ছাড়াই ৪০টি গেম অফলাইনে খেলতে অ্যাপটি ইনস্টল করুন!</div>
-        <button class="full-btn btn-gold" style="margin:0 0 8px 0;" onclick="installAppPrompt()">📲 Download Official Android App (APK)</button>
-        <div style="font-size:11px; color:#a7f3d0; line-height:1.45;">📱 <b>ফোনে ইনস্টল করার নিয়ম:</b> ব্রাউজারের মেনু <b>(⋮ বা Share ⬆)</b> তে চাপ দিয়ে <b>"Add to Home Screen" / "Install App"</b> সিলেক্ট করুন।</div>
-      </div>
-
-      <div class="info-box" style="text-align:center;">
-        <div style="font-size:13px; font-weight:900; color:#fde047; margin-bottom:8px;">🎧 ২৪/৭ কাস্টমার সাপোর্ট (চাটগাঁ আড্ডা)</div>
-        <div class="action-row">
-          <a href="https://wa.me" target="_blank" class="full-btn btn-emerald" style="margin:0; font-size:12px;">📞 WhatsApp: 01871682222</a>
-          <a href="https://t.me/ShykatAllInOneBot" target="_blank" class="full-btn btn-royal" style="margin:0; font-size:12px;">✈ Telegram Support</a>
+    <section class="promo-grid">
+      <a id="promo1Link" href="https://shykatmart.com" target="_blank" rel="noopener noreferrer" class="promo-card-3d promo-mart">
+        <div>
+          <div class="promo-chip">🔥 OFFICIAL STORE</div>
+          <div id="promo1Title" class="promo-title-3d">🛍 ShykatMart.com</div>
+          <div class="promo-desc-3d">সেরা দামে ফ্যাশন ও গ্যাজেট শপিং</div>
         </div>
-        <div style="font-size:11px; color:#94a3b8; margin-top:10px; font-weight:700;">Made with ❤️ in Raozan, Chittagong 🇧🇩 • Chatga Adda</div>
+        <span class="promo-cta-btn">Shop Now ➔</span>
+      </a>
+      <a id="promo2Link" href="https://diamondshopbd.com" target="_blank" rel="noopener noreferrer" class="promo-card-3d promo-diamond">
+        <div>
+          <div class="promo-chip">⚡ INSTANT TOP-UP</div>
+          <div id="promo2Title" class="promo-title-3d">💎 DiamondShopBD.com</div>
+          <div class="promo-desc-3d">ফ্রি ফায়ার ও গেম টপ-আপ ২৪/৭</div>
+        </div>
+        <span class="promo-cta-btn">Top-Up Now ➔</span>
+      </a>
+    </section>
+
+    <div class="section-heading">🎮 ৪০-ইন-১ মেগা গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)</div>
+    <div id="gamesGrid" class="games-grid"></div>
+
+    <section class="amarkhata-card">
+      <div class="ak-badge">⭐ RECOMMENDED BUSINESS APP</div>
+      <div class="ak-row">
+        <div class="ak-icon">📕</div>
+        <div style="flex:1;">
+          <div class="ak-title">AmarKhata - ডিজিটাল টালিখাতা ও রিচার্জ</div>
+          <div class="ak-desc">ব্যবসার বাকি হিসাব ও মোবাইল রিচার্জের সেরা অ্যাপ</div>
+        </div>
+      </div>
+      <a href="https://amarkhata-app.onrender.com" target="_blank" rel="noopener noreferrer" class="full-btn btn-emerald" style="margin-top:10px; margin-bottom:0;">🚀 AmarKhata ওপেন করুন ➔</a>
+    </section>
+
+    <section class="app-download-card">
+      <div class="app-dl-head">
+        <div class="app-dl-icon">📲</div>
+        <div>
+          <div class="app-dl-title">Download Official Android App (APK)</div>
+          <div class="app-dl-sub">ইন্টারনেট ছাড়াই ৪০টি গেম অফলাইনে খেলতে অ্যাপটি ইনস্টল করুন!</div>
+        </div>
+      </div>
+      <button id="installAppBtn" class="full-btn btn-gold" style="margin-bottom:0;" onclick="Core.handleApkDownload()">📲 Download Official Android App (APK)</button>
+      <div id="iosInstallHint" class="ios-hint hidden">
+        📱 <b>ফোনে ইনস্টল করার নিয়ম:</b> ব্রাউজারের মেনু <b>(⋮ বা Share ⬆)</b> তে চাপ দিয়ে <b>"Add to Home Screen" / "Install App"</b> সিলেক্ট করুন।
+      </div>
+    </section>
+
+    <footer class="hub-footer">
+      <div class="footer-title">🎧 ২৪/৭ কাস্টমার সাপোর্ট (চাটগাঁ আড্ডা)</div>
+      <div class="support-row">
+        <a id="waFooterLink" href="https://wa.me/ShykatMart" target="_blank" rel="noopener noreferrer" class="sup-btn sup-wa">📞 WhatsApp: <span id="waNumberText">01871682222</span></a>
+        <a id="tgFooterLink" href="https://t.me/ShykatAllinOneBot" target="_blank" rel="noopener noreferrer" class="sup-btn sup-tg">✈ Telegram Support</a>
+      </div>
+      <div class="footer-copy">Made with ❤️ in Raozan, Chittagong 🇧🇩 • Chatga Adda</div>
+    </footer>
+  </main>
+
+  <section id="arenaView" class="arena-view hidden">
+    <div class="arena-top">
+      <div class="arena-nav-btns">
+        <button class="pause-btn" onclick="Core.pauseGame()">⏸ Pause</button>
+        <button class="exit-btn" onclick="Core.confirmExit()">🏠 Exit</button>
+      </div>
+      <div class="arena-center">
+        <div id="arenaGameTitle" class="arena-title">Ludo Star</div>
+        <div id="arenaModeBadge" class="arena-sub">Offline Mode</div>
+      </div>
+      <div class="arena-status-col">
+        <div id="arenaScorePill" class="score-pill">P1: 0 | P2: 0</div>
+        <div id="arenaTurnPill" class="turn-pill">Turn: P1</div>
       </div>
     </div>
+    <div id="arenaStage" class="arena-stage"></div>
+    <div id="arenaControls" class="arena-controls"></div>
+  </section>
 
-    <!-- Arena View -->
-    <div id="arenaView">
-      <div class="arena-top">
-        <div class="arena-bar">
-          <button onclick="openModal('pauseModal')" style="background:#f59e0b; color:#04130f; border:none; padding:6px 10px; border-radius:9px; font-weight:900; font-size:11.5px; cursor:pointer;">⏸ Pause</button>
-          <div id="arenaGameTitle" style="font-size:13px; font-weight:900; color:#fde047;">Game</div>
-          <button onclick="exitArena()" style="background:#dc2626; color:#fff; border:none; padding:6px 10px; border-radius:9px; font-weight:900; font-size:11.5px; cursor:pointer;">🏠 Exit</button>
-        </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:7px;">
-          <span id="arenaModeTag" style="font-size:11px; color:#a7f3d0; font-weight:800;">Offline Mode</span>
-          <span id="roomTimerBadge" style="display:none; background:#1e293b; border:1px solid #f59e0b; color:#fde047; padding:2px 8px; border-radius:7px; font-size:11px; font-weight:900;">⏱ 05:00</span>
-          <div id="turnBadge" class="turn-pill">Turn: P1</div>
-        </div>
-        <div id="scoreLine" class="score-line">P1: 0 | P2: 0</div>
-      </div>
-      <div id="gameStage" class="stage-wrap"></div>
-      <div id="gameControls" class="controls-wrap"></div>
-    </div>
-  </div>
+  <div class="floating-support" onclick="Core.openModal('supportModal')">🎧</div>
 
   <!-- Pause Modal -->
-  <div id="pauseModal" class="modal-bg">
-    <div class="modal-box" style="text-align:center;">
-      <div class="modal-title">⏸ গেম বিরতি (Paused)</div>
-      <div style="font-size:12px; color:#d1fae5; margin-bottom:10px;">আপনার বর্তমান গেমের অবস্থা সংরক্ষিত আছে। নিচের অপশন বেছে নিন:</div>
-      <button class="full-btn btn-emerald" onclick="closeModal('pauseModal')">▶ Resume (খেলা চালিয়ে যান)</button>
-      <button class="full-btn btn-gold" onclick="closeModal('pauseModal'); restartCurrentGame();">🔄 New Game (নতুন করে শুরু)</button>
-      <button class="full-btn btn-royal" onclick="closeModal('pauseModal'); exitArena();">🏠 Exit to Lobby (লবিতে ফিরুন)</button>
-    </div>
-  </div>
-
-  <!-- Mode Selection Modal -->
-  <div id="modeModal" class="modal-bg">
+  <div id="pauseModal" class="modal pause-overlay hidden">
     <div class="modal-box">
-      <div class="modal-title">🎮 গেম মোড নির্বাচন করুন</div>
-      <div id="modalGameSubtitle" style="font-size:11.5px; color:#d1fae5; text-align:center; margin-bottom:10px;">অফলাইনে বন্ধুদের সাথে বা বটের সাথে একদম ফ্রি খেলুন, অথবা অনলাইন রুম তৈরি করুন।</div>
-      <div id="modeButtonsList"></div>
-      <div id="levelSelectBox" style="margin-top:10px; display:none;">
-        <div style="font-size:12px; font-weight:900; color:#fde047; margin-bottom:4px;">🔢 লেভেল বেছে নিন (Solo Stage):</div>
-        <div id="levelGrid" class="lvl-grid"></div>
-      </div>
-      <button class="full-btn" style="background:#334155; margin-top:10px;" onclick="closeModal('modeModal')">বন্ধ করুন</button>
+      <div id="pauseTitle" class="modal-title">⏸ গেম বিরতি (Paused)</div>
+      <div class="modal-sub">আপনার বর্তমান গেমের অবস্থা সংরক্ষিত আছে। নিচের অপশন বেছে নিন:</div>
+      <button class="full-btn btn-emerald" onclick="Core.resumeGame()">▶ Resume (খেলা চালিয়ে যান)</button>
+      <button class="full-btn btn-gold" onclick="Core.restartCurrentGame()">🔄 New Game (নতুন করে শুরু)</button>
+      <button id="openLvlGridBtn" class="full-btn btn-dark hidden" onclick="Core.toggleLevelGrid()">🔢 Select Level (লেভেল বেছে নিন)</button>
+      <div id="levelSelectGrid" class="lvl-grid hidden"></div>
+      <button class="full-btn btn-royal" onclick="Core.confirmExit()">🏠 Exit to Lobby (লবিতে ফিরুন)</button>
     </div>
   </div>
 
-  <!-- Online Room Create / Waiting Modal -->
-  <div id="onlineWaitModal" class="modal-bg">
-    <div class="modal-box" style="text-align:center;">
-      <div class="modal-title">🌐 অনলাইন রুম তৈরি হয়েছে</div>
-      <div style="font-size:12px; color:#d1fae5;">বন্ধুকে নিচের ৪ ডিজিটের রুম কোডটি দিন:</div>
-      <div id="displayRoomCode" style="font-size:32px; font-weight:900; color:#fde047; letter-spacing:5px; margin:10px 0; background:#0f172a; padding:10px; border-radius:14px; border:2px dashed #f59e0b;">----</div>
-      <div id="waitingStatusText" style="font-size:12.5px; color:#38bdf8; font-weight:800; margin-bottom:10px;">⏳ বন্ধুর জন্য অপেক্ষা করা হচ্ছে...</div>
-      <button class="full-btn btn-gold" onclick="copyRoomLink()">📋 রুম কোড ও লিংক কপি করুন</button>
-      <button class="full-btn" style="background:#dc2626; margin-top:8px;" onclick="cancelOnlineRoom()">❌ রুম বাতিল করুন</button>
+  <!-- Mode Modal -->
+  <div id="modeModal" class="modal hidden">
+    <div class="modal-box">
+      <div id="modeGameName" class="modal-title">🎮 গেম মোড নির্বাচন করুন</div>
+      <div class="modal-sub">অফলাইনে বন্ধুদের সাথে বা বটের সাথে একদম ফ্রি খেলুন, অথবা অনলাইন রুম তৈরি করুন।</div>
+      <button class="full-btn btn-emerald" onclick="Core.launchSelected('offline_p2')">👥 Offline: Pass & Play (Friends — Free)</button>
+      <button class="full-btn btn-gold" onclick="Core.launchSelected('offline_bot')">🤖 Offline: vs Smart Bot (1P — Free)</button>
+      <button class="full-btn btn-royal" onclick="Core.launchSelected('online_create')">🌐 Online: Create Room (50 Coins)</button>
+      <button class="full-btn btn-dark" onclick="Core.closeModal('modeModal')">বন্ধ করুন</button>
     </div>
   </div>
 
-  <!-- Join Online Room Modal -->
-  <div id="joinModal" class="modal-bg">
-    <div class="modal-box" style="text-align:center;">
+  <!-- Join Room Modal -->
+  <div id="joinRoomModal" class="modal hidden">
+    <div class="modal-box">
       <div class="modal-title">🌐 অনলাইন রুমে জয়েন করুন</div>
-      <div style="font-size:12px; color:#d1fae5; margin-bottom:10px;">বন্ধুর দেওয়া ৪ ডিজিটের রুম কোডটি লিখুন (এন্ট্রি ফি: ৫০ কয়েন):</div>
-      <input id="joinRoomInput" type="text" maxlength="4" placeholder="৪ ডিজিটের কোড..." style="width:100%; padding:12px; border-radius:12px; background:#0f172a; border:2px solid #38bdf8; color:#fde047; font-size:20px; font-weight:900; text-align:center; letter-spacing:4px; text-transform:uppercase; margin-bottom:8px;" />
-      <button class="full-btn btn-emerald" onclick="joinOnlineRoom()">রুমে প্রবেশ করুন ➔</button>
-      <button class="full-btn" style="background:#334155; margin-top:8px;" onclick="closeModal('joinModal')">বন্ধ করুন</button>
+      <div class="modal-sub">বন্ধুর দেওয়া ৪ ডিজিটের রুম কোডটি লিখুন (এন্ট্রি ফি: ৫০ কয়েন):</div>
+      <input id="roomCodeInput" class="code-input" type="tel" maxlength="4" placeholder="1234" />
+      <button class="full-btn btn-emerald" onclick="Core.joinRoomSubmit()">রুমে প্রবেশ করুন ➔</button>
+      <button class="full-btn btn-dark" onclick="Core.closeModal('joinRoomModal')">বন্ধ করুন</button>
     </div>
   </div>
 
   <!-- Coin Store Modal -->
-  <div id="storeModal" class="modal-bg">
+  <div id="storeModal" class="modal hidden">
     <div class="modal-box">
       <div class="modal-title">🛒 Chatga Adda কয়েন স্টোর</div>
-      <div style="font-size:11.5px; color:#d1fae5; text-align:center; margin-bottom:8px;">প্যাকেজ সিলেক্ট করে নিচের নম্বরে টাকা পাঠান এবং TrxID সাবমিট করুন:</div>
+      <div class="modal-sub">প্যাকেজ সিলেক্ট করে নিচের নম্বরে টাকা পাঠান এবং TrxID সাবমিট করুন:</div>
       <div class="pkg-grid">
-        <div class="pkg-card active" onclick="selectPkg(this, '1,000 Coins - 50 BDT')"><b>🪙 1,000 Coins</b><br><span style="color:#fde047; font-size:12px;">50 BDT</span></div>
-        <div class="pkg-card" onclick="selectPkg(this, '2,500 Coins - 100 BDT')"><b>🪙 2,500 Coins</b><br><span style="color:#fde047; font-size:12px;">100 BDT</span></div>
-        <div class="pkg-card" onclick="selectPkg(this, '6,000 Coins - 200 BDT')"><b>🪙 6,000 Coins</b><br><span style="color:#fde047; font-size:12px;">200 BDT</span></div>
-        <div class="pkg-card" onclick="selectPkg(this, '15,000 Coins - 500 BDT')"><b>🪙 15,000 Coins</b><br><span style="color:#fde047; font-size:12px;">500 BDT</span></div>
+        <div class="pkg-card active" data-coins="1000" data-price="50" onclick="Core.selectPkg(this)"><div class="pkg-coins">🪙 1,000 Coins</div><div class="pkg-price">50 BDT</div></div>
+        <div class="pkg-card" data-coins="2500" data-price="100" onclick="Core.selectPkg(this)"><div class="pkg-coins">🪙 2,500 Coins</div><div class="pkg-price">100 BDT</div></div>
+        <div class="pkg-card" data-coins="6000" data-price="200" onclick="Core.selectPkg(this)"><div class="pkg-coins">🪙 6,000 Coins</div><div class="pkg-price">200 BDT</div></div>
+        <div class="pkg-card" data-coins="15000" data-price="500" onclick="Core.selectPkg(this)"><div class="pkg-coins">🪙 15,000 Coins</div><div class="pkg-price">500 BDT</div></div>
       </div>
-
-      <div class="pay-row">
-        <span>🔴 bKash (Merchant): <b>01609471814</b></span>
-        <button onclick="copyText('01609471814')" style="background:#f59e0b; border:none; border-radius:6px; padding:3px 8px; font-weight:900; font-size:11px; cursor:pointer;">Copy</button>
+      <div class="pay-numbers-box">
+        <div class="pay-row"><span>🔴 bKash (Merchant - Payment): <b id="bkashNum">01609471814</b></span><button class="copy-btn" onclick="Core.copyNum('bkashNum')">Copy</button></div>
+        <div class="pay-row"><span>🟠 Nagad (Personal - Send Money): <b id="nagadNum">01607518848</b></span><button class="copy-btn" onclick="Core.copyNum('nagadNum')">Copy</button></div>
+        <div class="pay-row"><span>🟣 Rocket (Personal - Send Money): <b id="rocketNum">016075188487</b></span><button class="copy-btn" onclick="Core.copyNum('rocketNum')">Copy</button></div>
       </div>
-      <div class="pay-row">
-        <span>🟠 Nagad (Personal): <b>01607518848</b></span>
-        <button onclick="copyText('01607518848')" style="background:#f59e0b; border:none; border-radius:6px; padding:3px 8px; font-weight:900; font-size:11px; cursor:pointer;">Copy</button>
-      </div>
-      <div class="pay-row">
-        <span>🟣 Rocket (Personal): <b>016075188487</b></span>
-        <button onclick="copyText('016075188487')" style="background:#f59e0b; border:none; border-radius:6px; padding:3px 8px; font-weight:900; font-size:11px; cursor:pointer;">Copy</button>
-      </div>
-
-      <select id="payMethodSel" style="width:100%; padding:9px; border-radius:10px; background:#0f172a; color:#fff; border:1.5px solid #f59e0b; font-weight:800; margin:6px 0;">
-        <option value="bKash">bKash (Merchant - Payment)</option>
-        <option value="Nagad">Nagad (Personal - Send Money)</option>
-        <option value="Rocket">Rocket (Personal - Send Money)</option>
+      <select id="payMethodSelect" class="form-inp">
+        <option value="bKash (Merchant)">bKash (Merchant - Payment)</option>
+        <option value="Nagad (Personal)">Nagad (Personal - Send Money)</option>
+        <option value="Rocket (Personal)">Rocket (Personal - Send Money)</option>
       </select>
-      <input id="trxInput" type="text" placeholder="Transaction ID (TrxID) লিখুন..." style="width:100%; padding:10px; border-radius:10px; background:#0f172a; color:#fde047; border:1.5px solid #38bdf8; font-weight:800; margin-bottom:8px;" />
-      <button class="full-btn btn-emerald" onclick="submitPayment()">✅ পেমেন্ট সাবমিট করুন</button>
-      <button class="full-btn" style="background:#334155; margin-top:7px;" onclick="closeModal('storeModal')">বন্ধ করুন</button>
+      <input id="senderNumInput" class="form-inp" type="tel" maxlength="15" placeholder="যে নম্বর থেকে টাকা পাঠিয়েছেন..." />
+      <input id="trxIdInput" class="form-inp" type="text" maxlength="20" placeholder="Transaction ID (TrxID) লিখুন..." />
+      <button class="full-btn btn-emerald" onclick="Core.submitOrder()">✅ পেমেন্ট সাবমিট করুন</button>
+      <button class="full-btn btn-dark" onclick="Core.closeModal('storeModal')">বন্ধ করুন</button>
     </div>
   </div>
 
-  <!-- Customer Support Modal -->
-  <div id="supportModal" class="modal-bg">
-    <div class="modal-box" style="text-align:center;">
+  <!-- Support Modal -->
+  <div id="supportModal" class="modal hidden">
+    <div class="modal-box">
       <div class="modal-title">🎧 ২৪/৭ কাস্টমার সাপোর্ট</div>
-      <div style="font-size:12px; color:#d1fae5; margin-bottom:10px;">কয়েন ক্রয় বা যেকোনো সাহায্যের জন্য সরাসরি যোগাযোগ করুন:</div>
-      <a href="https://wa.me" target="_blank" class="full-btn btn-emerald">📞 WhatsApp (01871682222)</a>
-      <a href="https://t.me/ShykatAllinOneBot" target="_blank" class="full-btn btn-royal">✈ Telegram Official Support</a>
-      <button class="full-btn" style="background:#334155; margin-top:8px;" onclick="closeModal('supportModal')">বন্ধ করুন</button>
+      <div class="modal-sub">কয়েন ক্রয় বা যেকোনো সাহায্যের জন্য সরাসরি যোগাযোগ করুন:</div>
+      <a id="waModalLink" href="https://wa.me/ShykatMart" target="_blank" rel="noopener noreferrer" class="full-btn btn-emerald">📞 WhatsApp (<span id="waModalText">01871682222</span>)</a>
+      <a id="tgModalLink" href="https://t.me/ShykatAllinOneBot" target="_blank" rel="noopener noreferrer" class="full-btn btn-royal">✈ Telegram Official Support</a>
+      <button class="full-btn btn-dark" onclick="Core.closeModal('supportModal')">বন্ধ করুন</button>
     </div>
   </div>
 
-  <!-- Win Modal -->
-  <div id="winModal" class="modal-bg">
-    <div class="modal-box" style="text-align:center;">
-      <div style="font-size:44px; margin-bottom:6px;">🏆</div>
-      <div class="modal-title">ম্যাচ সমাপ্ত!</div>
-      <div id="winMessage" style="font-size:16px; font-weight:900; color:#fff; margin-bottom:8px;">P1 Won!</div>
-      <div style="font-size:13px; color:#fde047; font-weight:800; margin-bottom:12px;">+50 Royal Coins অর্জিত হয়েছে! 🪙</div>
-      <button class="full-btn btn-emerald" onclick="closeModal('winModal'); exitArena();">🏠 লবিতে ফিরে যান</button>
-    </div>
-  </div>
+  <div id="toastBox" class="toast hidden"></div>
 
-  <div id="toastBox"></div>
+  <!-- Core Engine -->
+  <script src="/core.js"></script>
 
-  <!-- Core Engine & 20 Original Games -->
-  <script src="games/core.js"></script>
-  <script src="games/ludo.js"></script>
-  <script src="games/carrom.js"></script>
-  <script src="games/chess.js"></script>
-  <script src="games/checkers.js"></script>
-  <script src="games/tictactoe.js"></script>
-  <script src="games/snake.js"></script>
-  <script src="games/snakeladder.js"></script>
-  <script src="games/pong.js"></script>
-  <script src="games/brick.js"></script>
-  <script src="games/memory.js"></script>
-  <script src="games/math.js"></script>
-  <script src="games/color.js"></script>
-  <script src="games/taprace.js"></script>
-  <script src="games/penalty.js"></script>
-  <script src="games/knife.js"></script>
-  <script src="games/stack.js"></script>
-  <script src="games/rps.js"></script>
-  <script src="games/guess.js"></script>
-  <script src="games/reaction.js"></script>
-  <script src="games/mines.js"></script>
+  <!-- 20 Original Games -->
+  <script src="/games/ludo.js"></script>
+  <script src="/games/snake.js"></script>
+  <script src="/games/hockey.js"></script>
+  <script src="/games/carrom.js"></script>
+  <script src="/games/tank.js"></script>
+  <script src="/games/pong.js"></script>
+  <script src="/games/penalty.js"></script>
+  <script src="/games/dots.js"></script>
+  <script src="/games/tictactoe.js"></script>
+  <script src="/games/sumo.js"></script>
+  <script src="/games/bounce.js"></script>
+  <script src="/games/spaceimpact.js"></script>
+  <script src="/games/brick.js"></script>
+  <script src="/games/knife.js"></script>
+  <script src="/games/colorswitch.js"></script>
+  <script src="/games/flappy.js"></script>
+  <script src="/games/memory.js"></script>
+  <script src="/games/fruit.js"></script>
+  <script src="/games/stack.js"></script>
+  <script src="/games/tug.js"></script>
 
-  <!-- 20 New Premium Games -->
-  <script src="games/tankbattle.js"></script>
-  <script src="games/brickblast.js"></script>
-  <script src="games/moneygrabber.js"></script>
-  <script src="games/fruitduel.js"></script>
-  <script src="games/pool.js"></script>
-  <script src="games/blockfit.js"></script>
-  <script src="games/basketball.js"></script>
-  <script src="games/archery.js"></script>
-  <script src="games/darts.js"></script>
-  <script src="games/bowling.js"></script>
-  <script src="games/flappybird.js"></script>
-  <script src="games/airhockey.js"></script>
-  <script src="games/carrompro.js"></script>
-  <script src="games/knifehit.js"></script>
-  <script src="games/connect4.js"></script>
-  <script src="games/cyberpong.js"></script>
-  <script src="games/towerstack.js"></script>
-  <script src="games/dotboxes.js"></script>
-  <script src="games/memoryflip.js"></script>
-  <script src="games/penaltykick.js"></script>
-  <script>
-    const GAMES_LIST = [
-      // 20 Original Games
-      { id: 'ludo', name: 'Ludo Star', icon: '🎲', sub: 'Classic 2P / Online', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'carrom', name: 'Carrom Mini', icon: '🎯', sub: 'Classic / Pool / Time', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'chess', name: 'Royal Chess', icon: '♟️', sub: 'Grandmaster 1v1', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'checkers', name: 'Checkers Pro', icon: '🏁', sub: 'Board Strategy', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'tictactoe', name: 'Tic Tac Toe', icon: '⭕', sub: 'Quick X vs O', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'snake', name: 'Neon Snake', icon: '🐍', sub: 'Classic Arcade', modes: ['solo'], levels: 10 },
-      { id: 'snakeladder', name: 'Snake & Ladder', icon: '🪜', sub: 'Dice Board Fun', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'pong', name: 'Retro Pong', icon: '🏓', sub: 'Classic Table', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'brick', name: 'Brick Breaker', icon: '🧱', sub: 'Arcade Paddle', modes: ['solo'], levels: 10 },
-      { id: 'memory', name: 'Memory Match', icon: '🧠', sub: 'Brain Puzzle', modes: ['solo', 'offline_p2'], levels: 10 },
-      { id: 'math', name: 'Speed Math', icon: '➗', sub: 'Quick Calculation', modes: ['solo', 'offline_p2', 'online'], levels: 10 },
-      { id: 'color', name: 'Color Rush', icon: '🎨', sub: 'Reflex Test', modes: ['solo', 'offline_p2'], levels: 10 },
-      { id: 'taprace', name: 'Tap Race 1v1', icon: '⚡', sub: 'Finger Speed Battle', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'penalty', name: 'Free Kick Pro', icon: '🥅', sub: 'Goal Challenge', modes: ['solo', 'offline_p2', 'online'], levels: 10 },
-      { id: 'knife', name: 'Knife Spin', icon: '🔪', sub: 'Target Throw', modes: ['solo'], levels: 10 },
-      { id: 'stack', name: 'Block Stack', icon: '🏢', sub: 'Tower Build', modes: ['solo'], levels: 10 },
-      { id: 'rps', name: 'Rock Paper Scissors', icon: '✊', sub: '1v1 Mind Game', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'guess', name: 'Number Guess', icon: '🔢', sub: 'Logic Duel', modes: ['solo', 'offline_p2'], levels: 10 },
-      { id: 'reaction', name: 'Reaction Duel', icon: '⏱️', sub: 'Fastest Reflex', modes: ['offline_p2', 'offline_bot', 'online'], levels: 1 },
-      { id: 'mines', name: 'Mine Sweeper', icon: '💣', sub: 'Safe Grid Hunt', modes: ['solo', 'offline_p2'], levels: 10 },
-
-      // 20 New Premium Games
-      { id: 'tankbattle', name: 'Tank Battle 1v1', icon: '🚜', sub: '15 Levels & 1v1 War', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 15 },
-      { id: 'brickblast', name: 'Brick Blast 15', icon: '💥', sub: '15 Ball Volley Stages', badge: 'NEW', modes: ['solo'], levels: 15 },
-      { id: 'moneygrabber', name: 'Gold Miner 1v1', icon: '🪝', sub: '12 Mines & 1v1 Rush', badge: 'NEW', modes: ['solo', 'offline_p2', 'online'], levels: 12 },
-      { id: 'fruitduel', name: 'Fruit Slash 1v1', icon: '🍉', sub: '10 Stages & 1v1 Slice', badge: 'NEW', modes: ['solo', 'offline_p2', 'online'], levels: 10 },
-      { id: 'pool', name: '8-Ball Pool Pro', icon: '🎱', sub: '12 Tables & 1v1 Pool', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'blockfit', name: '10x10 Block Fit', icon: '🧩', sub: '12 Puzzle Stages & 1v1', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'basketball', name: 'Hoop Battle 1v1', icon: '🏀', sub: '12 Courts & 1v1 Shot', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'archery', name: 'Archery Duel 1v1', icon: '🏹', sub: '12 Ranges & Wind 1v1', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'darts', name: '301 Darts Pro', icon: '🎯', sub: '12 Stages & 301 Duel', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'bowling', name: '10-Pin Bowling', icon: '🎳', sub: '12 Lanes & Strike 1v1', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'flappybird', name: 'Sky Bird 1v1', icon: '🕊️', sub: '12 Sky Stages & Race', badge: 'NEW', modes: ['solo', 'offline_p2', 'online'], levels: 12 },
-      { id: 'airhockey', name: 'Neon Air Hockey', icon: '🏒', sub: '12 Rinks & 1v1 Puck', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'carrompro', name: 'Carrom Striker Pro', icon: '👑', sub: '12 Boards & Queen 1v1', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'knifehit', name: 'Knife Master 1v1', icon: '🗡️', sub: '12 Bosses & Spin 1v1', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'connect4', name: 'Connect 4 Pro', icon: '🔴', sub: '12 Grids & 4-in-a-Row', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'cyberpong', name: 'Cyber Pong 1v1', icon: '💠', sub: '12 Stages & Neon 1v1', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'towerstack', name: 'Tower Stack 3D', icon: '🏗️', sub: '12 Towers & 1v1 Build', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'dotboxes', name: 'Dots & Boxes 1v1', icon: '🔲', sub: '12 Grids & Box Capture', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'memoryflip', name: 'Memory Duel 1v1', icon: '🃏', sub: '12 Decks & Pair Battle', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 },
-      { id: 'penaltykick', name: 'Penalty Shootout', icon: '⚽', sub: '12 Matches & Keeper 1v1', badge: 'NEW', modes: ['solo', 'offline_p2', 'offline_bot', 'online'], levels: 12 }
-    ];
-
-    let userCoins = Number(localStorage.getItem('ctg_coins') || 500);
-    let userWins = Number(localStorage.getItem('ctg_wins') || 0);
-    let playerName = localStorage.getItem('ctg_name') || 'Chittagong Star';
-    let playerId = localStorage.getItem('ctg_pid');
-    if (!playerId) {
-      playerId = 'CTG-' + Math.floor(1000 + Math.random() * 9000);
-      localStorage.setItem('ctg_pid', playerId);
-    }
-
-    let selectedGame = null;
-    let activeGame = null;
-    let currentMode = 'solo';
-    let currentStartLevel = 1;
-    let selectedPkg = '1,000 Coins - 50 BDT';
-    window.isGamePaused = false;
-    window.onlineAutoBot = false;
-
-    function syncProfileUI() {
-      document.getElementById('coinDisplay').innerText = userCoins;
-      document.getElementById('winCount').innerText = userWins;
-      document.getElementById('playerName').innerText = playerName;
-      document.getElementById('playerId').innerText = playerId;
-      localStorage.setItem('ctg_coins', userCoins);
-      localStorage.setItem('ctg_wins', userWins);
-    }
-
-    function editPlayerName() {
-      const next = prompt('আপনার নতুন গেমার নাম লিখুন:', playerName);
-      if (next && next.trim()) {
-        playerName = next.trim().slice(0, 20);
-        localStorage.setItem('ctg_name', playerName);
-        syncProfileUI();
-        Core.toast('✅ নাম আপডেট হয়েছে!');
-      }
-    }
-
-    function renderGames() {
-      const q = (document.getElementById('gameSearch').value || '').toLowerCase().trim();
-      const grid = document.getElementById('gamesGrid');
-      const filtered = GAMES_LIST.filter((g) => g.name.toLowerCase().includes(q) || g.sub.toLowerCase().includes(q));
-      grid.innerHTML = filtered.map((g) => `
-        <div class="game-card" onclick="openGameModes('${g.id}')">
-          ${g.badge ? `<span class="game-badge">${g.badge}</span>` : ''}
-          <span class="game-icon">${g.icon}</span>
-          <div class="game-title">${g.name}</div>
-          <div class="game-sub">${g.sub}</div>
-        </div>
-      `).join('');
-    }
-
-    function openGameModes(gameId) {
-      selectedGame = GAMES_LIST.find((g) => g.id === gameId);
-      if (!selectedGame) return;
-      const list = document.getElementById('modeButtonsList');
-      let btns = '';
-
-      if (selectedGame.modes.includes('offline_p2')) {
-        btns += `<button class="mode-btn" onclick="startSelectedGame('offline_p2', 1)"><span>👥 Offline: Pass & Play (Friends)</span><span style="color:#34d399;">Free</span></button>`;
-      }
-      if (selectedGame.modes.includes('offline_bot')) {
-        btns += `<button class="mode-btn" onclick="startSelectedGame('offline_bot', 1)"><span>🤖 Offline: vs Smart Bot (1P)</span><span style="color:#34d399;">Free</span></button>`;
-      }
-      if (selectedGame.modes.includes('solo') && selectedGame.levels === 1) {
-        btns += `<button class="mode-btn" onclick="startSelectedGame('solo', 1)"><span>🎮 Solo Arcade Mode</span><span style="color:#34d399;">Free</span></button>`;
-      }
-      if (selectedGame.modes.includes('online')) {
-        btns += `<button class="mode-btn" style="border-color:#38bdf8;" onclick="createOnlineRoom()"><span>🌐 Online: Create Room</span><span style="color:#fde047;">50 Coins</span></button>`;
-      }
-      list.innerHTML = btns;
-
-      const lvlBox = document.getElementById('levelSelectBox');
-      const lvlGrid = document.getElementById('levelGrid');
-      if (selectedGame.levels > 1) {
-        lvlBox.style.display = 'block';
-        const unlocked = Number(localStorage.getItem('ctg_lvl_' + selectedGame.id) || 1);
-        let lHtml = '';
-        for (let i = 1; i <= selectedGame.levels; i++) {
-          const isOpen = i <= unlocked;
-          lHtml += `<button class="lvl-btn ${isOpen ? '' : 'locked'}" onclick="startSelectedGame('solo', ${i})">${isOpen ? 'Lv ' + i : '🔒 ' + i}</button>`;
-        }
-        lvlGrid.innerHTML = lHtml;
-      } else {
-        lvlBox.style.display = 'none';
-      }
-
-      openModal('modeModal');
-    }
-
-    function openModal(id) {
-      const el = document.getElementById(id);
-      if (el) el.style.display = 'flex';
-    }
-
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
-    }
-
-    function toggleSound() {
-      if (typeof SFX !== 'undefined') {
-        SFX.muted = !SFX.muted;
-        document.getElementById('soundToggleBtn').innerText = SFX.muted ? '🔇' : '🔊';
-        Core.toast(SFX.muted ? '🔇 সাউন্ড বন্ধ করা হয়েছে' : '🔊 সাউন্ড চালু করা হয়েছে');
-      }
-    }
-
-    function copyText(txt) {
-      navigator.clipboard?.writeText(txt);
-      Core.toast('📋 কপি হয়েছে: ' + txt);
-    }
-
-    function selectPkg(el, pkgName) {
-      selectedPkg = pkgName;
-      document.querySelectorAll('.pkg-card').forEach((c) => c.classList.remove('active'));
-      el.classList.add('active');
-    }
-
-    function submitPayment() {
-      const method = document.getElementById('payMethodSel').value;
-      const trx = (document.getElementById('trxInput').value || '').trim();
-      if (!trx) {
-        Core.toast('⚠️ অনুগ্রহ করে Transaction ID (TrxID) লিখুন!');
-        return;
-      }
-      const msg = encodeURIComponent(`Chatga Adda Coin Request:\nID: ${playerId}\nName: ${playerName}\nPackage: ${selectedPkg}\nMethod: ${method}\nTrxID: ${trx}`);
-      window.open(`https://wa.me{msg}`, '_blank');
-      document.getElementById('trxInput').value = '';
-      closeModal('storeModal');
-    }
-
-    function installAppPrompt() {
-      Core.toast('📲 ব্রাউজারের (⋮) মেনু থেকে "Install App" বা "Add to Home Screen" চাপুন!');
-    }
-
-    // Online Socket & Multiplayer Room Logic
-    const socket = typeof io !== 'undefined' ? io() : null;
-    let currentRoomCode = null;
-    let myOnlineSlot = 0;
-
-    if (socket) {
-      socket.on('onlineCount', (cnt) => {
-        const el = document.getElementById('onlineCount');
-        if (el) el.innerText = Math.max(1, Number(cnt) || 1);
-      });
-
-      socket.on('roomCreated', ({ code }) => {
-        currentRoomCode = code;
-        myOnlineSlot = 0;
-        document.getElementById('displayRoomCode').innerText = code;
-        document.getElementById('waitingStatusText').innerText = '⏳ বন্ধুর জন্য অপেক্ষা করা হচ্ছে...';
-        closeModal('modeModal');
-        openModal('onlineWaitModal');
-      });
-
-      socket.on('roomJoined', ({ code, gameId, slot }) => {
-        currentRoomCode = code;
-        myOnlineSlot = slot;
-        selectedGame = GAMES_LIST.find((g) => g.id === gameId) || selectedGame;
-        closeModal('joinModal');
-        closeModal('onlineWaitModal');
-        Core.toast('🎉 রুম কানেক্ট হয়েছে! খেলা শুরু...');
-        launchArena(selectedGame.id, 'online', 1, slot);
-      });
-
-      socket.on('playerJoined', () => {
-        closeModal('onlineWaitModal');
-        Core.toast('🎉 বন্ধু জয়েন করেছে! খেলা শুরু...');
-        launchArena(selectedGame.id, 'online', 1, 0);
-      });
-
-      socket.on('opponentMove', (data) => {
-        if (activeGame && typeof activeGame.onRemoteState === 'function') {
-          activeGame.onRemoteState(data);
-        }
-      });
-
-      socket.on('roomError', (msg) => {
-        Core.toast('⚠️ ' + (msg || 'রুম পাওয়া যায়নি!'));
-      });
-    }
-
-    function createOnlineRoom() {
-      if (!selectedGame) return;
-      if (userCoins < 50) {
-        Core.toast('⚠️ অনলাইন রুম খুলতে কমপক্ষে ৫০ কয়েন প্রয়োজন!');
-        openModal('storeModal');
-        return;
-      }
-      userCoins -= 50;
-      syncProfileUI();
-      if (socket) {
-        socket.emit('createRoom', { gameId: selectedGame.id, playerName });
-      }
-    }
-
-    function joinOnlineRoom() {
-      const code = (document.getElementById('joinRoomInput').value || '').trim().toUpperCase();
-      if (code.length < 4) {
-        Core.toast('⚠️ ৪ ডিজিটের রুম কোড লিখুন!');
-        return;
-      }
-      if (userCoins < 50) {
-        Core.toast('⚠️ রুমে জয়েন করতে কমপক্ষে ৫০ কয়েন প্রয়োজন!');
-        openModal('storeModal');
-        return;
-      }
-      userCoins -= 50;
-      syncProfileUI();
-      if (socket) {
-        socket.emit('joinRoom', { code, playerName });
-      }
-    }
-
-    function copyRoomLink() {
-      if (!currentRoomCode) return;
-      const shareTxt = `👑 Chatga Adda-তে আমার সাথে খেলতে রুম কোডটি ব্যবহার করো: ${currentRoomCode}\nলিংক: ${window.location.origin}`;
-      navigator.clipboard?.writeText(shareTxt);
-      Core.toast('📋 রুম কোড কপি হয়েছে! বন্ধুকে পাঠান');
-    }
-
-    function cancelOnlineRoom() {
-      if (socket && currentRoomCode) {
-        socket.emit('leaveRoom', { code: currentRoomCode });
-      }
-      currentRoomCode = null;
-      closeModal('onlineWaitModal');
-    }
-
-    function startSelectedGame(mode, lvl) {
-      if (!selectedGame) return;
-      if (mode === 'solo' && lvl > 1) {
-        const unlocked = Number(localStorage.getItem('ctg_lvl_' + selectedGame.id) || 1);
-        if (lvl > unlocked) {
-          Core.toast('🔒 আগের লেভেল জিতে এটি আনলক করুন!');
-          return;
-        }
-      }
-      closeModal('modeModal');
-      launchArena(selectedGame.id, mode, lvl, 0);
-    }
-
-    function restartCurrentGame() {
-      if (selectedGame) {
-        launchArena(selectedGame.id, currentMode, currentStartLevel, myOnlineSlot);
-      }
-    }
-
-    function launchArena(gameId, mode, startLevel, mySlot) {
-      const mod = window.GameModules && window.GameModules[gameId];
-      if (!mod) {
-        Core.toast('⚠️ গেম ফাইল লোড হচ্ছে, আবার চেষ্টা করুন!');
-        return;
-      }
-
-      if (activeGame && typeof activeGame.destroy === 'function') {
-        activeGame.destroy();
-      }
-
-      currentMode = mode;
-      currentStartLevel = startLevel;
-      myOnlineSlot = mySlot;
-      window.isGamePaused = false;
-
-      document.getElementById('lobbyView').style.display = 'none';
-      document.getElementById('arenaView').style.display = 'block';
-      document.getElementById('arenaGameTitle').innerText = selectedGame ? selectedGame.name : gameId.toUpperCase();
-      document.getElementById('arenaModeTag').innerText =
-        mode === 'online' ? '🌐 Online 1v1 Live' :
-        mode === 'offline_p2' ? '👥 Offline 2 Players' :
-        mode === 'offline_bot' ? '🤖 vs Smart Bot' : `🎮 Solo Stage ${startLevel}`;
-
-      const stage = document.getElementById('gameStage');
-      const controls = document.getElementById('gameControls');
-      stage.innerHTML = '';
-      controls.innerHTML = '';
-
-      const api = {
-        stage,
-        controls,
-        mode,
-        startLevel,
-        mySlot,
-        setTurn(text, bg) {
-          const b = document.getElementById('turnBadge');
-          if (b) {
-            b.innerText = text;
-            if (bg) b.style.background = bg;
-          }
-        },
-        updateScore(s1, s2, label) {
-          const sl = document.getElementById('scoreLine');
-          if (sl) sl.innerText = label || `P1: ${s1} | P2: ${s2}`;
-        },
-        unlockLevel(nextLvl) {
-          const key = 'ctg_lvl_' + gameId;
-          const prev = Number(localStorage.getItem(key) || 1);
-          if (nextLvl > prev) localStorage.setItem(key, nextLvl);
-        },
-        syncMove(payload) {
-          if (socket && currentRoomCode && mode === 'online') {
-            socket.emit('gameMove', { code: currentRoomCode, data: payload });
-          }
-        },
-        onWin(winnerLabel) {
-          if (typeof SFX !== 'undefined') SFX.win();
-          userCoins += 50;
-          userWins += 1;
-          syncProfileUI();
-          document.getElementById('winMessage').innerText = `🎉 ${winnerLabel} বিজয়ী হয়েছে!`;
-          openModal('winModal');
-        }
-      };
-
-      activeGame = mod;
-      mod.init(api);
-    }
-
-    function exitArena() {
-      if (activeGame && typeof activeGame.destroy === 'function') {
-        activeGame.destroy();
-      }
-      activeGame = null;
-      if (socket && currentRoomCode) {
-        socket.emit('leaveRoom', { code: currentRoomCode });
-        currentRoomCode = null;
-      }
-      document.getElementById('arenaView').style.display = 'none';
-      document.getElementById('lobbyView').style.display = 'block';
-    }
-
-    syncProfileUI();
-    renderGames();
-  </script>
+  <!-- 20 New Games -->
+  <script src="/games/tankbattle.js"></script>
+  <script src="/games/brickblast.js"></script>
+  <script src="/games/moneygrabber.js"></script>
+  <script src="/games/fruitduel.js"></script>
+  <script src="/games/pool.js"></script>
+  <script src="/games/blockfit.js"></script>
+  <script src="/games/basketball.js"></script>
+  <script src="/games/archery.js"></script>
+  <script src="/games/darts.js"></script>
+  <script src="/games/bowling.js"></script>
+  <script src="/games/flappybird.js"></script>
+  <script src="/games/airhockey.js"></script>
+  <script src="/games/carrompro.js"></script>
+  <script src="/games/knifehit.js"></script>
+  <script src="/games/connect4.js"></script>
+  <script src="/games/cyberpong.js"></script>
+  <script src="/games/towerstack.js"></script>
+  <script src="/games/dotboxes.js"></script>
+  <script src="/games/memoryflip.js"></script>
+  <script src="/games/penaltykick.js"></script>
 </body>
 </html>
