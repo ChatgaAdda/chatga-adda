@@ -1,20 +1,24 @@
 window.GameModules = window.GameModules || {};
-
 window.GameModules.snake = {
   init(api) {
     this.api = api;
-    const is2P = api.mode === 'offline_p2';
+    this.isOnline = api.mode === 'online';
+    this.mySlot = api.mySlot || 0;
+    const isOffline2P = api.mode === 'offline_p2';
+    const showTopPad = isOffline2P || (this.isOnline && this.mySlot === 1);
+    const showBotPad = !this.isOnline || this.mySlot === 0;
+    const topRot = isOffline2P ? 'rotate(180deg)' : 'none';
     api.controls.innerHTML = '';
     api.stage.innerHTML =
       '<div style="width:100%; max-width:356px; margin:0 auto; text-align:center;">' +
-        '<select id="snRuleMode" onchange="GameModules.snake.setupLevel(1)" style="width:100%; margin-bottom:6px; background:#0f172a; color:#fde047; border:1.5px solid #f59e0b; padding:6px; border-radius:10px; font-size:11.5px; font-weight:800;">' +
-          '<option value="campaign" ' + (!is2P ? 'selected' : '') + '>🏆 Nokia 1100 Campaign (15 Levels)</option>' +
+        '<select id="snRuleMode" onchange="GameModules.snake.setupLevel(1)" style="display:' + (this.isOnline ? 'none' : 'block') + '; width:100%; margin-bottom:6px; background:#0f172a; color:#fde047; border:1.5px solid #f59e0b; padding:6px; border-radius:10px; font-size:11.5px; font-weight:800;">' +
+          '<option value="campaign" ' + (!isOffline2P ? 'selected' : '') + '>🏆 Nokia 1100 Campaign (15 Levels)</option>' +
           '<option value="endless">♾️ Classic Endless Mode</option>' +
           '<option value="box">🌀 Box-Through (No Wall Death)</option>' +
           '<option value="poison">☠️ Poison & Bonus Fruit Mode</option>' +
-          '<option value="duel" ' + (is2P ? 'selected' : '') + '>⚔️ 2-Player Tabletop Duel</option>' +
+          '<option value="duel" ' + (isOffline2P ? 'selected' : '') + '>⚔️ 2-Player Tabletop Duel</option>' +
         '</select>' +
-        '<div id="snTopPad" style="display:' + (is2P ? 'block' : 'none') + '; transform:rotate(180deg); margin-bottom:8px; background:rgba(15,23,42,0.9); padding:8px; border-radius:14px; border:1.5px solid #ef4444;">' +
+        '<div id="snTopPad" style="display:' + (showTopPad ? 'block' : 'none') + '; transform:' + topRot + '; margin-bottom:8px; background:rgba(15,23,42,0.9); padding:8px; border-radius:14px; border:1.5px solid #ef4444;">' +
           '<div style="font-size:11px; font-weight:900; color:#fca5a5; margin-bottom:6px;">🔴 P2 Score: <span id="snS1">0</span></div>' +
           '<div style="display:grid; grid-template-columns:repeat(3, 62px); gap:10px; justify-content:center;">' +
             '<div></div><button class="pad-btn" style="height:48px;" ontouchstart="GameModules.snake.dir(1,0,-1)" onclick="GameModules.snake.dir(1,0,-1)">▲</button><div></div>' +
@@ -26,7 +30,7 @@ window.GameModules.snake = {
         '<div style="background:linear-gradient(145deg,#334155,#1e293b); padding:7px; border-radius:14px; border:2.5px solid #94a3b8; box-shadow:0 8px 20px rgba(0,0,0,0.6);">' +
           '<canvas id="nokiaCanvas" width="260" height="240" style="background:#9BBC0F; border:3px solid #0f380f; border-radius:6px; display:block; margin:0 auto;"></canvas>' +
         '</div>' +
-        '<div style="margin-top:8px; background:rgba(15,23,42,0.92); padding:8px 10px; border-radius:16px; border:1.5px solid #10b981;">' +
+        '<div id="snBotPad" style="display:' + (showBotPad ? 'block' : 'none') + '; margin-top:8px; background:rgba(15,23,42,0.92); padding:8px 10px; border-radius:16px; border:1.5px solid #10b981;">' +
           '<div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:900; color:#86efac; margin-bottom:6px;">' +
             '<span>🟢 P1 Score: <span id="snS0" style="color:#fde047;">0</span></span>' +
             '<span id="snLvlTxt" style="color:#fde047;">Level 1/15</span>' +
@@ -39,8 +43,6 @@ window.GameModules.snake = {
           '</div>' +
         '</div>' +
       '</div>';
-
-
     this.canvas = document.getElementById('nokiaCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.cols = 20;
@@ -49,17 +51,19 @@ window.GameModules.snake = {
     this.tileH = 240 / this.rows;
     this.setupLevel(api.startLevel || 1);
   },
-
   setupLevel(lvl) {
     clearInterval(this.timer);
     this.level = Math.min(15, Math.max(1, lvl));
-    this.rule = document.getElementById('snRuleMode').value;
-    document.getElementById('snTopPad').style.display = this.rule === 'duel' ? 'block' : 'none';
-    this.snakes = [
-      { body: [{x:5,y:14},{x:4,y:14},{x:3,y:14}], d: {x:1,y:0}, nd: {x:1,y:0}, score: 0, alive: true },
-      { body: [{x:14,y:3},{x:15,y:3},{x:16,y:3}], d: {x:-1,y:0}, nd: {x:-1,y:0}, score: 0, alive: this.rule === 'duel' }
-    ];
-    this.walls = [];
+    const rSel = document.getElementById('snRuleMode');
+    this.rule = this.isOnline ? 'duel' : (rSel ? rSel.value : 'campaign');
+    if (!this.isOnline) {
+      document.getElementById('snTopPad').style.display = this.rule === 'duel' ? 'block' : 'none';
+    }
+    this.snakes = new Array(
+      { body: new Array({x:5,y:14},{x:4,y:14},{x:3,y:14}), d: {x:1,y:0}, nd: {x:1,y:0}, score: 0, alive: true },
+      { body: new Array({x:14,y:3},{x:15,y:3},{x:16,y:3}), d: {x:-1,y:0}, nd: {x:-1,y:0}, score: 0, alive: this.rule === 'duel' }
+    );
+    this.walls = new Array();
     if (this.rule === 'campaign' && this.level >= 2) {
       for (let i = 5; i < 15; i++) this.walls.push({ x: i, y: 8 });
       if (this.level >= 5) {
@@ -71,67 +75,99 @@ window.GameModules.snake = {
     this.food = { x: 10, y: 4 };
     this.poison = this.rule === 'poison' ? { x: 12, y: 11 } : null;
     this.target = 40 + this.level * 20;
-    document.getElementById('snS0').innerText = '0';
-    document.getElementById('snS1').innerText = '0';
-    document.getElementById('snLvlTxt').innerText = this.rule === 'campaign' ? 'Lvl ' + this.level + '/15 (' + this.target + 'pts)' : this.rule.toUpperCase();
-    this.api.setTurn('Level ' + this.level, '#15803d');
+    const s0El = document.getElementById('snS0');
+    const s1El = document.getElementById('snS1');
+    if (s0El) s0El.innerText = '0';
+    if (s1El) s1El.innerText = '0';
+    const lvlEl = document.getElementById('snLvlTxt');
+    if (lvlEl) lvlEl.innerText = this.isOnline ? 'Online 1v1' : (this.rule === 'campaign' ? 'Lvl ' + this.level + '/15 (' + this.target + 'pts)' : this.rule.toUpperCase());
+    this.api.setTurn(this.isOnline ? 'Online Snake 1v1' : ('Level ' + this.level), '#15803d');
     if (this.api.updateScore) {
       this.api.updateScore(0, 0, this.rule === 'duel' ? 'P1: 0 | P2: 0' : 'Score: 0 / ' + this.target);
     }
     this.draw();
-    const spd = Math.max(85, 170 - this.level * 5);
-    this.timer = setInterval(() => this.tick(), spd);
+    if (!this.isOnline || this.mySlot === 0) {
+      const spd = this.isOnline ? 145 : Math.max(85, 170 - this.level * 5);
+      this.timer = setInterval(() => this.tick(), spd);
+    }
   },
-
+  onRemoteState(st) {
+    if (!st) return;
+    if (st.type === 'dir' && this.mySlot === 0) {
+      const s = this.snakes.at(1);
+      if (s && s.alive && !(s.d.x + st.dx === 0 && s.d.y + st.dy === 0)) {
+        s.nd = { x: st.dx, y: st.dy };
+      }
+    } else if (st.type === 'sync' && this.mySlot === 1) {
+      if (Array.isArray(st.snakes)) this.snakes = st.snakes;
+      if (st.food) this.food = st.food;
+      const s0El = document.getElementById('snS0');
+      const s1El = document.getElementById('snS1');
+      if (s0El) s0El.innerText = this.snakes.at(0).score;
+      if (s1El) s1El.innerText = this.snakes.at(1).score;
+      if (this.api.updateScore) {
+        this.api.updateScore(this.snakes.at(0).score, this.snakes.at(1).score, 'P1: ' + this.snakes.at(0).score + ' | P2: ' + this.snakes.at(1).score);
+      }
+      this.draw();
+      if (typeof st.winner === 'string') {
+        this.api.onWin(st.winner);
+      }
+    }
+  },
   dir(pIdx, dx, dy) {
-    const s = this.snakes[pIdx];
+    if (this.isOnline && pIdx !== this.mySlot) return;
+    const s = this.snakes.at(pIdx);
     if (!s || !s.alive || window.isGamePaused) return;
     if (s.d.x + dx === 0 && s.d.y + dy === 0) return;
     SFX.click();
     s.nd = { x: dx, y: dy };
+    if (this.isOnline && this.mySlot === 1) {
+      this.api.syncMove({ type: 'dir', dx, dy });
+    }
   },
-
-
   tick() {
     if (window.isGamePaused) return;
     const count = this.rule === 'duel' ? 2 : 1;
     for (let i = 0; i < count; i++) {
-      const s = this.snakes[i];
+      const s = this.snakes.at(i);
       if (!s.alive) continue;
       s.d = s.nd;
-      let hx = s.body[0].x + s.d.x;
-      let hy = s.body[0].y + s.d.y;
-
+      let hx = s.body.at(0).x + s.d.x;
+      let hy = s.body.at(0).y + s.d.y;
       if (this.rule === 'box') {
         hx = (hx + this.cols) % this.cols;
         hy = (hy + this.rows) % this.rows;
       }
-
       const hitWall = hx < 0 || hx >= this.cols || hy < 0 || hy >= this.rows || this.walls.some((w) => w.x === hx && w.y === hy);
       const hitSelf = s.body.some((seg) => seg.x === hx && seg.y === hy);
-      const hitOther = this.rule === 'duel' && this.snakes[1 - i].body.some((seg) => seg.x === hx && seg.y === hy);
+      const hitOther = this.rule === 'duel' && this.snakes.at(1 - i).body.some((seg) => seg.x === hx && seg.y === hy);
       const hitPoison = this.poison && this.poison.x === hx && this.poison.y === hy;
-
       if (hitWall || hitSelf || hitOther || hitPoison) {
         SFX.capture();
         clearInterval(this.timer);
-        if (this.rule === 'duel') return this.api.onWin(i === 0 ? 'P2 (রাঙ্গুনিয়া)' : 'P1 (রাউজান)');
+        if (this.rule === 'duel') {
+          const winTxt = this.isOnline ? (i === 0 ? 'P2 (Top)' : 'P1 (Bottom)') : (i === 0 ? 'P2 (রাঙ্গুনিয়া)' : 'P1 (রাউজান)');
+          if (this.isOnline) {
+            this.api.syncMove({ type: 'sync', snakes: this.snakes, food: this.food, winner: winTxt });
+          }
+          return this.api.onWin(winTxt);
+        }
         Core.toast('🐍 আউট! আবার শুরু হচ্ছে...');
         return this.setupLevel(this.level);
       }
-
       s.body.unshift({ x: hx, y: hy });
       if (hx === this.food.x && hy === this.food.y) {
         SFX.coin();
         s.score += 10;
-        document.getElementById('snS' + i).innerText = s.score;
+        const sEl = document.getElementById('snS' + i);
+        if (sEl) sEl.innerText = s.score;
         if (this.api.updateScore) {
           this.api.updateScore(
-            this.snakes[0].score,
-            this.snakes[1].score,
+            this.snakes.at(0).score,
+            this.snakes.at(1).score,
             this.rule === 'duel'
-              ? 'P1: ' + this.snakes[0].score + ' | P2: ' + this.snakes[1].score
-              : 'Score: ' + this.snakes[0].score + ' / ' + this.target
+              ? 'P1: ' + this.snakes.at(0).score + ' | P2: ' + this.snakes.at(1).score
+              : 'Score: ' + this.snakes.at(0).score + ' / ' + this.target
           );
         }
         this.spawnFood();
@@ -153,27 +189,25 @@ window.GameModules.snake = {
         s.body.pop();
       }
     }
+    if (this.isOnline) {
+      this.api.syncMove({ type: 'sync', snakes: this.snakes, food: this.food });
+    }
     this.draw();
   },
-
-
   spawnFood() {
-    let fx, fy, bad;
+    let fx = 0, fy = 0, bad = false;
     do {
       fx = Math.floor(Math.random() * this.cols);
       fy = Math.floor(Math.random() * this.rows);
       bad = this.walls.some((w) => w.x === fx && w.y === fy) ||
-            this.snakes[0].body.some((b) => b.x === fx && b.y === fy);
+            this.snakes.at(0).body.some((b) => b.x === fx && b.y === fy);
     } while (bad);
     this.food = { x: fx, y: fy };
   },
-
   draw() {
     const ctx = this.ctx, tw = this.tileW, th = this.tileH;
     ctx.fillStyle = '#9BBC0F';
     ctx.fillRect(0, 0, 260, 240);
-
-    // Subtle Nokia LCD Grid
     ctx.strokeStyle = 'rgba(15, 56, 15, 0.1)';
     ctx.lineWidth = 0.5;
     for (let x = 0; x <= this.cols; x++) {
@@ -182,26 +216,19 @@ window.GameModules.snake = {
     for (let y = 0; y <= this.rows; y++) {
       ctx.beginPath(); ctx.moveTo(0, y * th); ctx.lineTo(260, y * th); ctx.stroke();
     }
-
-    // Brick Walls
     ctx.fillStyle = '#0f380f';
     this.walls.forEach((w) => {
       ctx.fillRect(w.x * tw + 1, w.y * th + 1, tw - 2, th - 2);
     });
-
-    // Glowing Food Apple
     ctx.fillStyle = '#7f1d1d';
     ctx.beginPath();
     ctx.arc(this.food.x * tw + tw / 2, this.food.y * th + th / 2, tw * 0.42, 0, Math.PI * 2);
     ctx.fill();
-
     if (this.poison) {
       ctx.strokeStyle = '#7f1d1d';
       ctx.lineWidth = 2;
       ctx.strokeRect(this.poison.x * tw + 2, this.poison.y * th + 2, tw - 4, th - 4);
     }
-
-
     this.snakes.forEach((s, idx) => {
       if (!s.alive) return;
       s.body.forEach((seg, k) => {
@@ -219,5 +246,3 @@ window.GameModules.snake = {
   },
   destroy() { clearInterval(this.timer); }
 };
-
-
