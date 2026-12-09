@@ -2,16 +2,18 @@ window.GameModules = window.GameModules || {};
 window.GameModules.ludo = {
   init(api) {
     this.api = api;
-    const isBotOrOnline = api.mode === 'offline_bot' || api.mode === 'online';
+    const isOnline = api.mode === 'online';
+    const isBotOrOnline = api.mode === 'offline_bot' || isOnline;
     const topRot = isBotOrOnline ? 'none' : 'rotate(180deg)';
-    this.customNames = JSON.parse(localStorage.getItem('ca_ludo_names') || 'null') || new Array('রাউজান (You)', 'রাঙ্গুনিয়া', 'খাগড়াছড়ি', 'কক্সবাজার');
+    this.customNames = JSON.parse(localStorage.getItem('ca_ludo_names') || 'null') || new Array('রাউজান', 'রাঙ্গুনিয়া', 'খাগড়াছড়ি', 'কক্সবাজার');
     if (Core && Core.saveData && Core.saveData.name) {
       this.customNames.splice(0, 1, Core.saveData.name);
     }
+    this.teamMode = false;
     api.controls.innerHTML = '';
     api.stage.innerHTML =
       '<div style="width:100%; max-width:366px; margin:0 auto;">' +
-        '<div style="display:flex; gap:5px; margin-bottom:5px;">' +
+        '<div style="display:' + (isOnline ? 'none' : 'flex') + '; gap:5px; margin-bottom:5px;">' +
           '<select id="ldPCount" onchange="GameModules.ludo.resetConfig()" style="flex:1; background:#0f172a; color:#fde047; border:1px solid #f59e0b; padding:5px 6px; border-radius:8px; font-size:11px; font-weight:800;">' +
             '<option value="2" ' + (isBotOrOnline ? 'selected' : '') + '>2 Players</option>' +
             '<option value="3">3 Players</option>' +
@@ -25,6 +27,7 @@ window.GameModules.ludo = {
           '</select>' +
           '<button onclick="GameModules.ludo.editPlayerNames()" style="background:#1e293b; color:#fde047; border:1px solid #f59e0b; border-radius:8px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer;">✏️ নাম</button>' +
         '</div>' +
+        '<div id="ldTeamBanner" style="display:none; text-align:center; background:rgba(245,158,11,0.18); border:1px solid #fde047; border-radius:8px; padding:3px; margin-bottom:4px; font-size:11px; font-weight:900; color:#fde047;">🤝 2v2 TEAM MODE: Blue+Green vs Red+Yellow</div>' +
         '<div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:5px;">' +
           '<div id="ldBox1" onclick="GameModules.ludo.rollFor(1)" style="flex:1; transform:' + topRot + '; background:linear-gradient(135deg,#dc2626,#7f1d1d); border:2px solid #334155; border-radius:11px; padding:5px 8px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
             '<span id="ldName1" style="font-size:11px; font-weight:900; color:#fff;">🔴 ' + this.customNames.at(1) + '</span>' +
@@ -82,6 +85,31 @@ window.GameModules.ludo = {
     }, 60);
     this.resetConfig();
   },
+  onOnlineStart(playersList, isTeam) {
+    this.teamMode = Boolean(isTeam);
+    const banner = document.getElementById('ldTeamBanner');
+    if (banner) banner.style.display = this.teamMode ? 'block' : 'none';
+    const cnt = playersList.length;
+    if (cnt === 2) {
+      this.activeSlots = new Array(0, 2);
+      if (playersList.at(0)) this.customNames.splice(0, 1, playersList.at(0).name);
+      if (playersList.at(1)) this.customNames.splice(2, 1, playersList.at(1).name);
+      if (this.api.mySlot === 1) this.api.mySlot = 2;
+    } else if (cnt === 3) {
+      this.activeSlots = new Array(0, 1, 2);
+      playersList.forEach((pl, i) => this.customNames.splice(i, 1, pl.name));
+    } else {
+      this.activeSlots = new Array(0, 1, 2, 3);
+      playersList.forEach((pl, i) => this.customNames.splice(i, 1, pl.name));
+    }
+    const icons = new Array('🔵', '🔴', '🟢', '🟡');
+    for (let i = 0; i < 4; i++) {
+      const el = document.getElementById('ldName' + i);
+      if (el) el.innerText = icons.at(i) + ' ' + this.customNames.at(i) + (this.api.mySlot === i ? ' (You)' : '');
+    }
+    this.updateUI();
+    this.draw();
+  },
   editPlayerNames() {
     SFX.click();
     const icons = new Array('🔵', '🔴', '🟢', '🟡');
@@ -98,8 +126,8 @@ window.GameModules.ludo = {
     this.draw();
   },
   resetConfig() {
-    const cnt = Number(document.getElementById('ldPCount').value);
-    this.ruleMode = document.getElementById('ldRuleMode').value;
+    const cnt = this.api.mode === 'online' ? (Core.roomMaxPlayers || 2) : Number(document.getElementById('ldPCount').value);
+    this.ruleMode = this.api.mode === 'online' ? 'classic' : document.getElementById('ldRuleMode').value;
     this.activeSlots = cnt === 2 ? new Array(0, 2) : cnt === 3 ? new Array(0, 1, 2) : new Array(0, 1, 2, 3);
     this.state = {
       turn: 0,
@@ -137,9 +165,11 @@ window.GameModules.ludo = {
     for (let i = 0; i < 4; i++) {
       const box = document.getElementById('ldBox' + i);
       if (!box) continue;
-      box.style.opacity = this.activeSlots.includes(i) ? '1' : '0.28';
+      const isMine = this.api.mode !== 'online' || i === this.api.mySlot;
+      box.style.opacity = this.activeSlots.includes(i) ? (isMine ? '1' : '0.55') : '0.25';
       box.style.borderColor = (i === p) ? '#fde047' : '#334155';
       box.style.boxShadow = (i === p) ? '0 0 14px #fde047' : 'none';
+      box.style.pointerEvents = isMine ? 'auto' : 'none';
     }
   },
   rollFor(slot) {
@@ -263,6 +293,7 @@ window.GameModules.ludo = {
       if (!this.safes.includes(myGlob)) {
         for (const opp of this.activeSlots) {
           if (opp === p) continue;
+          if (this.teamMode && (opp % 2 === p % 2)) continue;
           const oppTokens = this.state.tokens.at(opp);
           for (let j = 0; j < 4; j++) {
             const oStep = oppTokens.at(j);
@@ -271,7 +302,7 @@ window.GameModules.ludo = {
               this.state.kills.splice(p, 1, this.state.kills.at(p) + 1);
               extra = true;
               SFX.capture();
-              Core.toast('💥 গুটি কাটা পড়েছে! বোনাস চাল!');
+              Core.toast('💥 শত্রুর গুটি কাটা পড়েছে! বোনাস চাল!');
             }
           }
         }
@@ -279,10 +310,20 @@ window.GameModules.ludo = {
     }
     this.state.rolled = false;
     this.draw();
-    const homeCount = pTokens.filter((st) => st === 56).length;
-    if ((this.ruleMode === 'quick' && homeCount >= 1) || homeCount === 4) {
-      this.api.syncMove(this.state);
-      return this.api.onWin(this.customNames.at(p));
+    if (this.teamMode) {
+      const mate = (p + 2) % 4;
+      const myHome = this.state.tokens.at(p).filter((st) => st === 56).length;
+      const mateHome = this.state.tokens.at(mate).filter((st) => st === 56).length;
+      if (myHome === 4 && mateHome === 4) {
+        this.api.syncMove(this.state);
+        return this.api.onWin(this.customNames.at(p) + ' & ' + this.customNames.at(mate) + ' (Team Win)');
+      }
+    } else {
+      const homeCount = pTokens.filter((st) => st === 56).length;
+      if ((this.ruleMode === 'quick' && homeCount >= 1) || homeCount === 4) {
+        this.api.syncMove(this.state);
+        return this.api.onWin(this.customNames.at(p));
+      }
     }
     if (!extra) this.nextTurnSlot();
     this.updateUI();
