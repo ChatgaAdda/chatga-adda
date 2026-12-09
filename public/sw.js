@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chatga-adda-v45-ludo-timer';
+const CACHE_NAME = 'chatga-adda-v46-upright-online';
 const ASSETS_TO_CACHE = new Array(
   '/',
   '/index.html',
@@ -31,11 +31,9 @@ const ASSETS_TO_CACHE = new Array(
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return Promise.allSettled(
-        ASSETS_TO_CACHE.map((url) => cache.add(url).catch(() => null))
-      );
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(ASSETS_TO_CACHE.map((url) => cache.add(url).catch(() => null)))
+    )
   );
   self.skipWaiting();
 });
@@ -55,12 +53,12 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.startsWith('/socket.io')) {
     event.respondWith(
-      fetch(event.request).catch(() => {
-        return new Response('window.io = undefined;', {
+      fetch(event.request).catch(() =>
+        new Response('window.io = undefined;', {
           status: 200,
           headers: { 'Content-Type': 'application/javascript' }
-        });
-      })
+        })
+      )
     );
     return;
   }
@@ -70,16 +68,14 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request).then((response) => {
+    fetch(event.request)
+      .then((response) => {
         if (response && response.status === 200) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
-      }).catch(() => cached || caches.match('/index.html'));
-
-      return cached || networkFetch;
-    })
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/index.html')))
   );
 });
