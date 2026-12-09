@@ -39,6 +39,9 @@ function loadDataFromDisk() {
     if (fs.existsSync(DATA_FILE)) {
       const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       if (raw.siteConfig) siteConfig = { ...defaultConfig, ...raw.siteConfig };
+      if (siteConfig.whatsappUrl === 'https://wa.me' || siteConfig.whatsappUrl === 'https://wa.me') {
+        siteConfig.whatsappUrl = 'https://wa.me';
+      }
       if (Array.isArray(raw.players)) {
         raw.players.forEach((p) => players.set(p.id, p));
       }
@@ -164,7 +167,7 @@ io.on('connection', (socket) => {
     saveDataToDisk();
     socket.emit('player_sync', p);
   });
-  socket.on('create_room', ({ playerId, playerName, gameId, maxPlayers, teamMode }) => {
+  socket.on('create_room', ({ playerId, playerName, gameId, maxPlayers, teamMode, durationMin }) => {
     const p = getOrCreatePlayer(playerId, playerName);
     if (p.coins < 50) {
       return socket.emit('room_error', 'অনলাইন ম্যাচ খেলতে কমপক্ষে ৫০ কয়েন লাগবে!');
@@ -178,12 +181,14 @@ io.on('connection', (socket) => {
     } while (rooms.has(code));
     const cap = gameId === 'ludo' ? Math.min(4, Math.max(2, Number(maxPlayers) || 2)) : 2;
     const isTeam = gameId === 'ludo' && cap === 4 && Boolean(teamMode);
+    const dur = new Array(5, 10, 20).includes(Number(durationMin)) ? Number(durationMin) : 5;
     const room = {
       code,
       gameId,
       entryFee: 50,
       maxPlayers: cap,
       teamMode: isTeam,
+      durationMin: dur,
       started: false,
       rewarded: false,
       players: new Array({ id: playerId, name: p.name, slot: 0, socketId: socket.id }),
@@ -198,6 +203,7 @@ io.on('connection', (socket) => {
       gameId,
       maxPlayers: cap,
       teamMode: isTeam,
+      durationMin: dur,
       players: room.players
     });
   });
@@ -218,6 +224,7 @@ io.on('connection', (socket) => {
         slot: existing.slot,
         maxPlayers: room.maxPlayers,
         teamMode: room.teamMode,
+        durationMin: room.durationMin,
         started: room.started,
         players: room.players,
         state: room.state
@@ -246,6 +253,7 @@ io.on('connection', (socket) => {
       slot,
       maxPlayers: room.maxPlayers,
       teamMode: room.teamMode,
+      durationMin: room.durationMin,
       started: room.started,
       players: room.players,
       state: room.state
