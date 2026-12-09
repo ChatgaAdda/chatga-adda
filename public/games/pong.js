@@ -4,6 +4,7 @@ window.GameModules.pong = {
   init(ctx) {
     const isOnline = ctx.mode === 'online';
     const isBot = ctx.mode === 'offline_bot';
+    const flipView = isOnline && ctx.mySlot === 1;
     const winTarget = isOnline ? 9999 : 5;
     let s1 = 0, s2 = 0, over = false;
     ctx.stage.innerHTML = `<canvas id="pongCanvas" width="380" height="500" style="border-radius:16px; border:2px solid #38bdf8; touch-action:none;"></canvas>`;
@@ -26,8 +27,10 @@ window.GameModules.pong = {
 
     const movePaddle = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
-      const nx = ((clientX - rect.left) / rect.width) * W;
+      let nx = ((clientX - rect.left) / rect.width) * W;
       const ny = ((clientY - rect.top) / rect.height) * H;
+      if (flipView) nx = W - nx;
+
       if (isOnline) {
         if (ctx.mySlot === 0) {
           p1.x = Math.max(0, Math.min(W - p1.w, nx - p1.w / 2));
@@ -48,7 +51,7 @@ window.GameModules.pong = {
     canvas.addEventListener('touchmove', (e) => {
       e.preventDefault();
       for (let i = 0; i < e.touches.length; i++) {
-        movePaddle(e.touches[i].clientX, e.touches[i].clientY);
+        movePaddle(e.touches.item(i).clientX, e.touches.item(i).clientY);
       }
     }, { passive: false });
 
@@ -100,14 +103,14 @@ window.GameModules.pong = {
         if (ball.vy > 0 && ball.y + ball.r >= p1.y && ball.x >= p1.x && ball.x <= p1.x + p1.w) {
           ball.vy = -Math.abs(ball.vy) * 1.03;
           ball.vx += (ball.x - (p1.x + p1.w / 2)) * 0.08;
-          SFX.hit();
+          SFX.move();
           Core.spawnParticles(particles, ball.x, p1.y, '#38bdf8', 12);
         }
 
         if (ball.vy < 0 && ball.y - ball.r <= p2.y + p2.h && ball.x >= p2.x && ball.x <= p2.x + p2.w) {
           ball.vy = Math.abs(ball.vy) * 1.03;
           ball.vx += (ball.x - (p2.x + p2.w / 2)) * 0.08;
-          SFX.hit();
+          SFX.move();
           Core.spawnParticles(particles, ball.x, p2.y + p2.h, '#f43f5e', 12);
         }
 
@@ -134,15 +137,21 @@ window.GameModules.pong = {
         ctx.onWin(s1 >= winTarget ? 'Player 1 (Blue)' : 'Player 2 (Red)');
       }
 
+      c.save();
+      if (flipView) {
+        c.translate(W, H);
+        c.rotate(Math.PI);
+      }
+
       c.fillStyle = '#06101f';
       c.fillRect(0, 0, W, H);
       c.strokeStyle = 'rgba(56,189,248,0.22)';
-      c.setLineDash([8, 8]);
+      c.setLineDash(new Array(8, 8));
       c.beginPath();
       c.moveTo(0, H / 2);
       c.lineTo(W, H / 2);
       c.stroke();
-      c.setLineDash([]);
+      c.setLineDash(new Array());
 
       c.fillStyle = '#38bdf8';
       c.fillRect(p1.x, p1.y, p1.w, p1.h);
@@ -155,6 +164,8 @@ window.GameModules.pong = {
       c.fill();
 
       Core.updateAndDrawParticles(c, particles);
+      c.restore();
+
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
