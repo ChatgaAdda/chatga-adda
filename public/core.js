@@ -153,7 +153,9 @@ const Core = {
     this.setupNetworkStatus();
     socket.emit('register_player', {
       playerId: this.saveData.id,
-      name: this.saveData.name
+      name: this.saveData.name,
+      coins: this.saveData.coins,
+      wins: this.saveData.wins
     });
     this.bindSocketEvents();
   },
@@ -276,9 +278,9 @@ const Core = {
       }
     });
     socket.on('remote_move', (state) => {
-      if (this.activeGame && this.activeGame.onRemoteState) {
-        this.activeGame.onRemoteState(state);
-      }
+      if (!this.activeGame) return;
+      if (this.activeGame.onRemoteState) this.activeGame.onRemoteState(state);
+      if (this.activeGame.onRemoteMove) this.activeGame.onRemoteMove(state);
     });
     socket.on('room_pause_sync', ({ paused, byName }) => {
       window.isGamePaused = Boolean(paused);
