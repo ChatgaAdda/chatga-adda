@@ -7,6 +7,8 @@ window.GameModules.hockey = {
     const flipView = isOnline && ctx.mySlot === 1;
     const winTarget = isOnline ? 9999 : 5;
     let s1 = 0, s2 = 0, over = false;
+    let lastNetSend = 0, lastMalletSend = 0;
+
     ctx.stage.innerHTML = `<canvas id="hockeyCanvas" width="380" height="520" style="border-radius:16px; border:2px solid #22c55e; touch-action:none;"></canvas>`;
     const canvas = document.getElementById('hockeyCanvas');
     const c = canvas.getContext('2d');
@@ -14,13 +16,16 @@ window.GameModules.hockey = {
     const m1 = { x: W / 2, y: H - 70, r: 24, vx: 0, vy: 0 };
     const m2 = { x: W / 2, y: 70, r: 24, vx: 0, vy: 0 };
     const puck = { x: W / 2, y: H / 2, r: 15, vx: 0, vy: 0 };
-    const particles = [];
+    const netPuck = { x: W / 2, y: H / 2 };
+    const particles = new Array();
 
     const resetPuck = () => {
       puck.x = W / 2;
       puck.y = H / 2;
       puck.vx = 0;
       puck.vy = 0;
+      netPuck.x = puck.x;
+      netPuck.y = puck.y;
     };
 
     ctx.setTurn(isOnline ? 'Air Hockey Live' : 'Drag Mallet to Strike!', '#15803d');
@@ -34,19 +39,26 @@ window.GameModules.hockey = {
         ny = H - ny;
       }
 
+      const now = performance.now();
       if (isOnline) {
         if (ctx.mySlot === 0) {
           const tx = Math.max(m1.r, Math.min(W - m1.r, nx));
           const ty = Math.max(H / 2 + m1.r, Math.min(H - m1.r, ny));
           m1.vx = tx - m1.x; m1.vy = ty - m1.y;
           m1.x = tx; m1.y = ty;
-          ctx.syncMove({ type: 'mallet', slot: 0, x: m1.x, y: m1.y });
+          if (now - lastMalletSend > 40) {
+            lastMalletSend = now;
+            ctx.syncMove({ type: 'mallet', slot: 0, x: Math.round(m1.x), y: Math.round(m1.y) });
+          }
         } else {
           const tx = Math.max(m2.r, Math.min(W - m2.r, nx));
           const ty = Math.max(m2.r, Math.min(H / 2 - m2.r, ny));
           m2.vx = tx - m2.x; m2.vy = ty - m2.y;
           m2.x = tx; m2.y = ty;
-          ctx.syncMove({ type: 'mallet', slot: 1, x: m2.x, y: m2.y });
+          if (now - lastMalletSend > 40) {
+            lastMalletSend = now;
+            ctx.syncMove({ type: 'mallet', slot: 1, x: Math.round(m2.x), y: Math.round(m2.y) });
+          }
         }
       } else {
         if (ny >= H / 2 || isBot) {
@@ -75,13 +87,21 @@ window.GameModules.hockey = {
     });
 
     this.onRemoteMove = (st) => {
+      if (!st) return;
       if (st.type === 'mallet') {
         if (st.slot === 0) { m1.x = st.x; m1.y = st.y; }
         else { m2.x = st.x; m2.y = st.y; }
       } else if (st.type === 'puck' && ctx.mySlot === 1) {
-        puck.x = st.px; puck.y = st.py;
-        s1 = st.s1; s2 = st.s2;
-        ctx.updateScore(s1, s2);
+        netPuck.x = st.px;
+        netPuck.y = st.py;
+        puck.vx = st.vx;
+        puck.vy = st.vy;
+        if (s1 !== st.s1 || s2 !== st.s2) {
+          s1 = st.s1;
+          s2 = st.s2;
+          ctx.updateScore(s1, s2);
+          SFX.goal();
+        }
       }
     };
 
@@ -100,7 +120,7 @@ window.GameModules.hockey = {
       }
     };
 
-    const loop = () => {
+    const loop = (now) => {
       if (over) return;
       if (window.isGamePaused) {
         this.raf = requestAnimationFrame(loop);
@@ -127,7 +147,10 @@ window.GameModules.hockey = {
         myM.y = ctx.mySlot === 0
           ? Math.max(H / 2 + myM.r, Math.min(H - myM.r, myM.y + myM.vy))
           : Math.max(myM.r, Math.min(H / 2 - myM.r, myM.y + myM.vy));
-        ctx.syncMove({ type: 'mallet', slot: ctx.mySlot, x: myM.x, y: myM.y });
+        if (now - lastMalletSend > 50) {
+          lastMalletSend = now;
+          ctx.syncMove({ type: 'mallet', slot: ctx.mySlot, x: Math.round(myM.x), y: Math.round(myM.y) });
+        }
       }
 
       if (!isOnline || ctx.mySlot === 0) {
@@ -140,9 +163,11 @@ window.GameModules.hockey = {
         if (puck.x + puck.r > W) { puck.x = W - puck.r; puck.vx *= -0.9; SFX.click(); }
 
         const inGoalX = Math.abs(puck.x - W / 2) < goalW / 2;
+        let scored = false;
         if (puck.y - puck.r < 0) {
           if (inGoalX) {
             s1++;
+            scored = true;
             SFX.goal();
             Core.spawnParticles(particles, puck.x, 12, '#38bdf8', 28);
             resetPuck();
@@ -154,6 +179,7 @@ window.GameModules.hockey = {
         if (puck.y + puck.r > H) {
           if (inGoalX) {
             s2++;
+            scored = true;
             SFX.goal();
             Core.spawnParticles(particles, puck.x, H - 12, '#f43f5e', 28);
             resetPuck();
@@ -169,9 +195,25 @@ window.GameModules.hockey = {
         m2.vx *= 0.5; m2.vy *= 0.5;
 
         ctx.updateScore(s1, s2);
-        if (isOnline) {
-          ctx.syncMove({ type: 'puck', px: puck.x, py: puck.y, s1, s2 });
+        if (isOnline && (scored || now - lastNetSend > 50)) {
+          lastNetSend = now;
+          ctx.syncMove({
+            type: 'puck',
+            px: Math.round(puck.x),
+            py: Math.round(puck.y),
+            vx: Number(puck.vx.toFixed(2)),
+            vy: Number(puck.vy.toFixed(2)),
+            s1,
+            s2
+          });
         }
+      } else {
+        puck.x += puck.vx;
+        puck.y += puck.vy;
+        puck.vx *= 0.992;
+        puck.vy *= 0.992;
+        puck.x += (netPuck.x - puck.x) * 0.35;
+        puck.y += (netPuck.y - puck.y) * 0.35;
       }
 
       if (!isOnline && (s1 >= winTarget || s2 >= winTarget)) {
