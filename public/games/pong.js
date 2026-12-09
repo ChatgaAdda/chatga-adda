@@ -5,11 +5,15 @@ window.GameModules.pong = {
     const isOnline = ctx.mode === 'online';
     const isBot = ctx.mode === 'offline_bot';
     const flipView = isOnline && ctx.mySlot === 1;
-    const winTarget = isOnline ? 9999 : 5;
+    let mission = Math.min(20, Math.max(1, ctx.startLevel || 1));
+    let winTarget = isOnline ? 9999 : (2 + Math.ceil(mission / 4));
     let s1 = 0, s2 = 0, over = false;
     let lastNetSend = 0, lastPaddleSend = 0;
 
     ctx.stage.innerHTML = `<canvas id="pongCanvas" width="380" height="500" style="border-radius:16px; border:2px solid #38bdf8; touch-action:none;"></canvas>`;
+    if (!isOnline) {
+      ctx.controls.innerHTML = `<div id="pgMissionTxt" style="font-size:13px; font-weight:900; color:#fde047;">🏓 Mission ${mission}/20 • Target: ${winTarget} Goals</div>`;
+    }
     const canvas = document.getElementById('pongCanvas');
     const c = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
@@ -22,13 +26,16 @@ window.GameModules.pong = {
     const resetBall = (dir = 1) => {
       ball.x = W / 2;
       ball.y = H / 2;
-      ball.vx = (Math.random() > 0.5 ? 1 : -1) * 3.5;
-      ball.vy = dir * 4.2;
+      const spdBoost = isOnline ? 1 : (1 + mission * 0.025);
+      ball.vx = (Math.random() > 0.5 ? 1 : -1) * (2.6 + Math.random() * 1.4) * spdBoost;
+      ball.vy = dir * 4.2 * spdBoost;
       netBall.x = ball.x;
       netBall.y = ball.y;
     };
 
-    ctx.setTurn(isOnline ? 'Live Online Match' : 'P1 (Bottom) vs P2 (Top)', '#0284c7');
+    resetBall(1);
+    ctx.setTurn(isOnline ? 'Live Online Match' : `Mission ${mission}/20`, '#0284c7');
+    ctx.updateScore(0, 0, isOnline ? 'P1: 0 | P2: 0' : `P1: 0/${winTarget} | P2: 0`);
 
     const movePaddle = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
@@ -98,8 +105,9 @@ window.GameModules.pong = {
       }
 
       if (isBot) {
+        const botSpd = Math.min(5.2, 2.8 + mission * 0.11);
         const target = ball.x - p2.w / 2;
-        p2.x += Math.sign(target - p2.x) * Math.min(Math.abs(target - p2.x), 3.4);
+        p2.x += Math.sign(target - p2.x) * Math.min(Math.abs(target - p2.x), botSpd);
         p2.x = Math.max(0, Math.min(W - p2.w, p2.x));
       } else if (isOnline && window.onlineAutoBot) {
         const myPad = ctx.mySlot === 0 ? p1 : p2;
@@ -113,24 +121,36 @@ window.GameModules.pong = {
       }
 
       if (!isOnline || ctx.mySlot === 0) {
+        if (Math.abs(ball.vx) < 1.4) ball.vx = (ball.vx >= 0 ? 1 : -1) * 1.8;
+        if (Math.abs(ball.vy) < 3.2) ball.vy = (ball.vy >= 0 ? 1 : -1) * 3.6;
+
         ball.x += ball.vx;
         ball.y += ball.vy;
 
-        if (ball.x - ball.r < 0 || ball.x + ball.r > W) {
-          ball.vx *= -1;
+        if (ball.x - ball.r <= 0) {
+          ball.x = ball.r + 1;
+          ball.vx = Math.abs(ball.vx);
+          SFX.click();
+        } else if (ball.x + ball.r >= W) {
+          ball.x = W - ball.r - 1;
+          ball.vx = -Math.abs(ball.vx);
           SFX.click();
         }
 
-        if (ball.vy > 0 && ball.y + ball.r >= p1.y && ball.x >= p1.x && ball.x <= p1.x + p1.w) {
+        if (ball.vy > 0 && ball.y + ball.r >= p1.y && ball.y - ball.r <= p1.y + p1.h && ball.x + ball.r >= p1.x && ball.x - ball.r <= p1.x + p1.w) {
+          ball.y = p1.y - ball.r - 1;
           ball.vy = -Math.min(9.5, Math.abs(ball.vy) * 1.03);
-          ball.vx += (ball.x - (p1.x + p1.w / 2)) * 0.08;
+          const hitOff = (ball.x - (p1.x + p1.w / 2)) / (p1.w / 2);
+          ball.vx = Math.max(-6.5, Math.min(6.5, hitOff * 5.2 + (Math.random() - 0.5) * 0.6));
           SFX.move();
           Core.spawnParticles(particles, ball.x, p1.y, '#38bdf8', 12);
         }
 
-        if (ball.vy < 0 && ball.y - ball.r <= p2.y + p2.h && ball.x >= p2.x && ball.x <= p2.x + p2.w) {
+        if (ball.vy < 0 && ball.y - ball.r <= p2.y + p2.h && ball.y + ball.r >= p2.y && ball.x + ball.r >= p2.x && ball.x - ball.r <= p2.x + p2.w) {
+          ball.y = p2.y + p2.h + ball.r + 1;
           ball.vy = Math.min(9.5, Math.abs(ball.vy) * 1.03);
-          ball.vx += (ball.x - (p2.x + p2.w / 2)) * 0.08;
+          const hitOff = (ball.x - (p2.x + p2.w / 2)) / (p2.w / 2);
+          ball.vx = Math.max(-6.5, Math.min(6.5, hitOff * 5.2 + (Math.random() - 0.5) * 0.6));
           SFX.move();
           Core.spawnParticles(particles, ball.x, p2.y + p2.h, '#f43f5e', 12);
         }
@@ -150,7 +170,7 @@ window.GameModules.pong = {
           resetBall(1);
         }
 
-        ctx.updateScore(s1, s2);
+        ctx.updateScore(s1, s2, isOnline ? `P1: ${s1} | P2: ${s2}` : `P1: ${s1}/${winTarget} | P2: ${s2}`);
         if (isOnline && (scored || now - lastNetSend > 50)) {
           lastNetSend = now;
           ctx.syncMove({
@@ -171,8 +191,21 @@ window.GameModules.pong = {
       }
 
       if (!isOnline && (s1 >= winTarget || s2 >= winTarget)) {
-        over = true;
-        ctx.onWin(s1 >= winTarget ? 'Player 1 (Blue)' : 'Player 2 (Red)');
+        if (s1 >= winTarget && mission < 20) {
+          SFX.win();
+          ctx.unlockLevel(mission + 1);
+          Core.toast(`🎉 Mission ${mission} Cleared! পরবর্তী মিশন শুরু...`);
+          mission += 1;
+          winTarget = 2 + Math.ceil(mission / 4);
+          s1 = 0; s2 = 0;
+          ctx.setTurn(`Mission ${mission}/20`, '#0284c7');
+          const mEl = document.getElementById('pgMissionTxt');
+          if (mEl) mEl.innerText = `🏓 Mission ${mission}/20 • Target: ${winTarget} Goals`;
+          resetBall(1);
+        } else {
+          over = true;
+          ctx.onWin(s1 >= winTarget ? 'Player 1 (Ping Pong Master!)' : 'Player 2 (Red)');
+        }
       }
 
       c.save();
