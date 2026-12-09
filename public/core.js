@@ -145,8 +145,7 @@ const Core = {
     this.setupNetworkStatus();
     socket.emit('register_player', {
       playerId: this.saveData.id,
-      name: this.saveData.name,
-      clientCoins: this.saveData.coins
+      name: this.saveData.name
     });
     this.bindSocketEvents();
   },
@@ -351,6 +350,15 @@ const Core = {
       durationMin
     });
   },
+  cancelWaitingRoom() {
+    SFX.click();
+    if (this.mode === 'online' && this.roomCode && !this.roomStarted) {
+      socket.emit('cancel_room', { playerId: this.saveData.id, code: this.roomCode });
+      this.toast('💰 রুম বাতিল হয়েছে — ৫০ কয়েন ফেরত দেওয়া হয়েছে!');
+    }
+    this.hideWaitingOverlay();
+    this.exitToLobby();
+  },
   showWaitingOverlay() {
     window.isGamePaused = true;
     let ov = document.getElementById('onlineWaitOverlay');
@@ -374,7 +382,7 @@ const Core = {
         '<div style="font-size:12px; color:#86efac; margin-bottom:14px; line-height:1.6;">' +
           'প্লেয়ার যুক্ত হয়েছে (' + this.roomPlayers.length + '/' + this.roomMaxPlayers + '):<br>' + joinedNames +
         '</div>' +
-        '<button onclick="Core.hideWaitingOverlay(); Core.exitToLobby();" style="width:100%; padding:10px; background:#dc2626; color:#fff; border:none; border-radius:10px; font-weight:900; cursor:pointer;">❌ রুম বাতিল করুন</button>' +
+        '<button onclick="Core.cancelWaitingRoom()" style="width:100%; padding:11px; background:#dc2626; color:#fff; border:none; border-radius:10px; font-weight:900; cursor:pointer;">❌ রুম বাতিল করুন (50 Coins ফেরত)</button>' +
       '</div>';
     ov.classList.remove('hidden');
   },
@@ -620,8 +628,7 @@ const Core = {
   },
   confirmExit() {
     SFX.click();
-    this.hideWaitingOverlay();
-    this.exitToLobby();
+    this.cancelWaitingRoom();
   },
   toggleLevelGrid() {
     SFX.click();
