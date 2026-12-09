@@ -1,94 +1,107 @@
 window.GameModules = window.GameModules || {};
 window.GameModules.tug = {
-  init(api) {
-    this.api = api;
-    this.isOnline = api.mode === 'online';
-    this.mySlot = api.mySlot || 0;
-    const isOffline2P = api.mode === 'offline_p2';
-    const showTopBtn = isOffline2P || (this.isOnline && this.mySlot === 1);
-    const showBotBtn = !this.isOnline || this.mySlot === 0;
-    const topRot = isOffline2P ? 'rotate(180deg)' : 'none';
-    api.controls.innerHTML = '';
-    api.stage.innerHTML =
-      '<div style="width:100%; max-width:356px; margin:0 auto;">' +
-        '<button class="btn-royal" style="display:' + (showTopBtn ? 'block' : 'none') + '; width:100%; height:76px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff; transform:' + topRot + '; margin-bottom:8px;" ontouchstart="GameModules.tug.pull(1)" onclick="GameModules.tug.pull(1)">🔴 P2 (Top) • PULL ROPE!</button>' +
-        '<canvas id="tugCanvas" width="340" height="260" style="width:100%; display:block; border:3px solid #f59e0b; border-radius:14px;"></canvas>' +
-        '<button class="btn-emerald" style="display:' + (showBotBtn ? 'block' : 'none') + '; width:100%; height:76px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff; margin-top:8px;" ontouchstart="GameModules.tug.pull(0)" onclick="GameModules.tug.pull(0)">🟢 P1 (Bottom) • PULL ROPE!</button>' +
-      '</div>';
-    this.canvas = document.getElementById('tugCanvas');
-    this.ctx = this.canvas.getContext('2d');
-    this.ropeY = 0;
-    this.taps = new Array(0, 0);
-    this.over = false;
-    this.particles = new Array();
-    this.api.setTurn('Tug of War!', '#b45309');
-    if (this.api.updateScore) this.api.updateScore(0, 0, 'P1: 0 | P2: 0');
-    if (this.api.mode === 'offline_bot') {
-      this.botTimer = setInterval(() => {
-        if (!this.over && !window.isGamePaused) this.pull(1, true);
+  iv: null,
+  init(ctx) {
+    const isOnline = ctx.mode === 'online';
+    const isBot = ctx.mode === 'offline_bot';
+    let pos = 0, over = false, p1Rounds = 0, p2Rounds = 0;
+
+    ctx.stage.innerHTML = `
+      <div style="width:100%; max-width:380px; text-align:center; padding:12px;">
+        <div style="background:#7f1d1d; padding:16px; border-radius:16px; border:2px solid #f43f5e; margin-bottom:14px;">
+          <div style="font-weight:900; color:#fecdd3; margin-bottom:8px;">🔴 PLAYER 2 ZONE</div>
+          <button id="tugP2Btn" style="width:100%; padding:18px; border:none; border-radius:14px; background:#e11d48; color:#fff; font-size:20px; font-weight:900; cursor:pointer;">👆 TAP TO PULL UP!</button>
+        </div>
+
+        <div style="background:#0f172a; border-radius:16px; padding:16px; border:2px solid #facc15; position:relative; height:170px; overflow:hidden;">
+          <div style="position:absolute; left:0; right:0; top:50%; height:3px; background:#facc15;"></div>
+          <div id="tugRope" style="position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); transition:top 0.08s;">
+            <div style="width:14px; height:110px; background:#d97706; border-radius:8px; margin:auto;"></div>
+            <div style="width:34px; height:34px; background:#fde047; border-radius:50%; margin:-72px auto 0; border:4px solid #dc2626; box-shadow:0 0 16px #fde047;"></div>
+          </div>
+        </div>
+
+        <div style="background:#0c4a6e; padding:16px; border-radius:16px; border:2px solid #38bdf8; margin-top:14px;">
+          <button id="tugP1Btn" style="width:100%; padding:18px; border:none; border-radius:14px; background:#0284c7; color:#fff; font-size:20px; font-weight:900; cursor:pointer;">👇 TAP TO PULL DOWN!</button>
+          <div style="font-weight:900; color:#bae6fd; margin-top:8px;">🔵 PLAYER 1 ZONE</div>
+        </div>
+      </div>
+    `;
+
+    const rope = document.getElementById('tugRope');
+    const b1 = document.getElementById('tugP1Btn');
+    const b2 = document.getElementById('tugP2Btn');
+
+    ctx.setTurn(isOnline ? 'Tap Fast to Pull!' : 'Tap Rapidly!', '#b45309');
+
+    const updateUI = () => {
+      rope.style.top = (50 + pos * 0.42) + '%';
+      if (isOnline) {
+        ctx.updateScore(p1Rounds, p2Rounds, `P1 Wins: ${p1Rounds} | P2 Wins: ${p2Rounds}`);
+      } else {
+        ctx.updateScore(Math.max(0, pos), Math.max(0, -pos), `P1 Pull: ${Math.max(0, pos)} | P2 Pull: ${Math.max(0, -pos)}`);
+      }
+      if (!over && Math.abs(pos) >= 100) {
+        if (isOnline) {
+          if (pos >= 100) p1Rounds++;
+          else p2Rounds++;
+          SFX.goal();
+          Core.toast(pos >= 100 ? '🔵 P1 এই রাউন্ড জিতল! পরের রাউন্ড শুরু...' : '🔴 P2 এই রাউন্ড জিতল! পরের রাউন্ড শুরু...');
+          pos = 0;
+          rope.style.top = '50%';
+          ctx.updateScore(p1Rounds, p2Rounds, `P1 Wins: ${p1Rounds} | P2 Wins: ${p2Rounds}`);
+          ctx.syncMove({ type: 'round_reset', p1Rounds, p2Rounds });
+        } else {
+          over = true;
+          ctx.onWin(pos >= 100 ? 'Player 1 (Blue)' : 'Player 2 (Red)');
+        }
+      }
+    };
+
+    const pull = (dir, fromRemote = false) => {
+      if (over || window.isGamePaused) return;
+      pos += dir * 7;
+      SFX.click();
+      updateUI();
+      if (isOnline && !fromRemote) ctx.syncMove({ type: 'pull', dir });
+    };
+
+    b1.onclick = () => {
+      if (isOnline && ctx.mySlot !== 0) return Core.toast('⚠️ আপনি Player 2 (উপরের লাল বাটন চাপুন)');
+      pull(1);
+    };
+
+    b2.onclick = () => {
+      if (isBot) return;
+      if (isOnline && ctx.mySlot !== 1) return Core.toast('⚠️ আপনি Player 1 (নিচের নীল বাটন চাপুন)');
+      pull(-1);
+    };
+
+    this.onRemoteMove = (st) => {
+      if (st.type === 'pull') pull(st.dir, true);
+      else if (st.type === 'round_reset') {
+        pos = 0;
+        p1Rounds = st.p1Rounds || 0;
+        p2Rounds = st.p2Rounds || 0;
+        rope.style.top = '50%';
+        ctx.updateScore(p1Rounds, p2Rounds, `P1 Wins: ${p1Rounds} | P2 Wins: ${p2Rounds}`);
+      }
+    };
+
+    if (isBot) {
+      this.iv = setInterval(() => {
+        if (!over && !window.isGamePaused) pull(-1, true);
       }, 210);
+    } else if (isOnline) {
+      this.iv = setInterval(() => {
+        if (!over && !window.isGamePaused && window.onlineAutoBot) {
+          pull(ctx.mySlot === 0 ? 1 : -1, false);
+        }
+      }, 220);
     }
-    this.draw();
+    updateUI();
   },
-  pull(pIdx, isBot = false) {
-    if (this.over || window.isGamePaused) return;
-    if (this.isOnline && pIdx !== this.mySlot) return;
-    SFX.click();
-    this.taps.splice(pIdx, 1, this.taps.at(pIdx) + 1);
-    this.ropeY += pIdx === 0 ? 10 : -10;
-    if (this.isOnline) {
-      this.api.syncMove({ pIdx });
-    }
-    this.checkWinAndDraw();
-  },
-  onRemoteState(st) {
-    if (!st || this.over) return;
-    if (typeof st.pIdx === 'number') {
-      this.taps.splice(st.pIdx, 1, this.taps.at(st.pIdx) + 1);
-      this.ropeY += st.pIdx === 0 ? 10 : -10;
-      this.checkWinAndDraw();
-    }
-  },
-  checkWinAndDraw() {
-    if (this.api.updateScore) {
-      this.api.updateScore(this.taps.at(0), this.taps.at(1), 'P1: ' + this.taps.at(0) + ' | P2: ' + this.taps.at(1));
-    }
-    this.draw();
-    if (this.ropeY >= 78) {
-      this.over = true;
-      Core.spawnParticles(this.particles, 170, 200, '#22c55e', 26);
-      this.draw();
-      this.api.onWin(this.isOnline ? 'P1 (Bottom)' : 'P1 (রাউজান)');
-    } else if (this.ropeY <= -78) {
-      this.over = true;
-      Core.spawnParticles(this.particles, 170, 60, '#ef4444', 26);
-      this.draw();
-      this.api.onWin(this.isOnline ? 'P2 (Top)' : 'P2 (রাঙ্গুনিয়া)');
-    }
-  },
-  draw() {
-    const ctx = this.ctx;
-    ctx.fillStyle = '#04130f';
-    ctx.fillRect(0, 0, 340, 260);
-    ctx.setLineDash(new Array(8, 6));
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(20, 130); ctx.lineTo(320, 130); ctx.stroke();
-    ctx.setLineDash(new Array());
-    ctx.strokeStyle = '#d97706';
-    ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(170, 35 + this.ropeY); ctx.lineTo(170, 225 + this.ropeY); ctx.stroke();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath(); ctx.arc(170, 130 + this.ropeY, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath(); ctx.arc(170, 48 + this.ropeY, 20, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('P2', 170, 52 + this.ropeY);
-    ctx.fillStyle = '#22c55e';
-    ctx.beginPath(); ctx.arc(170, 212 + this.ropeY, 20, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.fillText('P1', 170, 216 + this.ropeY);
-    Core.updateAndDrawParticles(ctx, this.particles);
-  },
-  destroy() { clearInterval(this.botTimer); }
+  destroy() {
+    clearInterval(this.iv);
+  }
 };
