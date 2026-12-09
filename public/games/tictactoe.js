@@ -2,12 +2,13 @@ window.GameModules = window.GameModules || {};
 window.GameModules.tictactoe = {
   init(api) {
     this.api = api;
+    this.isOnline = api.mode === 'online';
     this.canvas = document.createElement('canvas');
     this.canvas.width = 330;
     this.canvas.height = 330;
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
-    api.controls.innerHTML = '<div style="font-size:13px; color:#fde047; font-weight:800;">❌⭕ ৩টি ঘর একসাথে মিলিয়ে জয়ী হোন! (Best of 3)</div>';
+    api.controls.innerHTML = '<div style="font-size:13px; color:#fde047; font-weight:800;">❌⭕ ৩টি ঘর একসাথে মিলিয়ে পয়েন্ট জিতুন!</div>';
     this.board = Array(9).fill(null);
     this.scores = new Array(0, 0);
     this.turn = 0;
@@ -20,7 +21,7 @@ window.GameModules.tictactoe = {
   handleClick(e) {
     if (this.winLine || window.isGamePaused) return;
     if (this.api.mode === 'offline_bot' && this.turn === 1) return;
-    if (this.api.mode === 'online' && this.turn !== this.api.mySlot) return Core.toast('⏳ এখন প্রতিপক্ষের চাল!');
+    if (this.isOnline && this.turn !== this.api.mySlot) return Core.toast('⏳ এখন প্রতিপক্ষের চাল!');
     const rect = this.canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) * (330 / rect.width);
     const y = (e.clientY - rect.top) * (330 / rect.height);
@@ -45,7 +46,7 @@ window.GameModules.tictactoe = {
         }
         this.draw();
         this.api.syncMove({ board: this.board, turn: this.turn, winLine: c, scores: this.scores });
-        if (this.scores.at(this.turn) >= 2) {
+        if (!this.isOnline && this.scores.at(this.turn) >= 2) {
           return this.api.onWin(this.turn === 0 ? 'P1 (X)' : 'P2 (O)');
         }
         SFX.goal();
@@ -53,11 +54,17 @@ window.GameModules.tictactoe = {
         setTimeout(() => {
           this.board = Array(9).fill(null);
           this.winLine = null;
-          this.turn = 0;
-          this.api.setTurn('P1 (X)', '#ef4444');
+          this.turn = 1 - this.turn;
+          this.api.setTurn(this.turn === 0 ? 'P1 (X)' : 'P2 (O)', this.turn === 0 ? '#ef4444' : '#10b981');
           this.draw();
           this.api.syncMove({ board: this.board, turn: this.turn, winLine: null, scores: this.scores });
-        }, 1100);
+          if (this.api.mode === 'offline_bot' && this.turn === 1) {
+            setTimeout(() => {
+              const empty = this.board.map((v, i) => (v === null ? i : -1)).filter((i) => i !== -1);
+              if (empty.length) this.makeMove(empty.at(Math.floor(Math.random() * empty.length)));
+            }, 450);
+          }
+        }, 1000);
         return;
       }
     }
@@ -67,11 +74,11 @@ window.GameModules.tictactoe = {
       Core.toast('🤝 ম্যাচ ড্র হয়েছে! আবার শুরু হচ্ছে...');
       setTimeout(() => {
         this.board = Array(9).fill(null);
-        this.turn = 0;
-        this.api.setTurn('P1 (X)', '#ef4444');
+        this.turn = 1 - this.turn;
+        this.api.setTurn(this.turn === 0 ? 'P1 (X)' : 'P2 (O)', this.turn === 0 ? '#ef4444' : '#10b981');
         this.draw();
         this.api.syncMove({ board: this.board, turn: this.turn, winLine: null, scores: this.scores });
-      }, 1100);
+      }, 1000);
       return;
     }
     this.turn = 1 - this.turn;
@@ -94,8 +101,10 @@ window.GameModules.tictactoe = {
     if (this.api.updateScore) this.api.updateScore(this.scores.at(0), this.scores.at(1), 'P1: ' + this.scores.at(0) + ' | P2: ' + this.scores.at(1));
     this.api.setTurn(this.turn === 0 ? 'P1 (X)' : 'P2 (O)', this.turn === 0 ? '#ef4444' : '#10b981');
     this.draw();
-    if (this.scores.at(0) >= 2) this.api.onWin('P1 (X)');
-    else if (this.scores.at(1) >= 2) this.api.onWin('P2 (O)');
+    if (!this.isOnline) {
+      if (this.scores.at(0) >= 2) this.api.onWin('P1 (X)');
+      else if (this.scores.at(1) >= 2) this.api.onWin('P2 (O)');
+    }
   },
   draw() {
     const ctx = this.ctx;
