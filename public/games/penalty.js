@@ -2,11 +2,16 @@ window.GameModules = window.GameModules || {};
 window.GameModules.penalty = {
   init(api) {
     this.api = api;
-    const is2P = api.mode === 'offline_p2';
+    this.isOnline = api.mode === 'online';
+    this.mySlot = api.mySlot || 0;
+    const isOffline2P = api.mode === 'offline_p2';
+    const showTopCtrl = isOffline2P || (this.isOnline && this.mySlot === 1);
+    const showBotCtrl = !this.isOnline || this.mySlot === 0;
+    const topRot = isOffline2P ? 'rotate(180deg)' : 'none';
     api.controls.innerHTML = '';
     api.stage.innerHTML =
       '<div style="width:100%; max-width:356px; margin:0 auto;">' +
-        '<div style="display:' + (is2P ? 'block' : 'none') + '; transform:rotate(180deg); background:#0f172a; border:1.5px solid #ef4444; border-radius:12px; padding:6px 8px; margin-bottom:6px; text-align:center;">' +
+        '<div style="display:' + (showTopCtrl ? 'block' : 'none') + '; transform:' + topRot + '; background:#0f172a; border:1.5px solid #ef4444; border-radius:12px; padding:6px 8px; margin-bottom:6px; text-align:center;">' +
           '<div id="penTopRole" style="font-size:11px; font-weight:800; color:#fca5a5; margin-bottom:5px;">🔴 P2 (রাঙ্গুনিয়া): গোলকিপার (ডাইভ দিন)</div>' +
           '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">' +
             '<button class="pad-btn" style="padding:8px; font-size:13px;" onclick="GameModules.penalty.pick(1,0)">⬅️ বামে</button>' +
@@ -15,7 +20,7 @@ window.GameModules.penalty = {
           '</div>' +
         '</div>' +
         '<canvas id="penCanvas" width="350" height="290" style="width:100%; display:block; border:3px solid #f59e0b; border-radius:16px;"></canvas>' +
-        '<div style="background:#0f172a; border:1.5px solid #10b981; border-radius:14px; padding:8px; margin-top:6px; text-align:center;">' +
+        '<div style="display:' + (showBotCtrl ? 'block' : 'none') + '; background:#0f172a; border:1.5px solid #10b981; border-radius:14px; padding:8px; margin-top:6px; text-align:center;">' +
           '<div id="penBotRole" style="font-size:11.5px; font-weight:900; color:#86efac; margin-bottom:6px;">🟢 P1 (রাউজান): স্ট্রাইকার (শট নিন)</div>' +
           '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">' +
             '<button class="pad-btn" style="padding:11px 6px; font-size:14px;" onclick="GameModules.penalty.pick(0,0)">⬅️ বামে</button>' +
@@ -38,36 +43,57 @@ window.GameModules.penalty = {
     this.draw();
   },
   updateRoles() {
-    this.api.setTurn('Round ' + (Math.min(this.shots[0], this.shots[1]) + 1) + '/5', '#15803d');
+    this.api.setTurn('Round ' + (Math.min(this.shots.at(0), this.shots.at(1)) + 1) + '/5', '#15803d');
     if (this.api.updateScore) {
-      this.api.updateScore(this.scores[0], this.scores[1], 'P1: ' + this.scores[0] + ' ⚽ P2: ' + this.scores[1]);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), 'P1: ' + this.scores.at(0) + ' ⚽ P2: ' + this.scores.at(1));
     }
-    document.getElementById('penBotRole').innerText =
-      this.striker === 0 ? '🟢 P1 (রাউজান): স্ট্রাইকার — কোন দিকে শট নেবেন?' : '🟢 P1 (রাউজান): গোলকিপার — কোন দিকে ডাইভ দেবেন?';
-    document.getElementById('penTopRole').innerText =
-      this.striker === 1 ? '🔴 P2 (রাঙ্গুনিয়া): স্ট্রাইকার (শট নিন)' : '🔴 P2 (রাঙ্গুনিয়া): গোলকিপার (ডাইভ দিন)';
+    const botEl = document.getElementById('penBotRole');
+    const topEl = document.getElementById('penTopRole');
+    if (botEl) {
+      botEl.innerText = this.striker === 0 ? '🟢 P1 (Bottom): স্ট্রাইকার — কোন দিকে শট নেবেন?' : '🟢 P1 (Bottom): গোলকিপার — কোন দিকে ডাইভ দেবেন?';
+    }
+    if (topEl) {
+      topEl.innerText = this.striker === 1 ? '🔴 P2 (Top): স্ট্রাইকার — কোন দিকে শট নেবেন?' : '🔴 P2 (Top): গোলকিপার — কোন দিকে ডাইভ দেবেন?';
+    }
+  },
+  onRemoteState(st) {
+    if (!st || this.animating) return;
+    if (typeof st.pIdx === 'number' && typeof st.dir === 'number') {
+      this.choices.splice(st.pIdx, 1, st.dir);
+      if (this.choices.at(0) !== null && this.choices.at(1) !== null) {
+        const sDir = this.choices.at(this.striker);
+        const kDir = this.choices.at(1 - this.striker);
+        this.choices = new Array(null, null);
+        this.animateShot(sDir, kDir);
+      } else {
+        Core.toast('⚡ প্রতিপক্ষ তার চাল লক করেছে! এবার আপনি বাছুন');
+      }
+    }
   },
   pick(pIdx, dir) {
-    if (this.animating || this.choices[pIdx] !== null || window.isGamePaused) return;
+    if (this.isOnline && pIdx !== this.mySlot) return;
+    if (this.animating || this.choices.at(pIdx) !== null || window.isGamePaused) return;
     SFX.click();
-    this.choices[pIdx] = dir;
-    if (this.api.mode !== 'offline_p2' && pIdx === 0) {
-      this.choices[1] = Math.floor(Math.random() * 3);
+    this.choices.splice(pIdx, 1, dir);
+    if (this.isOnline) {
+      this.api.syncMove({ pIdx, dir });
+    } else if (this.api.mode === 'offline_bot' && pIdx === 0) {
+      this.choices.splice(1, 1, Math.floor(Math.random() * 3));
     }
-    if (this.choices[0] !== null && this.choices[1] !== null) {
-      const sDir = this.choices[this.striker];
-      const kDir = this.choices[1 - this.striker];
+    if (this.choices.at(0) !== null && this.choices.at(1) !== null) {
+      const sDir = this.choices.at(this.striker);
+      const kDir = this.choices.at(1 - this.striker);
       this.choices = new Array(null, null);
       this.animateShot(sDir, kDir);
     } else {
-      Core.toast('✅ P' + (pIdx + 1) + ' লক করেছে! প্রতিপক্ষের অপেক্ষায়...');
+      Core.toast('✅ আপনার চাল লক হয়েছে! প্রতিপক্ষের অপেক্ষায়...');
     }
   },
   animateShot(sDir, kDir) {
     this.animating = true;
     const xs = new Array(88, 175, 262);
-    const tx = xs[sDir];
-    const kx = xs[kDir];
+    const tx = xs.at(sDir);
+    const kx = xs.at(kDir);
     const diveTarget = kDir === 0 ? -0.95 : kDir === 2 ? 0.95 : 0;
     let step = 0;
     SFX.move();
@@ -82,10 +108,10 @@ window.GameModules.penalty = {
       this.draw();
       if (step >= 15) {
         clearInterval(iv);
-        this.shots[this.striker]++;
+        this.shots.splice(this.striker, 1, this.shots.at(this.striker) + 1);
         if (sDir !== kDir) {
           SFX.goal();
-          this.scores[this.striker]++;
+          this.scores.splice(this.striker, 1, this.scores.at(this.striker) + 1);
           Core.spawnParticles(this.particles, tx, 82, '#fde047', 26);
           Core.toast('⚽ GOOOAL!! দুর্দান্ত গোল!');
         } else {
@@ -99,8 +125,11 @@ window.GameModules.penalty = {
           this.ballPos = { x: 175, y: 242, r: 14, rot: 0 };
           this.keeperPos = { x: 175, y: 98, dive: 0 };
           this.animating = false;
-          if (this.shots[0] >= 5 && this.shots[1] >= 5 && this.scores[0] !== this.scores[1]) {
-            return this.api.onWin(this.scores[0] > this.scores[1] ? 'P1 (রাউজান)' : 'P2 (রাঙ্গুনিয়া)');
+          if (this.shots.at(0) >= 5 && this.shots.at(1) >= 5 && this.scores.at(0) !== this.scores.at(1)) {
+            const winTxt = this.isOnline
+              ? (this.scores.at(0) > this.scores.at(1) ? 'P1 (Bottom)' : 'P2 (Top)')
+              : (this.scores.at(0) > this.scores.at(1) ? 'P1 (রাউজান)' : 'P2 (রাঙ্গুনিয়া)');
+            return this.api.onWin(winTxt);
           }
           this.striker = 1 - this.striker;
           this.updateRoles();
