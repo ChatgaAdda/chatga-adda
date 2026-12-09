@@ -8,6 +8,7 @@ const TelegramBot = require('node-telegram-bot-api');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
+app.set('trust proxy', true);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 const PORT = process.env.PORT || 3000;
@@ -29,6 +30,7 @@ const defaultConfig = {
 };
 let siteConfig = { ...defaultConfig };
 const players = new Map();
+const claimedIps = new Set();
 const onlineSockets = new Map();
 const rooms = new Map();
 const orders = new Map();
@@ -39,11 +41,14 @@ function loadDataFromDisk() {
     if (fs.existsSync(DATA_FILE)) {
       const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       if (raw.siteConfig) siteConfig = { ...defaultConfig, ...raw.siteConfig };
-      if (siteConfig.whatsappUrl === 'https://wa.me' || siteConfig.whatsappUrl === 'https://wa.me') {
+      if (!siteConfig.whatsappUrl || siteConfig.whatsappUrl === 'https://wa.me' || siteConfig.whatsappUrl === 'https://wa.me') {
         siteConfig.whatsappUrl = 'https://wa.me';
       }
       if (Array.isArray(raw.players)) {
         raw.players.forEach((p) => players.set(p.id, p));
+      }
+      if (Array.isArray(raw.claimedIps)) {
+        raw.claimedIps.forEach((ip) => claimedIps.add(ip));
       }
       if (raw.orderSeq) orderSeq = raw.orderSeq;
       if (raw.totalApprovedOrders) totalApprovedOrders = raw.totalApprovedOrders;
@@ -57,6 +62,7 @@ function saveDataToDisk() {
     const payload = {
       siteConfig,
       players: Array.from(players.values()),
+      claimedIps: Array.from(claimedIps.values()),
       orderSeq,
       totalApprovedOrders
     };
@@ -77,22 +83,29 @@ function sendAutoBackupToTelegram(reason) {
     caption: '💾 Chatga Adda Auto-Backup\n📌 কারণ: ' + reason + '\n👥 মোট প্লেয়ার: ' + players.size + ' জন'
   }).catch(() => {});
 }
-function getOrCreatePlayer(playerId, name, clientCoins = null) {
+function getClientIp(socket) {
+  const fwd = socket && socket.handshake && socket.handshake.headers ? socket.handshake.headers['x-forwarded-for'] : '';
+  if (fwd) return String(fwd).split(',').at(0).trim();
+  return socket && socket.handshake ? (socket.handshake.address || 'unknown') : 'unknown';
+}
+function getOrCreatePlayer(playerId, name, clientIp = 'unknown') {
   if (!players.has(playerId)) {
-    const startCoins = typeof clientCoins === 'number' && clientCoins >= 0 ? clientCoins : 500;
+    const alreadyClaimed = clientIp !== 'unknown' && claimedIps.has(clientIp);
+    const startCoins = alreadyClaimed ? 0 : 500;
+    if (!alreadyClaimed && clientIp !== 'unknown') {
+      claimedIps.add(clientIp);
+    }
     players.set(playerId, {
       id: playerId,
       name: name || 'Chittagong Star',
       coins: startCoins,
-      wins: 0
+      wins: 0,
+      ip: clientIp
     });
     saveDataToDisk();
   } else {
     const p = players.get(playerId);
     if (name) p.name = name;
-    if (typeof clientCoins === 'number' && clientCoins > p.coins) {
-      p.coins = clientCoins;
-    }
     saveDataToDisk();
   }
   return players.get(playerId);
@@ -152,9 +165,10 @@ app.post('/api/order', (req, res) => {
   res.json({ ok: true, message: 'পেমেন্ট রিকোয়েস্ট পাঠানো হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলেই কয়েন যোগ হয়ে যাবে।' });
 });
 io.on('connection', (socket) => {
-  socket.on('register_player', ({ playerId, name, clientCoins }) => {
+  const ip = getClientIp(socket);
+  socket.on('register_player', ({ playerId, name }) => {
     if (!playerId) return;
-    const p = getOrCreatePlayer(playerId, name, clientCoins);
+    const p = getOrCreatePlayer(playerId, name, ip);
     onlineSockets.set(playerId, socket.id);
     socket.playerId = playerId;
     socket.emit('player_sync', p);
@@ -163,12 +177,12 @@ io.on('connection', (socket) => {
   });
   socket.on('update_profile', ({ playerId, name }) => {
     if (!playerId || !name) return;
-    const p = getOrCreatePlayer(playerId, name.trim());
+    const p = getOrCreatePlayer(playerId, name.trim(), ip);
     saveDataToDisk();
     socket.emit('player_sync', p);
   });
   socket.on('create_room', ({ playerId, playerName, gameId, maxPlayers, teamMode, durationMin }) => {
-    const p = getOrCreatePlayer(playerId, playerName);
+    const p = getOrCreatePlayer(playerId, playerName, ip);
     if (p.coins < 50) {
       return socket.emit('room_error', 'অনলাইন ম্যাচ খেলতে কমপক্ষে ৫০ কয়েন লাগবে!');
     }
@@ -207,6 +221,22 @@ io.on('connection', (socket) => {
       players: room.players
     });
   });
+  socket.on('cancel_room', ({ playerId, code }) => {
+    const cleanCode = String(code || '').trim();
+    const room = rooms.get(cleanCode);
+    if (!room) return;
+    if (!room.started && !room.rewarded) {
+      room.players.forEach((pl) => {
+        if (players.has(pl.id)) {
+          const member = players.get(pl.id);
+          member.coins += room.entryFee;
+          io.to(pl.socketId).emit('player_sync', member);
+        }
+      });
+      rooms.delete(cleanCode);
+      saveDataToDisk();
+    }
+  });
   socket.on('join_room', ({ playerId, playerName, code }) => {
     const cleanCode = String(code || '').trim();
     const room = rooms.get(cleanCode);
@@ -233,7 +263,7 @@ io.on('connection', (socket) => {
     if (room.players.length >= room.maxPlayers) {
       return socket.emit('room_error', 'এই রুমটি ইতিমধ্যে পূর্ণ হয়ে গেছে!');
     }
-    const p = getOrCreatePlayer(playerId, playerName);
+    const p = getOrCreatePlayer(playerId, playerName, ip);
     if (p.coins < room.entryFee) {
       return socket.emit('room_error', 'ম্যাচে জয়েন করতে ' + room.entryFee + ' কয়েন প্রয়োজন!');
     }
