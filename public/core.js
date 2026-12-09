@@ -104,6 +104,9 @@ const Core = {
   localStream: null,
   peers: {},
   micActive: false,
+  chatHistory: new Array(),
+  chatOpen: false,
+  unreadChatCount: 0,
   deferredPrompt: null,
   loadSaveData() {
     try {
@@ -274,7 +277,7 @@ const Core = {
       }
     });
     socket.on('room_chat_msg', ({ sender, text, isEmoji }) => {
-      this.showFloatingChatBubble(sender, text, isEmoji);
+      this.receiveRoomChat(sender, text, isEmoji);
     });
     socket.on('voice_signal', async ({ fromSocketId, signal }) => {
       await this.handleVoiceSignal(fromSocketId, signal);
@@ -412,31 +415,70 @@ const Core = {
     if (ov) ov.remove();
   },
   showOnlineCommsBar() {
+    this.chatHistory = new Array();
+    this.chatOpen = false;
+    this.unreadChatCount = 0;
     let bar = document.getElementById('caOnlineCommsBar');
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'caOnlineCommsBar';
-      bar.style.cssText = 'position:fixed; bottom:6px; left:8px; right:8px; max-width:420px; margin:0 auto; background:rgba(4,19,15,0.96); border:1.5px solid #f59e0b; border-radius:14px; padding:6px 8px; z-index:85; box-shadow:0 6px 20px rgba(0,0,0,0.75);';
+      bar.style.cssText = 'position:fixed; bottom:12px; left:12px; z-index:88; display:flex; gap:8px; align-items:center;';
       document.body.appendChild(bar);
+    }
+    bar.innerHTML =
+      '<button id="caChatToggleBtn" onclick="Core.toggleChatDrawer()" style="position:relative; background:linear-gradient(135deg,#064e3b,#04130f); color:#fde047; border:2px solid #f59e0b; border-radius:50px; padding:8px 14px; font-size:13px; font-weight:900; cursor:pointer; box-shadow:0 4px 15px rgba(0,0,0,0.75);">' +
+        '💬 Chat <span id="caChatBadge" class="hidden" style="background:#dc2626; color:#fff; border-radius:50%; padding:1px 6px; font-size:10px; margin-left:4px;">0</span>' +
+      '</button>' +
+      '<button id="caMicBtn" onclick="Core.toggleVoiceMic()" style="background:#0f172a; color:#fde047; border:2px solid #f59e0b; border-radius:50px; padding:8px 12px; font-size:13px; font-weight:900; cursor:pointer; box-shadow:0 4px 15px rgba(0,0,0,0.75);">🎙️ Off</button>';
+    let drawer = document.getElementById('caChatDrawer');
+    if (!drawer) {
+      drawer = document.createElement('div');
+      drawer.id = 'caChatDrawer';
+      drawer.className = 'hidden';
+      drawer.style.cssText = 'position:fixed; bottom:62px; left:10px; right:10px; max-width:360px; background:rgba(4,19,15,0.97); border:2px solid #f59e0b; border-radius:16px; padding:10px; z-index:90; box-shadow:0 10px 30px rgba(0,0,0,0.85);';
+      document.body.appendChild(drawer);
     }
     const emojis = new Array('😂','🤣','😎','🔥','👏','😭','😡','❤️','👍','🎯','💀','🏆');
     const emojiRow = emojis.map((em) =>
-      '<button onclick="Core.sendRoomChat(\'' + em + '\', true)" style="background:none; border:none; font-size:17px; cursor:pointer; padding:1px 2px;">' + em + '</button>'
+      '<button onclick="Core.sendRoomChat(\'' + em + '\', true)" style="background:none; border:none; font-size:18px; cursor:pointer; padding:2px;">' + em + '</button>'
     ).join('');
-    bar.innerHTML =
-      '<div style="display:flex; justify-content:space-between; align-items:center; overflow-x:auto; margin-bottom:4px; padding-bottom:3px; border-bottom:1px solid rgba(255,255,255,0.1);">' +
+    drawer.innerHTML =
+      '<div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(245,158,11,0.3); padding-bottom:5px; margin-bottom:6px;">' +
+        '<span style="font-size:12px; font-weight:900; color:#fde047;">💬 Live Room Chat</span>' +
+        '<button onclick="Core.toggleChatDrawer()" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:2px 8px; font-size:11px; font-weight:900; cursor:pointer;">✕</button>' +
+      '</div>' +
+      '<div id="caChatLogBox" style="max-height:135px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; margin-bottom:7px; padding-right:3px; font-size:12px;">' +
+        '<div style="color:#94a3b8; font-size:11px; text-align:center;">এখনো কোনো মেসেজ নেই...</div>' +
+      '</div>' +
+      '<div style="display:flex; justify-content:space-between; overflow-x:auto; margin-bottom:6px; padding:3px 0; border-top:1px solid rgba(255,255,255,0.1); border-bottom:1px solid rgba(255,255,255,0.1);">' +
         emojiRow +
       '</div>' +
       '<div style="display:flex; gap:6px; align-items:center;">' +
-        '<button id="caMicBtn" onclick="Core.toggleVoiceMic()" style="background:#1e293b; color:#fde047; border:1px solid #f59e0b; border-radius:10px; padding:6px 9px; font-size:12px; font-weight:900; cursor:pointer; white-space:nowrap;">🎙️ Off</button>' +
-        '<input id="caChatInp" type="text" maxlength="50" placeholder="মেসেজ লিখুন..." onkeydown="if(event.key===\'Enter\')Core.submitChatInput()" style="flex:1; min-width:0; background:#0f172a; color:#fff; border:1px solid #334155; border-radius:10px; padding:6px 9px; font-size:12px; outline:none;">' +
-        '<button onclick="Core.submitChatInput()" style="background:linear-gradient(135deg,#fde047,#d97706); color:#000; border:none; border-radius:10px; padding:6px 11px; font-size:12px; font-weight:900; cursor:pointer;">➤</button>' +
+        '<input id="caChatInp" type="text" maxlength="60" placeholder="মেসেজ লিখুন..." onkeydown="if(event.key===\'Enter\')Core.submitChatInput()" style="flex:1; min-width:0; background:#0f172a; color:#fff; border:1px solid #334155; border-radius:10px; padding:7px 9px; font-size:12px; outline:none;">' +
+        '<button onclick="Core.submitChatInput()" style="background:linear-gradient(135deg,#fde047,#d97706); color:#000; border:none; border-radius:10px; padding:7px 12px; font-size:12px; font-weight:900; cursor:pointer;">➤</button>' +
       '</div>';
-    bar.classList.remove('hidden');
+  },
+  toggleChatDrawer() {
+    SFX.click();
+    const drawer = document.getElementById('caChatDrawer');
+    if (!drawer) return;
+    this.chatOpen = !this.chatOpen;
+    if (this.chatOpen) {
+      drawer.classList.remove('hidden');
+      this.unreadChatCount = 0;
+      const badge = document.getElementById('caChatBadge');
+      if (badge) badge.classList.add('hidden');
+      const log = document.getElementById('caChatLogBox');
+      if (log) log.scrollTop = log.scrollHeight;
+    } else {
+      drawer.classList.add('hidden');
+    }
   },
   hideOnlineCommsBar() {
     const bar = document.getElementById('caOnlineCommsBar');
     if (bar) bar.remove();
+    const drawer = document.getElementById('caChatDrawer');
+    if (drawer) drawer.remove();
     this.stopVoiceChat();
   },
   submitChatInput() {
@@ -456,6 +498,31 @@ const Core = {
       text,
       isEmoji
     });
+  },
+  receiveRoomChat(sender, text, isEmoji) {
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.chatHistory.push({ sender, text, isEmoji, timeStr });
+    const log = document.getElementById('caChatLogBox');
+    if (log) {
+      log.innerHTML = this.chatHistory.map((m) =>
+        '<div style="background:#0f172a; border-left:3px solid #f59e0b; padding:5px 8px; border-radius:8px; text-align:left;">' +
+          '<div style="display:flex; justify-content:space-between; font-size:10px; color:#fde047; font-weight:800;">' +
+            '<span>' + m.sender + '</span><span style="color:#64748b;">' + m.timeStr + '</span>' +
+          '</div>' +
+          '<div style="color:#fff; font-size:' + (m.isEmoji ? '20px' : '12.5px') + '; margin-top:2px;">' + m.text + '</div>' +
+        '</div>'
+      ).join('');
+      log.scrollTop = log.scrollHeight;
+    }
+    if (!this.chatOpen) {
+      this.unreadChatCount++;
+      const badge = document.getElementById('caChatBadge');
+      if (badge) {
+        badge.innerText = String(this.unreadChatCount);
+        badge.classList.remove('hidden');
+      }
+      this.showFloatingChatBubble(sender, text, isEmoji);
+    }
   },
   showFloatingChatBubble(sender, text, isEmoji) {
     let wrap = document.getElementById('caChatFloatWrap');
@@ -480,7 +547,7 @@ const Core = {
     const btn = document.getElementById('caMicBtn');
     if (this.micActive) {
       this.stopVoiceChat();
-      if (btn) { btn.innerText = '🎙️ Off'; btn.style.background = '#1e293b'; btn.style.color = '#fde047'; }
+      if (btn) { btn.innerText = '🎙️ Off'; btn.style.background = '#0f172a'; btn.style.color = '#fde047'; }
       this.toast('🔇 মাইক্রোফোন বন্ধ করা হয়েছে');
       return;
     }
