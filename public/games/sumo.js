@@ -2,13 +2,15 @@ window.GameModules = window.GameModules || {};
 window.GameModules.sumo = {
   init(api) {
     this.api = api;
+    this.isOnline = api.mode === 'online';
+    this.mySlot = api.mySlot || 0;
     api.controls.innerHTML = '';
     api.stage.innerHTML =
       '<div style="width:100%; max-width:356px; margin:0 auto;">' +
         '<canvas id="archerCanvas" width="350" height="280" style="width:100%; display:block; border:3px solid #f59e0b; border-radius:16px;"></canvas>' +
-        '<div style="background:rgba(15,23,42,0.94); border:1.5px solid #f59e0b; border-radius:14px; padding:10px; margin-top:8px;">' +
+        '<div id="arcCtrlBox" style="background:rgba(15,23,42,0.94); border:1.5px solid #f59e0b; border-radius:14px; padding:10px; margin-top:8px;">' +
           '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:900; color:#fde047; margin-bottom:6px;">' +
-            '<span id="arcTurnTxt">🟢 P1 (রাউজান)-এর তীর ছোড়ার পালা</span>' +
+            '<span id="arcTurnTxt">🟢 P1-এর তীর ছোড়ার পালা</span>' +
             '<span id="arcWindTxt">🍃 বাতাস: 0</span>' +
           '</div>' +
           '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">' +
@@ -21,7 +23,7 @@ window.GameModules.sumo = {
               '<input id="arcPwr" type="range" min="30" max="100" value="65" oninput="GameModules.sumo.updateAim()" style="width:100%; accent-color:#ef4444;">' +
             '</div>' +
           '</div>' +
-          '<button class="full-btn btn-gold" style="margin-bottom:0; padding:12px; font-size:15px;" onclick="GameModules.sumo.shoot()">🏹 তীর ছুড়ুন (FIRE ARROW)</button>' +
+          '<button id="arcFireBtn" class="full-btn btn-gold" style="margin-bottom:0; padding:12px; font-size:15px;" onclick="GameModules.sumo.shoot()">🏹 তীর ছুড়ুন (FIRE ARROW)</button>' +
         '</div>' +
       '</div>';
     this.canvas = document.getElementById('archerCanvas');
@@ -36,6 +38,7 @@ window.GameModules.sumo = {
     this.nextTurnSetup(0);
   },
   updateAim() {
+    if (this.isOnline && this.turn !== this.mySlot) return;
     const ang = Number(document.getElementById('arcAng').value);
     const pwr = Number(document.getElementById('arcPwr').value);
     document.getElementById('arcAngVal').innerText = ang;
@@ -47,38 +50,74 @@ window.GameModules.sumo = {
   nextTurnSetup(who) {
     this.turn = who;
     this.wind = Number(((Math.random() - 0.5) * 0.16).toFixed(3));
+    this.applyTurnUI();
+    if (this.isOnline && this.mySlot === 0) {
+      this.api.syncMove({ type: 'turn', turn: this.turn, wind: this.wind, hp: this.hp });
+    }
+    if (this.api.mode === 'offline_bot' && who === 1) {
+      setTimeout(() => this.botShoot(), 850);
+    }
+  },
+  applyTurnUI() {
     const windDir = this.wind > 0 ? '➡️ +' + Math.round(this.wind * 100) : '⬅️ ' + Math.round(this.wind * 100);
     document.getElementById('arcWindTxt').innerText = '🍃 বাতাস: ' + windDir;
-    document.getElementById('arcTurnTxt').innerText =
-      who === 0 ? '🟢 P1 (রাউজান)-এর পালা' : '🔴 P2 (রাঙ্গুনিয়া)-এর পালা';
-    const cur = who === 0 ? this.p1 : this.p2;
+    const isMyTurn = !this.isOnline || this.turn === this.mySlot;
+    const ctrlBox = document.getElementById('arcCtrlBox');
+    if (ctrlBox) {
+      ctrlBox.style.opacity = isMyTurn ? '1' : '0.45';
+      ctrlBox.style.pointerEvents = isMyTurn ? 'auto' : 'none';
+    }
+    if (this.isOnline) {
+      document.getElementById('arcTurnTxt').innerText = isMyTurn
+        ? (this.mySlot === 0 ? '🟢 আপনার পালা (বাম পাশ)' : '🔴 আপনার পালা (ডান পাশ)')
+        : '⏳ প্রতিপক্ষ নিশানা ঠিক করছে...';
+    } else {
+      document.getElementById('arcTurnTxt').innerText =
+        this.turn === 0 ? '🟢 P1 (রাউজান)-এর পালা' : '🔴 P2 (রাঙ্গুনিয়া)-এর পালা';
+    }
+    const cur = this.turn === 0 ? this.p1 : this.p2;
     document.getElementById('arcAng').value = cur.ang;
     document.getElementById('arcPwr').value = cur.pwr;
     document.getElementById('arcAngVal').innerText = cur.ang;
     document.getElementById('arcPwrVal').innerText = cur.pwr;
-    this.api.setTurn(who === 0 ? 'Turn: P1' : 'Turn: P2', who === 0 ? '#15803d' : '#dc2626');
+    this.api.setTurn(this.turn === 0 ? 'Turn: P1' : 'Turn: P2', this.turn === 0 ? '#15803d' : '#dc2626');
     if (this.api.updateScore) {
-      this.api.updateScore(this.hp[0], this.hp[1], 'HP P1: ' + this.hp[0] + ' | P2: ' + this.hp[1]);
+      this.api.updateScore(this.hp.at(0), this.hp.at(1), 'HP P1: ' + this.hp.at(0) + ' | P2: ' + this.hp.at(1));
     }
     this.draw();
-    if (this.api.mode === 'offline_bot' && who === 1) {
-      setTimeout(() => this.botShoot(), 850);
+  },
+  onRemoteState(st) {
+    if (!st) return;
+    if (st.type === 'turn') {
+      this.turn = st.turn;
+      this.wind = st.wind;
+      if (Array.isArray(st.hp)) this.hp = st.hp;
+      this.applyTurnUI();
+    } else if (st.type === 'fire') {
+      if (st.who === 0) { this.p1.ang = st.ang; this.p1.pwr = st.pwr; }
+      else { this.p2.ang = st.ang; this.p2.pwr = st.pwr; }
+      this.wind = st.wind;
+      this.launchArrow(st.who, true);
     }
   },
   botShoot() {
     if (this.turn !== 1 || this.arrow || window.isGamePaused) return;
     this.p2.ang = 38 + Math.floor(Math.random() * 22);
     this.p2.pwr = 58 + Math.floor(Math.random() * 24);
-    this.launchArrow(1);
+    this.launchArrow(1, false);
   },
   shoot() {
     if (this.arrow || window.isGamePaused) return;
     if (this.api.mode === 'offline_bot' && this.turn === 1) return;
-    this.launchArrow(this.turn);
+    if (this.isOnline && this.turn !== this.mySlot) return;
+    this.launchArrow(this.turn, false);
   },
-  launchArrow(who) {
+  launchArrow(who, isRemote) {
     SFX.move();
     const shooter = who === 0 ? this.p1 : this.p2;
+    if (this.isOnline && !isRemote) {
+      this.api.syncMove({ type: 'fire', who, ang: shooter.ang, pwr: shooter.pwr, wind: this.wind });
+    }
     const rad = (shooter.ang * Math.PI) / 180;
     const speed = shooter.pwr * 0.145;
     const dir = who === 0 ? 1 : -1;
@@ -105,26 +144,31 @@ window.GameModules.sumo = {
       if (distHead < 14 || distBody < 18) {
         const dmg = distHead < 14 ? 45 : 28;
         const opp = 1 - a.owner;
-        this.hp[opp] = Math.max(0, this.hp[opp] - dmg);
+        this.hp.splice(opp, 1, Math.max(0, this.hp.at(opp) - dmg));
         SFX.capture();
         Core.spawnParticles(this.particles, a.x, a.y, distHead < 14 ? '#fde047' : '#ef4444', 24);
         Core.toast(distHead < 14 ? '🎯 HEADSHOT! -' + dmg + ' HP!' : '💥 তীর লেগেছে! -' + dmg + ' HP!');
         this.arrow = null;
         this.draw();
-        if (this.hp[opp] <= 0) {
+        if (this.hp.at(opp) <= 0) {
           if (this.api.updateScore) {
-            this.api.updateScore(this.hp[0], this.hp[1], 'HP P1: ' + this.hp[0] + ' | P2: ' + this.hp[1]);
+            this.api.updateScore(this.hp.at(0), this.hp.at(1), 'HP P1: ' + this.hp.at(0) + ' | P2: ' + this.hp.at(1));
           }
-          return this.api.onWin(a.owner === 0 ? 'P1 (রাউজান - Master Archer)' : 'P2 (রাঙ্গুনিয়া - Master Archer)');
+          const winTxt = this.isOnline ? (a.owner === 0 ? 'P1 (Left)' : 'P2 (Right)') : (a.owner === 0 ? 'P1 (রাউজান - Master Archer)' : 'P2 (রাঙ্গুনিয়া - Master Archer)');
+          return this.api.onWin(winTxt);
         }
-        return setTimeout(() => this.nextTurnSetup(opp), 600);
+        return setTimeout(() => {
+          if (!this.isOnline || this.mySlot === 0) this.nextTurnSetup(opp);
+        }, 600);
       }
       if (a.y >= 242 || a.x < -20 || a.x > 370) {
         SFX.click();
         Core.spawnParticles(this.particles, a.x, 240, '#94a3b8', 10);
         this.arrow = null;
         this.draw();
-        return setTimeout(() => this.nextTurnSetup(1 - a.owner), 500);
+        return setTimeout(() => {
+          if (!this.isOnline || this.mySlot === 0) this.nextTurnSetup(1 - a.owner);
+        }, 500);
       }
     }
     this.draw();
@@ -184,10 +228,10 @@ window.GameModules.sumo = {
     ctx.fillStyle = '#064e3b';
     ctx.fillRect(0, 242, 350, 38);
     ctx.fillStyle = '#0f172a'; ctx.fillRect(14, 14, 110, 12);
-    ctx.fillStyle = '#10b981'; ctx.fillRect(14, 14, (this.hp[0] / 100) * 110, 12);
+    ctx.fillStyle = '#10b981'; ctx.fillRect(14, 14, (this.hp.at(0) / 100) * 110, 12);
     ctx.strokeStyle = '#fff'; ctx.strokeRect(14, 14, 110, 12);
     ctx.fillStyle = '#0f172a'; ctx.fillRect(226, 14, 110, 12);
-    ctx.fillStyle = '#ef4444'; ctx.fillRect(226, 14, (this.hp[1] / 100) * 110, 12);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(226, 14, (this.hp.at(1) / 100) * 110, 12);
     ctx.strokeStyle = '#fff'; ctx.strokeRect(226, 14, 110, 12);
     this.drawArcher(ctx, this.p1, '#10b981', true, this.turn === 0);
     this.drawArcher(ctx, this.p2, '#ef4444', false, this.turn === 1);
