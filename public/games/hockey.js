@@ -4,6 +4,7 @@ window.GameModules.hockey = {
   init(ctx) {
     const isOnline = ctx.mode === 'online';
     const isBot = ctx.mode === 'offline_bot';
+    const flipView = isOnline && ctx.mySlot === 1;
     const winTarget = isOnline ? 9999 : 5;
     let s1 = 0, s2 = 0, over = false;
     ctx.stage.innerHTML = `<canvas id="hockeyCanvas" width="380" height="520" style="border-radius:16px; border:2px solid #22c55e; touch-action:none;"></canvas>`;
@@ -26,8 +27,13 @@ window.GameModules.hockey = {
 
     const handleMove = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
-      const nx = ((clientX - rect.left) / rect.width) * W;
-      const ny = ((clientY - rect.top) / rect.height) * H;
+      let nx = ((clientX - rect.left) / rect.width) * W;
+      let ny = ((clientY - rect.top) / rect.height) * H;
+      if (flipView) {
+        nx = W - nx;
+        ny = H - ny;
+      }
+
       if (isOnline) {
         if (ctx.mySlot === 0) {
           const tx = Math.max(m1.r, Math.min(W - m1.r, nx));
@@ -60,7 +66,7 @@ window.GameModules.hockey = {
     canvas.addEventListener('touchmove', (e) => {
       e.preventDefault();
       for (let i = 0; i < e.touches.length; i++) {
-        handleMove(e.touches[i].clientX, e.touches[i].clientY);
+        handleMove(e.touches.item(i).clientX, e.touches.item(i).clientY);
       }
     }, { passive: false });
 
@@ -89,7 +95,7 @@ window.GameModules.hockey = {
         const power = Math.min(13, Math.max(6.5, Math.hypot(m.vx, m.vy) * 1.15));
         puck.vx = nx * power + m.vx * 0.3;
         puck.vy = ny * power + m.vy * 0.3;
-        SFX.hit();
+        SFX.move();
         Core.spawnParticles(particles, puck.x, puck.y, '#fde047', 12);
       }
     };
@@ -173,6 +179,12 @@ window.GameModules.hockey = {
         ctx.onWin(s1 >= winTarget ? 'Player 1 (Blue)' : 'Player 2 (Red)');
       }
 
+      c.save();
+      if (flipView) {
+        c.translate(W, H);
+        c.rotate(Math.PI);
+      }
+
       c.fillStyle = '#071b16';
       c.fillRect(0, 0, W, H);
       c.strokeStyle = 'rgba(255,255,255,0.2)';
@@ -194,6 +206,8 @@ window.GameModules.hockey = {
       drawDisc(puck, '#facc15', '#ffffff');
 
       Core.updateAndDrawParticles(c, particles);
+      c.restore();
+
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
