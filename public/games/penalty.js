@@ -13,7 +13,7 @@ window.GameModules.penalty = {
     const particles = [];
 
     ctx.stage.innerHTML = `<canvas id="penCanvas" width="380" height="470" style="border-radius:16px; border:2px solid #22c55e; touch-action:none;"></canvas>`;
-    ctx.controls.innerHTML = `<button class="ctrl-btn" id="penShootBtn">⚽ KICK BALL</button>`;
+    ctx.controls.innerHTML = `<button class="full-btn btn-gold" id="penShootBtn" style="margin:0;">⚽ KICK BALL</button>`;
     const canvas = document.getElementById('penCanvas');
     const c = canvas.getContext('2d');
     const shootBtn = document.getElementById('penShootBtn');
@@ -53,7 +53,7 @@ window.GameModules.penalty = {
       keeperTarget = kx;
       ball.vx = (tx - ball.x) / 28;
       ball.vy = (92 - ball.y) / 28;
-      SFX.hit();
+      SFX.move();
       if (isOnline && !fromRemote) {
         ctx.syncMove({ type: 'shot', tx, kx });
       }
@@ -111,7 +111,7 @@ window.GameModules.penalty = {
             Core.spawnParticles(particles, ball.x, ball.y, '#fde047', 26);
             Core.toast('⚽ GOAL!! দুর্দান্ত শট!');
           } else {
-            SFX.wrong();
+            SFX.capture();
             Core.spawnParticles(particles, ball.x, ball.y, '#f43f5e', 18);
             Core.toast(saved ? '🧤 SAVED! গোলকিপার ধরে ফেলেছে!' : '❌ MISS! পোস্টের বাইরে!');
           }
