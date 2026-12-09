@@ -195,7 +195,7 @@ io.on('connection', (socket) => {
     } while (rooms.has(code));
     const cap = gameId === 'ludo' ? Math.min(4, Math.max(2, Number(maxPlayers) || 2)) : 2;
     const isTeam = gameId === 'ludo' && cap === 4 && Boolean(teamMode);
-    const dur = new Array(5, 10, 20).includes(Number(durationMin)) ? Number(durationMin) : 5;
+    const dur = gameId === 'ludo' ? 0 : (new Array(5, 10, 20).includes(Number(durationMin)) ? Number(durationMin) : 5);
     const room = {
       code,
       gameId,
@@ -294,6 +294,29 @@ io.on('connection', (socket) => {
     if (!room || !room.started) return;
     room.state = state;
     socket.to(code).emit('remote_move', state);
+  });
+  socket.on('room_chat', ({ code, sender, text, isEmoji }) => {
+    const cleanCode = String(code || '').trim();
+    if (!rooms.has(cleanCode) || !text) return;
+    const cleanText = String(text).trim().slice(0, 60);
+    io.to(cleanCode).emit('room_chat_msg', {
+      sender: String(sender || 'Player').slice(0, 16),
+      text: cleanText,
+      isEmoji: Boolean(isEmoji)
+    });
+  });
+  socket.on('voice_signal', ({ code, targetSocketId, signal }) => {
+    if (targetSocketId) {
+      io.to(targetSocketId).emit('voice_signal', {
+        fromSocketId: socket.id,
+        signal
+      });
+    } else if (code) {
+      socket.to(String(code).trim()).emit('voice_signal', {
+        fromSocketId: socket.id,
+        signal
+      });
+    }
   });
   socket.on('claim_win', ({ playerId, code }) => {
     const p = players.get(playerId);
