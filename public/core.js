@@ -57,6 +57,7 @@ class SoundEngine {
 }
 const SFX = new SoundEngine();
 const GAMES_LIST = new Array(
+  // ২০টি পুরনো গেম
   { id: 'ludo', name: 'Ludo Star Royal', sub: '3D Glossy Board & 4 Modes', icon: '🎲', badge: 'Royal 3D', maxLvl: 0 },
   { id: 'snake', name: 'Nokia Classic Snake', sub: 'Pro D-Pad & 15 Levels', icon: '🐍', badge: '15 Levels', maxLvl: 15 },
   { id: 'hockey', name: 'Neon Air Hockey', sub: '10-Goal Multi-Touch', icon: '🏒', badge: '2 Player', maxLvl: 0 },
@@ -76,27 +77,29 @@ const GAMES_LIST = new Array(
   { id: 'memory', name: 'Memory Match', sub: '12 Levels & Preview', icon: '🃏', badge: '12 Levels', maxLvl: 12 },
   { id: 'fruit', name: 'Fruit Slicer', sub: '15 Levels & Juice FX', icon: '🍉', badge: '15 Levels', maxLvl: 15 },
   { id: 'stack', name: 'Stack Tower', sub: '15 Levels + Endless', icon: '🏗️', badge: '15 Levels', maxLvl: 15 },
-  { id: 'tug', name: 'Tug of War', sub: '2P Tabletop Rope Pull', icon: '🪢', badge: 'Tabletop 2P', maxLvl: 0 }
-  { id: 'pinball', name: 'Pinball Royal', sub: '10 Arenas & 1v1 Score Race', icon: '🎰', badge: '10 Arenas', maxLvl: 10 },
-  { id: 'brickblast', name: 'Brick Blast', sub: '15 Levels & Cannon Balls', icon: '💣', badge: '15 Levels', maxLvl: 15 },
-  { id: 'moneygrabber', name: 'Money Grabber', sub: '12 Gold Mines & 1v1 Claw', icon: '💰', badge: '12 Levels', maxLvl: 12 },
-  { id: 'fruitduel', name: 'Fruit Duel 1v1', sub: '10 Arenas & Split Slice', icon: '⚔️', badge: '1v1 Battle', maxLvl: 10 },
-  { id: 'candycrush', name: 'Candy Crush Saga', sub: '15 Sweet Worlds & 1v1', icon: '🍬', badge: '15 Levels', maxLvl: 15 },
-  { id: 'blockblast', name: 'Block Blast Puzzle', sub: '15 Levels & 1v1 Grid', icon: '🧩', badge: '15 Levels', maxLvl: 15 },
-  { id: 'bubbleshooter', name: 'Classic Bubble Shooter', sub: '15 Levels & 1v1 Pop', icon: '🫧', badge: '15 Levels', maxLvl: 15 },
-  { id: 'headball', name: 'Head Ball 2 Soccer', sub: '12 Stadiums & 1v1 Match', icon: '⚽', badge: '1v1 Soccer', maxLvl: 12 },
-  { id: 'hitwicket', name: 'HitWicket Cricket', sub: '10 Stadiums & 1v1 Bat/Bowl', icon: '🏏', badge: '1v1 Cricket', maxLvl: 10 },
-  { id: 'doubledragon', name: 'Double Dragon Arcade', sub: '10 Streets & Boss Fights', icon: '🥋', badge: '10 Stages', maxLvl: 10 },
-  { id: 'sonicrun', name: 'Sonic Speed Run', sub: '15 Zones & 1v1 Dash', icon: '🦔', badge: '15 Zones', maxLvl: 15 },
-  { id: 'chess', name: 'Chess Master 3D', sub: '10 AI Levels & 1v1 Timer', icon: '♟️', badge: '10 Levels', maxLvl: 10 },
-  { id: 'checkers', name: 'Checkers Royal', sub: '10 AI Levels & 1v1 Timer', icon: '🔴', badge: '10 Levels', maxLvl: 10 },
-  { id: 'connect4', name: 'Connect 4 Neon', sub: '10 AI Levels & 1v1 Timer', icon: '🟡', badge: '10 Levels', maxLvl: 10 },
-  { id: 'basketball', name: 'Basketball Hoop Duel', sub: '12 Courts & 1v1 Timer', icon: '🏀', badge: '12 Courts', maxLvl: 12 },
-  { id: 'archerypro', name: 'Archery Target Pro', sub: '12 Wind Ranges & 1v1', icon: '🏹', badge: '12 Levels', maxLvl: 12 },
-  { id: 'whackamole', name: 'Whack-a-Mole Frenzy', sub: '12 Fields & 1v1 Tap', icon: '🐹', badge: '12 Levels', maxLvl: 12 },
-  { id: 'subwayrun', name: 'Subway Rail Runner', sub: '12 Cities & 3-Lane Dash', icon: '🚆', badge: '12 Cities', maxLvl: 12 },
-  { id: 'merge2048', name: '2048 Neon Merge', sub: '10 Targets & 1v1 Race', icon: '🔢', badge: '10 Levels', maxLvl: 10 },
-  { id: 'battleship', name: 'Battleship Sea War', sub: '10 Fleets & 1v1 Radar', icon: '🚢', badge: '10 Fleets', maxLvl: 10 }
+  { id: 'tug', name: 'Tug of War', sub: '2P Tabletop Rope Pull', icon: '🪢', badge: 'Tabletop 2P', maxLvl: 0 },
+
+  // ২০টি নতুন গেম (আপনার ফোল্ডারের ফাইল নাম অনুযায়ী)
+  { id: 'tankbattle', name: 'Tank War 3D', sub: '15 Levels & 1v1 Arena', icon: '🛡️', badge: 'NEW • 15 Lvl', maxLvl: 15 },
+  { id: 'brickblast', name: 'Brick Blast Volley', sub: '15 Levels & Multi-Ball', icon: '💣', badge: 'NEW • 15 Lvl', maxLvl: 15 },
+  { id: 'moneygrabber', name: 'Gold Miner 1v1', sub: '12 Mines & 1v1 Claw', icon: '💰', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'fruitduel', name: 'Fruit Duel 1v1', sub: '10 Arenas & Split Slice', icon: '⚔️', badge: 'NEW • 1v1', maxLvl: 10 },
+  { id: 'pool', name: '8-Ball Pool Pro', sub: '12 Tables & 1v1 Cue', icon: '🎱', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'blockfit', name: '10x10 Block Fit', sub: '12 Puzzle Grids & 1v1', icon: '🧩', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'basketball', name: 'Hoop Battle 1v1', sub: '12 Courts & 1v1 Shot', icon: '🏀', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'archery', name: 'Archery Target Pro', sub: '12 Wind Ranges & 1v1', icon: '🏹', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'darts', name: '301 Darts Pro', sub: '12 Stages & 301 Duel', icon: '🎯', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'bowling', name: '10-Pin Bowling', sub: '12 Lanes & Strike 1v1', icon: '🎳', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'flappybird', name: 'Sky Bird 1v1', sub: '12 Sky Stages & Race', icon: '🕊️', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'airhockey', name: 'Cyber Air Hockey', sub: '12 Rinks & 1v1 Puck', icon: '🏒', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'carrompro', name: 'Carrom Striker Pro', sub: '12 Boards & Queen 1v1', icon: '👑', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'knifehit', name: 'Knife Master 1v1', sub: '12 Bosses & Spin 1v1', icon: '🗡️', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'connect4', name: 'Connect 4 Pro', sub: '12 Grids & 4-in-a-Row', icon: '🟡', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'cyberpong', name: 'Cyber Pong 1v1', sub: '12 Stages & Neon 1v1', icon: '💠', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'towerstack', name: 'Tower Stack 3D', sub: '12 Towers & 1v1 Build', icon: '🏗️', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'dotboxes', name: 'Dots & Boxes Pro', sub: '12 Grids & Box Capture', icon: '🔲', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'memoryflip', name: 'Memory Duel 1v1', sub: '12 Decks & Pair Battle', icon: '🃏', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'penaltykick', name: 'Penalty Kick 1v1', sub: '12 Matches & Keeper 1v1', icon: '⚽', badge: 'NEW • 12 Lvl', maxLvl: 12 }
 );
 const Core = {
   saveKey: 'chatga_adda_save_data',
