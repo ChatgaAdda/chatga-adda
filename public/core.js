@@ -436,6 +436,10 @@ const Core = {
     SFX.click();
     if (modeType === 'online_create') {
       if (!navigator.onLine) return this.toast('⚠️ অনলাইন রুম তৈরি করতে ইন্টারনেট প্রয়োজন!');
+      const soloGames = new Array('bounce', 'spaceimpact', 'brick', 'knife', 'colorswitch', 'fruit', 'stack');
+      if (soloGames.includes(this.selectedGameId)) {
+        return this.toast('🎮 এটি একক প্লেয়ার (Solo) গেম! ফ্রি অফলাইন মোডে খেলুন।');
+      }
       if (this.saveData.coins < 50) return this.toast('⚠️ অনলাইন ম্যাচ খেলতে ৫০ কয়েন প্রয়োজন!');
       let maxPlayers = 2;
       let teamMode = false;
