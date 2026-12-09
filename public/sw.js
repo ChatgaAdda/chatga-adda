@@ -1,14 +1,52 @@
-const CACHE_NAME = 'chatga-adda-v47-40games';
+const CACHE_NAME = 'chatga-adda-v48-40games-exact';
 const ASSETS_TO_CACHE = new Array(
-  '/', '/index.html', '/style.css', '/core.js', '/manifest.json', '/logo-192.png', '/logo-512.png',
-  '/games/ludo.js', '/games/snake.js', '/games/hockey.js', '/games/carrom.js', '/games/tank.js',
-  '/games/pong.js', '/games/penalty.js', '/games/dots.js', '/games/tictactoe.js', '/games/sumo.js',
-  '/games/bounce.js', '/games/spaceimpact.js', '/games/brick.js', '/games/knife.js', '/games/colorswitch.js',
-  '/games/flappy.js', '/games/memory.js', '/games/fruit.js', '/games/stack.js', '/games/tug.js',
-  '/games/pinball.js', '/games/brickblast.js', '/games/moneygrabber.js', '/games/fruitduel.js', '/games/candycrush.js',
-  '/games/blockblast.js', '/games/bubbleshooter.js', '/games/headball.js', '/games/hitwicket.js', '/games/doubledragon.js',
-  '/games/sonicrun.js', '/games/chess.js', '/games/checkers.js', '/games/connect4.js', '/games/basketball.js',
-  '/games/archerypro.js', '/games/whackamole.js', '/games/subwayrun.js', '/games/merge2048.js', '/games/battleship.js'
+  '/',
+  '/index.html',
+  '/style.css',
+  '/core.js',
+  '/manifest.json',
+  '/logo-192.png',
+  '/logo-512.png',
+  '/games/ludo.js',
+  '/games/snake.js',
+  '/games/hockey.js',
+  '/games/carrom.js',
+  '/games/tank.js',
+  '/games/pong.js',
+  '/games/penalty.js',
+  '/games/dots.js',
+  '/games/tictactoe.js',
+  '/games/sumo.js',
+  '/games/bounce.js',
+  '/games/spaceimpact.js',
+  '/games/brick.js',
+  '/games/knife.js',
+  '/games/colorswitch.js',
+  '/games/flappy.js',
+  '/games/memory.js',
+  '/games/fruit.js',
+  '/games/stack.js',
+  '/games/tug.js',
+  '/games/tankbattle.js',
+  '/games/brickblast.js',
+  '/games/moneygrabber.js',
+  '/games/fruitduel.js',
+  '/games/pool.js',
+  '/games/blockfit.js',
+  '/games/basketball.js',
+  '/games/archery.js',
+  '/games/darts.js',
+  '/games/bowling.js',
+  '/games/flappybird.js',
+  '/games/airhockey.js',
+  '/games/carrompro.js',
+  '/games/knifehit.js',
+  '/games/connect4.js',
+  '/games/cyberpong.js',
+  '/games/towerstack.js',
+  '/games/dotboxes.js',
+  '/games/memoryflip.js',
+  '/games/penaltykick.js'
 );
 
 self.addEventListener('install', (event) => {
@@ -32,15 +70,23 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+
   if (url.pathname.startsWith('/socket.io')) {
     event.respondWith(
       fetch(event.request).catch(() =>
-        new Response('window.io = undefined;', { status: 200, headers: { 'Content-Type': 'application/javascript' } })
+        new Response('window.io = undefined;', {
+          status: 200,
+          headers: { 'Content-Type': 'application/javascript' }
+        })
       )
     );
     return;
   }
-  if (url.pathname.startsWith('/api/') || url.pathname === '/ping') return;
+
+  if (url.pathname.startsWith('/api/') || url.pathname === '/ping') {
+    return;
+  }
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {
