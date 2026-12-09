@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chatga-adda-v31-logo';
+const CACHE_NAME = 'chatga-adda-v35-royal';
 const ASSETS_TO_CACHE = new Array(
   '/',
   '/index.html',
