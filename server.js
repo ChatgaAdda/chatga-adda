@@ -110,6 +110,38 @@ function getOrCreatePlayer(playerId, name, clientIp = 'unknown') {
   }
   return players.get(playerId);
 }
+function awardRoomVictory(room, winnerPlayerId, reasonText) {
+  if (!room || room.rewarded || !room.started) return;
+  room.rewarded = true;
+  const totalPool = room.entryFee * room.players.length;
+  const winnerObj = room.players.find((pl) => pl.id === winnerPlayerId);
+  const winnerName = winnerObj ? winnerObj.name : 'Opponent';
+  if (room.teamMode && room.players.length === 4 && winnerObj) {
+    const winTeam = winnerObj.slot % 2;
+    const share = Math.floor(totalPool / 2);
+    room.players.forEach((pl) => {
+      if (pl.slot % 2 === winTeam && players.has(pl.id)) {
+        const member = players.get(pl.id);
+        member.coins += share;
+        member.wins += 1;
+        io.to(pl.socketId).emit('player_sync', member);
+      }
+    });
+  } else if (players.has(winnerPlayerId)) {
+    const p = players.get(winnerPlayerId);
+    p.coins += totalPool;
+    p.wins += 1;
+    io.to(winnerObj ? winnerObj.socketId : onlineSockets.get(winnerPlayerId)).emit('player_sync', p);
+  }
+  saveDataToDisk();
+  io.to(room.code).emit('room_force_win', {
+    winnerId: winnerPlayerId,
+    winnerName,
+    coinsWon: totalPool,
+    reason: reasonText || 'ম্যাচ সমাপ্ত!'
+  });
+  rooms.delete(room.code);
+}
 app.get('/ping', (req, res) => {
   res.status(200).send('pong');
 });
@@ -235,6 +267,11 @@ io.on('connection', (socket) => {
       });
       rooms.delete(cleanCode);
       saveDataToDisk();
+    } else if (room.started && !room.rewarded) {
+      const survivor = room.players.find((pl) => pl.id !== playerId);
+      if (survivor) {
+        awardRoomVictory(room, survivor.id, 'প্রতিপক্ষ গেম থেকে বের হয়ে যাওয়ায় আপনি বিজয়ী!');
+      }
     }
   });
   socket.on('join_room', ({ playerId, playerName, code }) => {
@@ -295,6 +332,14 @@ io.on('connection', (socket) => {
     room.state = state;
     socket.to(code).emit('remote_move', state);
   });
+  socket.on('room_pause', ({ code, paused, byName }) => {
+    const cleanCode = String(code || '').trim();
+    if (!rooms.has(cleanCode)) return;
+    socket.to(cleanCode).emit('room_pause_sync', {
+      paused: Boolean(paused),
+      byName: String(byName || 'Opponent')
+    });
+  });
   socket.on('room_chat', ({ code, sender, text, isEmoji }) => {
     const cleanCode = String(code || '').trim();
     if (!rooms.has(cleanCode) || !text) return;
@@ -319,35 +364,28 @@ io.on('connection', (socket) => {
     }
   });
   socket.on('claim_win', ({ playerId, code }) => {
-    const p = players.get(playerId);
-    if (!p) return;
-    p.wins += 1;
     if (code && rooms.has(code)) {
       const room = rooms.get(code);
-      if (!room.rewarded && room.started) {
-        room.rewarded = true;
-        const totalPool = room.entryFee * room.players.length;
-        if (room.teamMode && room.players.length === 4) {
-          const winnerObj = room.players.find((pl) => pl.id === playerId);
-          const winTeam = winnerObj ? winnerObj.slot % 2 : 0;
-          const share = Math.floor(totalPool / 2);
-          room.players.forEach((pl) => {
-            if (pl.slot % 2 === winTeam && players.has(pl.id)) {
-              const member = players.get(pl.id);
-              member.coins += share;
-              io.to(pl.socketId).emit('player_sync', member);
-            }
-          });
-        } else {
-          p.coins += totalPool;
-        }
-        rooms.delete(code);
+      awardRoomVictory(room, playerId, 'ম্যাচ জয়ী!');
+    } else {
+      const p = players.get(playerId);
+      if (p) {
+        p.wins += 1;
+        saveDataToDisk();
+        socket.emit('player_sync', p);
       }
     }
-    saveDataToDisk();
-    socket.emit('player_sync', p);
   });
   socket.on('disconnect', () => {
+    if (socket.currentRoom && rooms.has(socket.currentRoom)) {
+      const room = rooms.get(socket.currentRoom);
+      if (room.started && !room.rewarded) {
+        const survivor = room.players.find((pl) => pl.socketId !== socket.id);
+        if (survivor) {
+          awardRoomVictory(room, survivor.id, 'প্রতিপক্ষ ডিসকানেক্ট হওয়ায় আপনি বিজয়ী!');
+        }
+      }
+    }
     if (socket.playerId && onlineSockets.get(socket.playerId) === socket.id) {
       onlineSockets.delete(socket.playerId);
       io.emit('online_count', onlineSockets.size);
