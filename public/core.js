@@ -98,6 +98,9 @@ const Core = {
   roomMaxPlayers: 2,
   roomTeamMode: false,
   roomStarted: false,
+  roomDurationMin: 5,
+  roomTimerIv: null,
+  lastScores: new Array(0, 0),
   deferredPrompt: null,
   loadSaveData() {
     try {
@@ -213,24 +216,26 @@ const Core = {
       this.toast('🎉 অভিনন্দন! +' + coins + ' Coins আপনার অ্যাকাউন্টে যোগ হয়েছে!');
     });
     socket.on('room_error', (msg) => this.toast('⚠️ ' + msg));
-    socket.on('room_created', ({ code, slot, maxPlayers, teamMode, players }) => {
+    socket.on('room_created', ({ code, slot, maxPlayers, teamMode, durationMin, players }) => {
       this.mode = 'online';
       this.roomCode = code;
       this.mySlot = slot;
       this.roomMaxPlayers = maxPlayers || 2;
       this.roomTeamMode = Boolean(teamMode);
+      this.roomDurationMin = durationMin || 5;
       this.roomPlayers = players || new Array();
       this.roomStarted = false;
       this.closeModal('modeModal');
       this.startArena(this.selectedGameId);
       this.showWaitingOverlay();
     });
-    socket.on('room_joined', ({ code, gameId, slot, maxPlayers, teamMode, started, players, state }) => {
+    socket.on('room_joined', ({ code, gameId, slot, maxPlayers, teamMode, durationMin, started, players, state }) => {
       this.selectedGameId = gameId;
       this.mode = 'online';
       this.roomCode = code;
       this.roomMaxPlayers = maxPlayers || 2;
       this.roomTeamMode = Boolean(teamMode);
+      this.roomDurationMin = durationMin || 5;
       this.roomPlayers = players || new Array();
       this.roomStarted = Boolean(started);
       const me = this.roomPlayers.find((pl) => pl.id === this.saveData.id);
@@ -244,7 +249,8 @@ const Core = {
         this.showWaitingOverlay();
       } else {
         this.hideWaitingOverlay();
-        this.toast('⚔️ ম্যাচ শুরু! প্রতিপক্ষ প্রস্তুত!');
+        this.startOnlineMatchTimer(this.roomDurationMin);
+        this.toast('⚔️ ম্যাচ শুরু! সময়: ' + this.roomDurationMin + ' মিনিট!');
         if (this.activeGame && this.activeGame.onOnlineStart) {
           this.activeGame.onOnlineStart(this.roomPlayers, this.roomTeamMode);
         }
@@ -259,6 +265,92 @@ const Core = {
       }
     });
   },
+  showRoyalPopup(title, subtitle, bodyHtml) {
+    let box = document.getElementById('caRoyalPopup');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'caRoyalPopup';
+      box.style.cssText = 'position:fixed; inset:0; background:rgba(2,8,6,0.92); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px;';
+      document.body.appendChild(box);
+    }
+    box.innerHTML =
+      '<div style="background:linear-gradient(145deg,#064e3b,#04130f); border:2px solid #f59e0b; border-radius:22px; padding:18px; width:100%; max-width:350px; box-shadow:0 15px 40px rgba(0,0,0,0.85); text-align:center;">' +
+        '<div style="display:inline-block; background:linear-gradient(135deg,#fde047,#d97706); color:#000; font-size:10px; font-weight:900; padding:3px 12px; border-radius:20px; letter-spacing:1px; margin-bottom:8px;">👑 CHATGA ADDA</div>' +
+        '<div style="font-size:17px; font-weight:900; color:#fde047; margin-bottom:4px;">' + title + '</div>' +
+        '<div style="font-size:12px; color:#a7f3d0; margin-bottom:14px;">' + subtitle + '</div>' +
+        bodyHtml +
+        '<button onclick="Core.closeRoyalPopup()" style="width:100%; margin-top:10px; padding:10px; background:rgba(255,255,255,0.1); color:#cbd5e1; border:1px solid rgba(245,158,11,0.35); border-radius:12px; font-size:13px; font-weight:800; cursor:pointer;">✕ বাতিল করুন</button>' +
+      '</div>';
+    box.classList.remove('hidden');
+  },
+  closeRoyalPopup() {
+    SFX.click();
+    const box = document.getElementById('caRoyalPopup');
+    if (box) box.remove();
+  },
+  openOnlineRoomSetup() {
+    const isLudo = this.selectedGameId === 'ludo';
+    this.selDuration = 5;
+    this.selLudoMode = '2_0';
+    const timeBtns =
+      '<div style="font-size:11.5px; font-weight:800; color:#fde047; text-align:left; margin-bottom:6px;">⏱️ ম্যাচের সময় নির্বাচন করুন:</div>' +
+      '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:14px;">' +
+        '<button id="caDur5" onclick="Core.pickRoomDur(5)" style="padding:10px 4px; border-radius:12px; border:2px solid #fde047; background:rgba(245,158,11,0.28); color:#fde047; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 5 মিনিট</button>' +
+        '<button id="caDur10" onclick="Core.pickRoomDur(10)" style="padding:10px 4px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 10 মিনিট</button>' +
+        '<button id="caDur20" onclick="Core.pickRoomDur(20)" style="padding:10px 4px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 20 মিনিট</button>' +
+      '</div>';
+    const ludoBtns = isLudo ? (
+      '<div style="font-size:11.5px; font-weight:800; color:#6ee7b7; text-align:left; margin-bottom:6px;">🎲 প্লেয়ার ও টিম মোড নির্বাচন করুন:</div>' +
+      '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px;">' +
+        '<button id="caLm2_0" onclick="Core.pickLudoSetup(\'2_0\')" style="padding:9px 6px; border-radius:12px; border:2px solid #fde047; background:rgba(16,185,129,0.28); color:#fff; font-size:12px; font-weight:800; cursor:pointer;">👤 2 Players (1v1)</button>' +
+        '<button id="caLm3_0" onclick="Core.pickLudoSetup(\'3_0\')" style="padding:9px 6px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12px; font-weight:800; cursor:pointer;">👥 3 Players</button>' +
+        '<button id="caLm4_0" onclick="Core.pickLudoSetup(\'4_0\')" style="padding:9px 6px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12px; font-weight:800; cursor:pointer;">🔥 4 Players (Solo)</button>' +
+        '<button id="caLm4_1" onclick="Core.pickLudoSetup(\'4_1\')" style="padding:9px 6px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12px; font-weight:800; cursor:pointer;">🤝 4P Team (2v2)</button>' +
+      '</div>'
+    ) : '';
+    const confirmBtn =
+      '<button onclick="Core.confirmCreateOnlineRoom()" style="width:100%; padding:13px; border:none; border-radius:14px; background:linear-gradient(135deg,#fde047,#d97706); color:#000; font-size:14.5px; font-weight:900; cursor:pointer; box-shadow:0 6px 18px rgba(245,158,11,0.45);">🚀 রুম তৈরি করুন (50 Coins)</button>';
+    this.showRoyalPopup('🌐 অনলাইন রুম সেটআপ', 'প্রতি ম্যাচে ৫০ কয়েন এন্ট্রি ফি • বিজয়ী পাবে পুরো পুল!', timeBtns + ludoBtns + confirmBtn);
+  },
+  pickRoomDur(m) {
+    SFX.click();
+    this.selDuration = m;
+    new Array(5, 10, 20).forEach((val) => {
+      const el = document.getElementById('caDur' + val);
+      if (!el) return;
+      el.style.border = val === m ? '2px solid #fde047' : '1.5px solid #334155';
+      el.style.background = val === m ? 'rgba(245,158,11,0.28)' : '#0f172a';
+      el.style.color = val === m ? '#fde047' : '#cbd5e1';
+    });
+  },
+  pickLudoSetup(code) {
+    SFX.click();
+    this.selLudoMode = code;
+    new Array('2_0', '3_0', '4_0', '4_1').forEach((val) => {
+      const el = document.getElementById('caLm' + val);
+      if (!el) return;
+      el.style.border = val === code ? '2px solid #fde047' : '1.5px solid #334155';
+      el.style.background = val === code ? 'rgba(16,185,129,0.28)' : '#0f172a';
+      el.style.color = val === code ? '#ffffff' : '#cbd5e1';
+    });
+  },
+  confirmCreateOnlineRoom() {
+    SFX.click();
+    const parts = this.selLudoMode.split('_');
+    const maxPlayers = this.selectedGameId === 'ludo' ? Number(parts.at(0)) : 2;
+    const teamMode = this.selectedGameId === 'ludo' && parts.at(1) === '1';
+    const durationMin = this.selDuration || 5;
+    this.closeRoyalPopup();
+    this.mySlot = 0;
+    socket.emit('create_room', {
+      playerId: this.saveData.id,
+      playerName: this.saveData.name,
+      gameId: this.selectedGameId,
+      maxPlayers,
+      teamMode,
+      durationMin
+    });
+  },
   showWaitingOverlay() {
     window.isGamePaused = true;
     let ov = document.getElementById('onlineWaitOverlay');
@@ -271,9 +363,9 @@ const Core = {
     const joinedNames = this.roomPlayers.map((p) => '✅ ' + p.name + ' (P' + (p.slot + 1) + ')').join('<br>');
     ov.innerHTML =
       '<div style="background:#0f172a; border:2.5px solid #f59e0b; border-radius:20px; padding:22px; max-width:340px; width:100%; box-shadow:0 12px 35px rgba(0,0,0,0.8);">' +
-        '<div style="font-size:34px; margin-bottom:8px;">⏳</div>' +
-        '<div style="font-size:17px; font-weight:900; color:#fde047; margin-bottom:6px;">প্রতিপক্ষের জন্য অপেক্ষা করা হচ্ছে...</div>' +
-        '<div style="font-size:12.5px; color:#cbd5e1; margin-bottom:12px;">বন্ধু জয়েন না করা পর্যন্ত ম্যাচ শুরু হবে না</div>' +
+        '<div style="display:inline-block; background:linear-gradient(135deg,#fde047,#d97706); color:#000; font-size:10px; font-weight:900; padding:3px 12px; border-radius:20px; margin-bottom:8px;">👑 CHATGA ADDA</div>' +
+        '<div style="font-size:17px; font-weight:900; color:#fde047; margin-bottom:6px;">⏳ প্রতিপক্ষের জন্য অপেক্ষা করা হচ্ছে...</div>' +
+        '<div style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">ম্যাচের সময়: ⏱️ ' + this.roomDurationMin + ' মিনিট</div>' +
         '<div style="background:#1e293b; border:1.5px dashed #fde047; border-radius:12px; padding:10px; margin-bottom:12px;">' +
           '<div style="font-size:11px; color:#94a3b8;">ROOM CODE</div>' +
           '<div style="font-size:28px; font-weight:900; color:#fde047; letter-spacing:4px;">' + this.roomCode + '</div>' +
@@ -290,6 +382,35 @@ const Core = {
     window.isGamePaused = false;
     const ov = document.getElementById('onlineWaitOverlay');
     if (ov) ov.remove();
+  },
+  startOnlineMatchTimer(mins) {
+    clearInterval(this.roomTimerIv);
+    let secLeft = (mins || 5) * 60;
+    const badge = document.getElementById('arenaModeBadge');
+    this.roomTimerIv = setInterval(() => {
+      if (window.isGamePaused) return;
+      secLeft--;
+      const m = String(Math.floor(secLeft / 60)).padStart(2, '0');
+      const s = String(secLeft % 60).padStart(2, '0');
+      if (badge) {
+        badge.innerText = 'Room #' + this.roomCode + ' • ⏱️ ' + m + ':' + s + ' (P' + (this.mySlot + 1) + ')';
+      }
+      if (secLeft <= 0) {
+        clearInterval(this.roomTimerIv);
+        const s1 = this.lastScores.at(0) || 0;
+        const s2 = this.lastScores.at(1) || 0;
+        const winLabel = s1 >= s2 ? 'P1 (Time Up Winner!)' : 'P2 (Time Up Winner!)';
+        this.toast('⏰ সময় শেষ! সর্বোচ্চ স্কোরে ' + winLabel + ' জয়ী!');
+        if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
+        SFX.win();
+        if ((s1 >= s2 && this.mySlot === 0) || (s2 > s1 && this.mySlot === 1)) {
+          this.saveData.wins += 1;
+          this.persistSaveData();
+          this.updateProfileUI();
+          socket.emit('claim_win', { playerId: this.saveData.id, code: this.roomCode });
+        }
+      }
+    }, 1000);
   },
   applyLiveConfig(cfg) {
     const noticeBar = document.getElementById('noticeBar');
@@ -331,13 +452,22 @@ const Core = {
   },
   editName() {
     SFX.click();
-    const n = prompt('আপনার নতুন নাম লিখুন:', this.saveData.name);
-    if (n && n.trim()) {
-      this.saveData.name = n.trim();
+    const body =
+      '<input id="caNewNameInp" type="text" maxlength="16" value="' + this.saveData.name + '" style="width:100%; padding:11px; border-radius:12px; border:1.5px solid #f59e0b; background:#04130f; color:#fff; font-size:15px; font-weight:800; text-align:center; margin-bottom:10px; outline:none;">' +
+      '<button onclick="Core.saveNewName()" style="width:100%; padding:12px; border:none; border-radius:12px; background:linear-gradient(135deg,#10b981,#047857); color:#fff; font-size:14px; font-weight:900; cursor:pointer;">✅ নাম সেভ করুন</button>';
+    this.showRoyalPopup('✏️ প্রোফাইল নাম পরিবর্তন', 'আপনার গেমার নাম লিখুন (সর্বোচ্চ ১৬ অক্ষর)', body);
+  },
+  saveNewName() {
+    const inp = document.getElementById('caNewNameInp');
+    const n = inp ? inp.value.trim() : '';
+    if (n) {
+      this.saveData.name = n;
       this.persistSaveData();
       this.updateProfileUI();
       socket.emit('update_profile', { playerId: this.saveData.id, name: this.saveData.name });
+      this.toast('✅ নাম পরিবর্তন হয়েছে: ' + n);
     }
+    this.closeRoyalPopup();
   },
   toggleMute() {
     SFX.muted = !SFX.muted;
@@ -441,24 +571,8 @@ const Core = {
         return this.toast('🎮 এটি একক প্লেয়ার (Solo) গেম! ফ্রি অফলাইন মোডে খেলুন।');
       }
       if (this.saveData.coins < 50) return this.toast('⚠️ অনলাইন ম্যাচ খেলতে ৫০ কয়েন প্রয়োজন!');
-      let maxPlayers = 2;
-      let teamMode = false;
-      if (this.selectedGameId === 'ludo') {
-        const ans = prompt('Ludo Online কতজন খেলবেন? (2, 3 অথবা 4 লিখুন):', '2');
-        if (ans === null) return;
-        maxPlayers = Number(ans) === 4 ? 4 : Number(ans) === 3 ? 3 : 2;
-        if (maxPlayers === 4) {
-          teamMode = confirm('৪ জনের ম্যাচে কি ২ জন করে Team Mode (Blue+Green vs Red+Yellow) খেলবেন?\n\nOK = Team Mode (2v2)\nCancel = সবাই আলাদা (1v1v1v1)');
-        }
-      }
-      this.mySlot = 0;
-      socket.emit('create_room', {
-        playerId: this.saveData.id,
-        playerName: this.saveData.name,
-        gameId: this.selectedGameId,
-        maxPlayers,
-        teamMode
-      });
+      this.closeModal('modeModal');
+      this.openOnlineRoomSetup();
       return;
     }
     this.mode = modeType;
@@ -538,6 +652,7 @@ const Core = {
     }
   },
   updateScore(p1Score = 0, p2Score = 0, customText = null) {
+    this.lastScores = new Array(Number(p1Score) || 0, Number(p2Score) || 0);
     const pill = document.getElementById('arenaScorePill');
     if (!pill) return;
     if (customText) {
@@ -548,6 +663,7 @@ const Core = {
   },
   startArena(gameId, startLevel = 1) {
     window.isGamePaused = false;
+    clearInterval(this.roomTimerIv);
     if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
     document.getElementById('lobbyView').classList.add('hidden');
     document.getElementById('arenaView').classList.remove('hidden');
@@ -589,6 +705,7 @@ const Core = {
           }
         },
         onWin: (winnerLabel) => {
+          clearInterval(this.roomTimerIv);
           SFX.win();
           this.saveData.wins += 1;
           this.persistSaveData();
@@ -604,6 +721,7 @@ const Core = {
   exitToLobby() {
     SFX.click();
     window.isGamePaused = false;
+    clearInterval(this.roomTimerIv);
     this.hideWaitingOverlay();
     document.getElementById('pauseModal').classList.add('hidden');
     if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
