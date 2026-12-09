@@ -29,6 +29,7 @@ window.GameModules.sumo = {
     this.canvas = document.getElementById('archerCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.hp = new Array(100, 100);
+    this.roundWins = new Array(0, 0);
     this.turn = 0;
     this.wind = 0;
     this.arrow = null;
@@ -52,7 +53,7 @@ window.GameModules.sumo = {
     this.wind = Number(((Math.random() - 0.5) * 0.16).toFixed(3));
     this.applyTurnUI();
     if (this.isOnline && this.mySlot === 0) {
-      this.api.syncMove({ type: 'turn', turn: this.turn, wind: this.wind, hp: this.hp });
+      this.api.syncMove({ type: 'turn', turn: this.turn, wind: this.wind, hp: this.hp, roundWins: this.roundWins });
     }
     if (this.api.mode === 'offline_bot' && who === 1) {
       setTimeout(() => this.botShoot(), 850);
@@ -82,7 +83,15 @@ window.GameModules.sumo = {
     document.getElementById('arcPwrVal').innerText = cur.pwr;
     this.api.setTurn(this.turn === 0 ? 'Turn: P1' : 'Turn: P2', this.turn === 0 ? '#15803d' : '#dc2626');
     if (this.api.updateScore) {
-      this.api.updateScore(this.hp.at(0), this.hp.at(1), 'HP P1: ' + this.hp.at(0) + ' | P2: ' + this.hp.at(1));
+      if (this.isOnline) {
+        this.api.updateScore(
+          this.roundWins.at(0),
+          this.roundWins.at(1),
+          'P1 Wins: ' + this.roundWins.at(0) + ' (HP ' + this.hp.at(0) + ') | P2 Wins: ' + this.roundWins.at(1) + ' (HP ' + this.hp.at(1) + ')'
+        );
+      } else {
+        this.api.updateScore(this.hp.at(0), this.hp.at(1), 'HP P1: ' + this.hp.at(0) + ' | P2: ' + this.hp.at(1));
+      }
     }
     this.draw();
   },
@@ -92,6 +101,7 @@ window.GameModules.sumo = {
       this.turn = st.turn;
       this.wind = st.wind;
       if (Array.isArray(st.hp)) this.hp = st.hp;
+      if (Array.isArray(st.roundWins)) this.roundWins = st.roundWins;
       this.applyTurnUI();
     } else if (st.type === 'fire') {
       if (st.who === 0) { this.p1.ang = st.ang; this.p1.pwr = st.pwr; }
@@ -151,11 +161,22 @@ window.GameModules.sumo = {
         this.arrow = null;
         this.draw();
         if (this.hp.at(opp) <= 0) {
-          if (this.api.updateScore) {
-            this.api.updateScore(this.hp.at(0), this.hp.at(1), 'HP P1: ' + this.hp.at(0) + ' | P2: ' + this.hp.at(1));
+          if (this.isOnline) {
+            this.roundWins.splice(a.owner, 1, this.roundWins.at(a.owner) + 1);
+            SFX.goal();
+            Core.toast(a.owner === 0 ? '🟢 P1 এই রাউন্ড জিতল! +১ পয়েন্ট (নতুন রাউন্ড)' : '🔴 P2 এই রাউন্ড জিতল! +১ পয়েন্ট (নতুন রাউন্ড)');
+            this.hp = new Array(100, 100);
+            this.applyTurnUI();
+            return setTimeout(() => {
+              if (this.mySlot === 0) this.nextTurnSetup(opp);
+            }, 700);
+          } else {
+            if (this.api.updateScore) {
+              this.api.updateScore(this.hp.at(0), this.hp.at(1), 'HP P1: ' + this.hp.at(0) + ' | P2: ' + this.hp.at(1));
+            }
+            const winTxt = a.owner === 0 ? 'P1 (রাউজান - Master Archer)' : 'P2 (রাঙ্গুনিয়া - Master Archer)';
+            return this.api.onWin(winTxt);
           }
-          const winTxt = this.isOnline ? (a.owner === 0 ? 'P1 (Left)' : 'P2 (Right)') : (a.owner === 0 ? 'P1 (রাউজান - Master Archer)' : 'P2 (রাঙ্গুনিয়া - Master Archer)');
-          return this.api.onWin(winTxt);
         }
         return setTimeout(() => {
           if (!this.isOnline || this.mySlot === 0) this.nextTurnSetup(opp);
