@@ -4,9 +4,30 @@ window.GameModules.tug = {
   init(ctx) {
     const isOnline = ctx.mode === 'online';
     const isBot = ctx.mode === 'offline_bot';
+    const flipView = isOnline && ctx.mySlot === 1;
     let pos = 0, over = false, p1Rounds = 0, p2Rounds = 0;
 
-    ctx.stage.innerHTML = `
+    ctx.stage.innerHTML = isOnline ? `
+      <div style="width:100%; max-width:380px; text-align:center; padding:12px;">
+        <div style="background:${flipView ? '#0c4a6e' : '#7f1d1d'}; padding:14px; border-radius:16px; border:2px solid ${flipView ? '#38bdf8' : '#f43f5e'}; margin-bottom:14px;">
+          <div style="font-weight:900; color:#fff; font-size:15px;">${flipView ? '🔵 OPPONENT (PLAYER 1)' : '🔴 OPPONENT (PLAYER 2)'}</div>
+          <div style="font-size:12px; color:#cbd5e1; margin-top:4px;">প্রতিপক্ষের জোন (উপরে)</div>
+        </div>
+
+        <div style="background:#0f172a; border-radius:16px; padding:16px; border:2px solid #facc15; position:relative; height:170px; overflow:hidden;">
+          <div style="position:absolute; left:0; right:0; top:50%; height:3px; background:#facc15;"></div>
+          <div id="tugRope" style="position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); transition:top 0.08s;">
+            <div style="width:14px; height:110px; background:#d97706; border-radius:8px; margin:auto;"></div>
+            <div style="width:34px; height:34px; background:#fde047; border-radius:50%; margin:-72px auto 0; border:4px solid #dc2626; box-shadow:0 0 16px #fde047;"></div>
+          </div>
+        </div>
+
+        <div style="background:${flipView ? '#7f1d1d' : '#0c4a6e'}; padding:16px; border-radius:16px; border:2px solid ${flipView ? '#f43f5e' : '#38bdf8'}; margin-top:14px;">
+          <button id="tugMyOnlineBtn" style="width:100%; padding:18px; border:none; border-radius:14px; background:${flipView ? '#e11d48' : '#0284c7'}; color:#fff; font-size:20px; font-weight:900; cursor:pointer;">👇 TAP TO PULL YOUR SIDE!</button>
+          <div style="font-weight:900; color:#fde047; margin-top:8px;">${flipView ? '🔴 YOUR ZONE (PLAYER 2)' : '🔵 YOUR ZONE (PLAYER 1)'}</div>
+        </div>
+      </div>
+    ` : `
       <div style="width:100%; max-width:380px; text-align:center; padding:12px;">
         <div style="background:#7f1d1d; padding:16px; border-radius:16px; border:2px solid #f43f5e; margin-bottom:14px;">
           <div style="font-weight:900; color:#fecdd3; margin-bottom:8px;">🔴 PLAYER 2 ZONE</div>
@@ -29,13 +50,11 @@ window.GameModules.tug = {
     `;
 
     const rope = document.getElementById('tugRope');
-    const b1 = document.getElementById('tugP1Btn');
-    const b2 = document.getElementById('tugP2Btn');
-
     ctx.setTurn(isOnline ? 'Tap Fast to Pull!' : 'Tap Rapidly!', '#b45309');
 
     const updateUI = () => {
-      rope.style.top = (50 + pos * 0.42) + '%';
+      const visualPos = flipView ? -pos : pos;
+      rope.style.top = (50 + visualPos * 0.42) + '%';
       if (isOnline) {
         ctx.updateScore(p1Rounds, p2Rounds, `P1 Wins: ${p1Rounds} | P2 Wins: ${p2Rounds}`);
       } else {
@@ -66,16 +85,17 @@ window.GameModules.tug = {
       if (isOnline && !fromRemote) ctx.syncMove({ type: 'pull', dir });
     };
 
-    b1.onclick = () => {
-      if (isOnline && ctx.mySlot !== 0) return Core.toast('⚠️ আপনি Player 2 (উপরের লাল বাটন চাপুন)');
-      pull(1);
-    };
-
-    b2.onclick = () => {
-      if (isBot) return;
-      if (isOnline && ctx.mySlot !== 1) return Core.toast('⚠️ আপনি Player 1 (নিচের নীল বাটন চাপুন)');
-      pull(-1);
-    };
+    if (isOnline) {
+      const myBtn = document.getElementById('tugMyOnlineBtn');
+      if (myBtn) {
+        myBtn.onclick = () => pull(ctx.mySlot === 0 ? 1 : -1, false);
+      }
+    } else {
+      const b1 = document.getElementById('tugP1Btn');
+      const b2 = document.getElementById('tugP2Btn');
+      if (b1) b1.onclick = () => pull(1);
+      if (b2) b2.onclick = () => { if (!isBot) pull(-1); };
+    }
 
     this.onRemoteMove = (st) => {
       if (st.type === 'pull') pull(st.dir, true);
