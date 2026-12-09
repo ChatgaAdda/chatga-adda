@@ -101,6 +101,9 @@ const Core = {
   roomDurationMin: 5,
   roomTimerIv: null,
   lastScores: new Array(0, 0),
+  localStream: null,
+  peers: {},
+  micActive: false,
   deferredPrompt: null,
   loadSaveData() {
     try {
@@ -221,7 +224,7 @@ const Core = {
       this.mySlot = slot;
       this.roomMaxPlayers = maxPlayers || 2;
       this.roomTeamMode = Boolean(teamMode);
-      this.roomDurationMin = durationMin || 5;
+      this.roomDurationMin = typeof durationMin === 'number' ? durationMin : 5;
       this.roomPlayers = players || new Array();
       this.roomStarted = false;
       this.closeModal('modeModal');
@@ -234,7 +237,7 @@ const Core = {
       this.roomCode = code;
       this.roomMaxPlayers = maxPlayers || 2;
       this.roomTeamMode = Boolean(teamMode);
-      this.roomDurationMin = durationMin || 5;
+      this.roomDurationMin = typeof durationMin === 'number' ? durationMin : 5;
       this.roomPlayers = players || new Array();
       this.roomStarted = Boolean(started);
       const me = this.roomPlayers.find((pl) => pl.id === this.saveData.id);
@@ -248,8 +251,15 @@ const Core = {
         this.showWaitingOverlay();
       } else {
         this.hideWaitingOverlay();
-        this.startOnlineMatchTimer(this.roomDurationMin);
-        this.toast('⚔️ ম্যাচ শুরু! সময়: ' + this.roomDurationMin + ' মিনিট!');
+        this.showOnlineCommsBar();
+        if (this.roomDurationMin > 0) {
+          this.startOnlineMatchTimer(this.roomDurationMin);
+          this.toast('⚔️ ম্যাচ শুরু! সময়: ' + this.roomDurationMin + ' মিনিট!');
+        } else {
+          const badge = document.getElementById('arenaModeBadge');
+          if (badge) badge.innerText = 'Room #' + this.roomCode + ' • Full Match (P' + (this.mySlot + 1) + ')';
+          this.toast('⚔️ সম্পূর্ণ ম্যাচ শুরু! জয় না হওয়া পর্যন্ত চলবে!');
+        }
         if (this.activeGame && this.activeGame.onOnlineStart) {
           this.activeGame.onOnlineStart(this.roomPlayers, this.roomTeamMode);
         }
@@ -262,6 +272,12 @@ const Core = {
       if (this.activeGame && this.activeGame.onRemoteState) {
         this.activeGame.onRemoteState(state);
       }
+    });
+    socket.on('room_chat_msg', ({ sender, text, isEmoji }) => {
+      this.showFloatingChatBubble(sender, text, isEmoji);
+    });
+    socket.on('voice_signal', async ({ fromSocketId, signal }) => {
+      await this.handleVoiceSignal(fromSocketId, signal);
     });
   },
   showRoyalPopup(title, subtitle, bodyHtml) {
@@ -289,15 +305,18 @@ const Core = {
   },
   openOnlineRoomSetup() {
     const isLudo = this.selectedGameId === 'ludo';
-    this.selDuration = 5;
+    this.selDuration = isLudo ? 0 : 5;
     this.selLudoMode = '2_0';
-    const timeBtns =
+    const timeBtns = isLudo ? (
+      '<div style="background:rgba(16,185,129,0.18); border:1px solid #10b981; border-radius:12px; padding:9px; margin-bottom:12px; font-size:12px; font-weight:800; color:#6ee7b7;">👑 Ludo Full Match — সব গুটি ঘরে না যাওয়া পর্যন্ত চলবে!</div>'
+    ) : (
       '<div style="font-size:11.5px; font-weight:800; color:#fde047; text-align:left; margin-bottom:6px;">⏱️ ম্যাচের সময় নির্বাচন করুন:</div>' +
       '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:14px;">' +
         '<button id="caDur5" onclick="Core.pickRoomDur(5)" style="padding:10px 4px; border-radius:12px; border:2px solid #fde047; background:rgba(245,158,11,0.28); color:#fde047; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 5 মিনিট</button>' +
         '<button id="caDur10" onclick="Core.pickRoomDur(10)" style="padding:10px 4px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 10 মিনিট</button>' +
         '<button id="caDur20" onclick="Core.pickRoomDur(20)" style="padding:10px 4px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 20 মিনিট</button>' +
-      '</div>';
+      '</div>'
+    );
     const ludoBtns = isLudo ? (
       '<div style="font-size:11.5px; font-weight:800; color:#6ee7b7; text-align:left; margin-bottom:6px;">🎲 প্লেয়ার ও টিম মোড নির্বাচন করুন:</div>' +
       '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px;">' +
@@ -338,7 +357,7 @@ const Core = {
     const parts = this.selLudoMode.split('_');
     const maxPlayers = this.selectedGameId === 'ludo' ? Number(parts.at(0)) : 2;
     const teamMode = this.selectedGameId === 'ludo' && parts.at(1) === '1';
-    const durationMin = this.selDuration || 5;
+    const durationMin = this.selectedGameId === 'ludo' ? 0 : (this.selDuration || 5);
     this.closeRoyalPopup();
     this.mySlot = 0;
     socket.emit('create_room', {
@@ -368,12 +387,13 @@ const Core = {
       ov.style.cssText = 'position:fixed; inset:0; background:rgba(2,44,34,0.95); z-index:95; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center;';
       document.body.appendChild(ov);
     }
+    const timeLabel = this.roomDurationMin > 0 ? ('⏱️ ' + this.roomDurationMin + ' মিনিট') : '👑 সম্পূর্ণ ম্যাচ (No Timer)';
     const joinedNames = this.roomPlayers.map((p) => '✅ ' + p.name + ' (P' + (p.slot + 1) + ')').join('<br>');
     ov.innerHTML =
       '<div style="background:#0f172a; border:2.5px solid #f59e0b; border-radius:20px; padding:22px; max-width:340px; width:100%; box-shadow:0 12px 35px rgba(0,0,0,0.8);">' +
         '<div style="display:inline-block; background:linear-gradient(135deg,#fde047,#d97706); color:#000; font-size:10px; font-weight:900; padding:3px 12px; border-radius:20px; margin-bottom:8px;">👑 CHATGA ADDA</div>' +
         '<div style="font-size:17px; font-weight:900; color:#fde047; margin-bottom:6px;">⏳ প্রতিপক্ষের জন্য অপেক্ষা করা হচ্ছে...</div>' +
-        '<div style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">ম্যাচের সময়: ⏱️ ' + this.roomDurationMin + ' মিনিট</div>' +
+        '<div style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">মোড: ' + timeLabel + '</div>' +
         '<div style="background:#1e293b; border:1.5px dashed #fde047; border-radius:12px; padding:10px; margin-bottom:12px;">' +
           '<div style="font-size:11px; color:#94a3b8;">ROOM CODE</div>' +
           '<div style="font-size:28px; font-weight:900; color:#fde047; letter-spacing:4px;">' + this.roomCode + '</div>' +
@@ -391,9 +411,164 @@ const Core = {
     const ov = document.getElementById('onlineWaitOverlay');
     if (ov) ov.remove();
   },
+  showOnlineCommsBar() {
+    let bar = document.getElementById('caOnlineCommsBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'caOnlineCommsBar';
+      bar.style.cssText = 'position:fixed; bottom:6px; left:8px; right:8px; max-width:420px; margin:0 auto; background:rgba(4,19,15,0.96); border:1.5px solid #f59e0b; border-radius:14px; padding:6px 8px; z-index:85; box-shadow:0 6px 20px rgba(0,0,0,0.75);';
+      document.body.appendChild(bar);
+    }
+    const emojis = new Array('😂','🤣','😎','🔥','👏','😭','😡','❤️','👍','🎯','💀','🏆');
+    const emojiRow = emojis.map((em) =>
+      '<button onclick="Core.sendRoomChat(\'' + em + '\', true)" style="background:none; border:none; font-size:17px; cursor:pointer; padding:1px 2px;">' + em + '</button>'
+    ).join('');
+    bar.innerHTML =
+      '<div style="display:flex; justify-content:space-between; align-items:center; overflow-x:auto; margin-bottom:4px; padding-bottom:3px; border-bottom:1px solid rgba(255,255,255,0.1);">' +
+        emojiRow +
+      '</div>' +
+      '<div style="display:flex; gap:6px; align-items:center;">' +
+        '<button id="caMicBtn" onclick="Core.toggleVoiceMic()" style="background:#1e293b; color:#fde047; border:1px solid #f59e0b; border-radius:10px; padding:6px 9px; font-size:12px; font-weight:900; cursor:pointer; white-space:nowrap;">🎙️ Off</button>' +
+        '<input id="caChatInp" type="text" maxlength="50" placeholder="মেসেজ লিখুন..." onkeydown="if(event.key===\'Enter\')Core.submitChatInput()" style="flex:1; min-width:0; background:#0f172a; color:#fff; border:1px solid #334155; border-radius:10px; padding:6px 9px; font-size:12px; outline:none;">' +
+        '<button onclick="Core.submitChatInput()" style="background:linear-gradient(135deg,#fde047,#d97706); color:#000; border:none; border-radius:10px; padding:6px 11px; font-size:12px; font-weight:900; cursor:pointer;">➤</button>' +
+      '</div>';
+    bar.classList.remove('hidden');
+  },
+  hideOnlineCommsBar() {
+    const bar = document.getElementById('caOnlineCommsBar');
+    if (bar) bar.remove();
+    this.stopVoiceChat();
+  },
+  submitChatInput() {
+    const inp = document.getElementById('caChatInp');
+    if (!inp) return;
+    const txt = inp.value.trim();
+    if (!txt) return;
+    inp.value = '';
+    this.sendRoomChat(txt, false);
+  },
+  sendRoomChat(text, isEmoji) {
+    SFX.click();
+    if (this.mode !== 'online' || !this.roomCode) return;
+    socket.emit('room_chat', {
+      code: this.roomCode,
+      sender: this.saveData.name,
+      text,
+      isEmoji
+    });
+  },
+  showFloatingChatBubble(sender, text, isEmoji) {
+    let wrap = document.getElementById('caChatFloatWrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'caChatFloatWrap';
+      wrap.style.cssText = 'position:fixed; top:56px; left:10px; right:10px; pointer-events:none; z-index:92; display:flex; flex-direction:column; align-items:center; gap:4px;';
+      document.body.appendChild(wrap);
+    }
+    const item = document.createElement('div');
+    item.style.cssText = isEmoji
+      ? 'background:rgba(15,23,42,0.92); border:1.5px solid #fde047; border-radius:20px; padding:4px 14px; font-size:14px; font-weight:900; color:#fde047; box-shadow:0 4px 12px rgba(0,0,0,0.6);'
+      : 'background:rgba(6,78,59,0.95); border:1.5px solid #fde047; border-radius:14px; padding:5px 12px; font-size:12.5px; font-weight:800; color:#fff; box-shadow:0 4px 12px rgba(0,0,0,0.6);';
+    item.innerHTML = isEmoji
+      ? '<span style="font-size:11px; color:#a7f3d0;">' + sender + ':</span> <span style="font-size:22px;">' + text + '</span>'
+      : '<span style="color:#fde047;">💬 ' + sender + ':</span> ' + text;
+    wrap.appendChild(item);
+    setTimeout(() => { item.remove(); }, 3400);
+  },
+  async toggleVoiceMic() {
+    SFX.click();
+    const btn = document.getElementById('caMicBtn');
+    if (this.micActive) {
+      this.stopVoiceChat();
+      if (btn) { btn.innerText = '🎙️ Off'; btn.style.background = '#1e293b'; btn.style.color = '#fde047'; }
+      this.toast('🔇 মাইক্রোফোন বন্ধ করা হয়েছে');
+      return;
+    }
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return this.toast('⚠️ এই ব্রাউজারে ভয়েস সাপোর্ট নেই');
+      }
+      this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      this.micActive = true;
+      if (btn) { btn.innerText = '🎙️ Live'; btn.style.background = '#dc2626'; btn.style.color = '#fff'; }
+      this.toast('🎙️ লাইভ ভয়েস চালু হয়েছে! টিমমেটরা এখন শুনতে পাবে');
+      this.roomPlayers.forEach((pl) => {
+        if (pl.socketId && pl.socketId !== socket.id) {
+          this.createPeerAndOffer(pl.socketId);
+        }
+      });
+    } catch (e) {
+      this.toast('⚠️ মাইক্রোফোন পারমিশন দিন!');
+    }
+  },
+  getPeerConnection(remoteSocketId) {
+    if (this.peers[remoteSocketId]) return this.peers[remoteSocketId];
+    const pc = new RTCPeerConnection({ iceServers: new Array({ urls: 'stun:https://google.com' }) });
+    if (this.localStream) {
+      this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
+    }
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) {
+        socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId, signal: { candidate: ev.candidate } });
+      }
+    };
+    pc.ontrack = (ev) => {
+      let aud = document.getElementById('caAud_' + remoteSocketId);
+      if (!aud) {
+        aud = document.createElement('audio');
+        aud.id = 'caAud_' + remoteSocketId;
+        aud.autoplay = true;
+        document.body.appendChild(aud);
+      }
+      aud.srcObject = ev.streams.at(0);
+    };
+    this.peers[remoteSocketId] = pc;
+    return pc;
+  },
+  async createPeerAndOffer(remoteSocketId) {
+    const pc = this.getPeerConnection(remoteSocketId);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId, signal: { sdp: pc.localDescription } });
+  },
+  async handleVoiceSignal(fromSocketId, signal) {
+    try {
+      const pc = this.getPeerConnection(fromSocketId);
+      if (signal.sdp) {
+        await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+        if (signal.sdp.type === 'offer') {
+          if (!this.localStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            try {
+              this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+              this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
+            } catch (e) {}
+          }
+          const ans = await pc.createAnswer();
+          await pc.setLocalDescription(ans);
+          socket.emit('voice_signal', { code: this.roomCode, targetSocketId: fromSocketId, signal: { sdp: pc.localDescription } });
+        }
+      } else if (signal.candidate) {
+        await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+      }
+    } catch (e) {}
+  },
+  stopVoiceChat() {
+    this.micActive = false;
+    if (this.localStream) {
+      this.localStream.getTracks().forEach((t) => t.stop());
+      this.localStream = null;
+    }
+    Object.keys(this.peers).forEach((k) => {
+      try { this.peers[k].close(); } catch (e) {}
+      const aud = document.getElementById('caAud_' + k);
+      if (aud) aud.remove();
+    });
+    this.peers = {};
+  },
   startOnlineMatchTimer(mins) {
     clearInterval(this.roomTimerIv);
-    let secLeft = (mins || 5) * 60;
+    if (!mins || mins <= 0) return;
+    let secLeft = mins * 60;
     const badge = document.getElementById('arenaModeBadge');
     this.roomTimerIv = setInterval(() => {
       if (window.isGamePaused) return;
@@ -729,6 +904,7 @@ const Core = {
     SFX.click();
     window.isGamePaused = false;
     clearInterval(this.roomTimerIv);
+    this.hideOnlineCommsBar();
     this.hideWaitingOverlay();
     document.getElementById('pauseModal').classList.add('hidden');
     if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
