@@ -276,6 +276,8 @@ io.on('connection', (socket) => {
       const survivor = room.players.find((pl) => pl.id !== playerId);
       if (survivor) {
         awardRoomVictory(room, survivor.id, 'প্রতিপক্ষ গেম থেকে বের হয়ে যাওয়ায় আপনি বিজয়ী!');
+      } else {
+        rooms.delete(cleanCode);
       }
     }
   });
