@@ -306,6 +306,7 @@ const Core = {
       this.activeGame = null;
       this.roomStarted = false;
       this.roomCode = '';
+      this.mode = 'offline_p2';
       if (winnerId === this.saveData.id) {
         SFX.win();
         this.toast('🏆 ' + reason + ' (+' + coinsWon + ' Coins জিতেছেন!)');
@@ -413,6 +414,7 @@ const Core = {
       durationMin
     });
   },
+
   cancelWaitingRoom() {
     SFX.click();
     if (this.mode === 'online' && this.roomCode) {
@@ -424,6 +426,7 @@ const Core = {
       }
       this.roomCode = '';
       this.roomStarted = false;
+      this.mode = 'offline_p2';
     }
     this.hideWaitingOverlay();
     this.exitToLobby();
@@ -628,48 +631,71 @@ const Core = {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         return this.toast('⚠️ এই ব্রাউজারে ভয়েস সাপোর্ট নেই');
       }
-      this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      this.localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
       this.micActive = true;
       if (btn) { btn.innerText = '🎙️ Live'; btn.style.background = '#dc2626'; btn.style.color = '#fff'; }
-      this.toast('🎙️ লাইভ ভয়েস চালু হয়েছে! টিমমেটরা এখন শুনতে পাবে');
+      this.toast('🎙️ লাইভ ভয়েস চালু হয়েছে! প্রতিপক্ষ এখন শুনতে পাবে');
+      let sentOffer = false;
       this.roomPlayers.forEach((pl) => {
         if (pl.socketId && pl.socketId !== socket.id) {
+          sentOffer = true;
           this.createPeerAndOffer(pl.socketId);
         }
       });
+      if (!sentOffer && this.roomCode) {
+        this.createPeerAndOffer(null);
+      }
     } catch (e) {
-      this.toast('⚠️ মাইক্রোফোন পারমিশন দিন!');
+      this.toast('⚠️ ব্রাউজার সেটিংস থেকে মাইক্রোফোন পারমিশন Allow করুন!');
     }
   },
   getPeerConnection(remoteSocketId) {
-    if (this.peers[remoteSocketId]) return this.peers[remoteSocketId];
-    const pc = new RTCPeerConnection({ iceServers: new Array({ urls: 'stun:https://google.com' }) });
+    const key = remoteSocketId || 'room_peer';
+    if (this.peers[key]) return this.peers[key];
+    const pc = new RTCPeerConnection({
+      iceServers: new Array(
+        { urls: 'stun:https://google.com' },
+        { urls: 'stun:https://google.com' }
+      )
+    });
     if (this.localStream) {
       this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
     }
     pc.onicecandidate = (ev) => {
       if (ev.candidate) {
-        socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId, signal: { candidate: ev.candidate } });
+        socket.emit('voice_signal', {
+          code: this.roomCode,
+          targetSocketId: remoteSocketId || null,
+          signal: { candidate: ev.candidate }
+        });
       }
     };
     pc.ontrack = (ev) => {
-      let aud = document.getElementById('caAud_' + remoteSocketId);
+      let aud = document.getElementById('caAud_' + key);
       if (!aud) {
         aud = document.createElement('audio');
-        aud.id = 'caAud_' + remoteSocketId;
+        aud.id = 'caAud_' + key;
         aud.autoplay = true;
+        aud.setAttribute('playsinline', 'true');
         document.body.appendChild(aud);
       }
       aud.srcObject = ev.streams.at(0);
+      aud.play().catch(() => {});
     };
-    this.peers[remoteSocketId] = pc;
+    this.peers[key] = pc;
     return pc;
   },
   async createPeerAndOffer(remoteSocketId) {
     const pc = this.getPeerConnection(remoteSocketId);
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId, signal: { sdp: pc.localDescription } });
+    socket.emit('voice_signal', {
+      code: this.roomCode,
+      targetSocketId: remoteSocketId || null,
+      signal: { sdp: pc.localDescription }
+    });
   },
   async handleVoiceSignal(fromSocketId, signal) {
     try {
@@ -679,13 +705,22 @@ const Core = {
         if (signal.sdp.type === 'offer') {
           if (!this.localStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
             try {
-              this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+              this.localStream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+              });
               this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
+              this.micActive = true;
+              const btn = document.getElementById('caMicBtn');
+              if (btn) { btn.innerText = '🎙️ Live'; btn.style.background = '#dc2626'; btn.style.color = '#fff'; }
             } catch (e) {}
           }
           const ans = await pc.createAnswer();
           await pc.setLocalDescription(ans);
-          socket.emit('voice_signal', { code: this.roomCode, targetSocketId: fromSocketId, signal: { sdp: pc.localDescription } });
+          socket.emit('voice_signal', {
+            code: this.roomCode,
+            targetSocketId: fromSocketId,
+            signal: { sdp: pc.localDescription }
+          });
         }
       } else if (signal.candidate) {
         await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
