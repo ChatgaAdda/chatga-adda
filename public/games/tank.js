@@ -19,7 +19,7 @@ window.GameModules.tank = {
         </div>
         <input type="range" id="tkAng" min="15" max="80" value="45" style="width:100%; margin-bottom:6px;">
         <input type="range" id="tkPow" min="25" max="100" value="65" style="width:100%; margin-bottom:8px;">
-        <button class="ctrl-btn" id="tkFireBtn" style="width:100%;">🚀 FIRE CANNON</button>
+        <button class="full-btn btn-gold" id="tkFireBtn" style="margin:0;">🚀 FIRE CANNON</button>
       </div>
     `;
 
@@ -53,7 +53,7 @@ window.GameModules.tank = {
         vx: Math.cos(rad) * spd * dir,
         vy: -Math.sin(rad) * spd
       };
-      SFX.hit();
+      SFX.move();
       if (isOnline && !fromRemote) ctx.syncMove({ type: 'fire', ang, pow });
     };
 
@@ -132,7 +132,7 @@ window.GameModules.tank = {
           updateUI();
           nextTurn();
         } else if (hitWall || shell.y >= 400 || shell.x < 0 || shell.x > 380) {
-          SFX.wrong();
+          SFX.capture();
           Core.spawnParticles(particles, shell.x, shell.y, '#f97316', 18);
           nextTurn();
         }
