@@ -33,7 +33,7 @@ const defaultConfig = {
   promo2Url: 'https://diamondshopbd.com',
   whatsappUrl: 'https://wa.me',
   whatsappDisplay: '01871682222',
-  telegramUrl: 'https://t.me',
+  telegramUrl: 'https://t.me/ShykatAllinOneBot',
   notice: '🎮 স্বাগতম Chatga Adda-তে! ৪০টি প্রিমিয়াম গেম খেলুন ফ্রি অফলাইন ও অনলাইনে! 📲 অফলাইন অ্যাপ (APK) ডাউনলোড করতে নিচে Scroll করুন ⬇',
   gameOrder: new Array()
 };
