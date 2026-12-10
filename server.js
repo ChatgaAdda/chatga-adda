@@ -31,7 +31,7 @@ const defaultConfig = {
   promo1Url: 'https://shykatmart.com',
   promo2Name: 'DiamondShopBD.com',
   promo2Url: 'https://diamondshopbd.com',
-  whatsappUrl: 'https://wa.me',
+  whatsappUrl: 'https://wa.me/8801871682222',
   whatsappDisplay: '01871682222',
   telegramUrl: 'https://t.me/ShykatAllinOneBot',
   notice: '🎮 স্বাগতম Chatga Adda-তে! ৪০টি প্রিমিয়াম গেম খেলুন ফ্রি অফলাইন ও অনলাইনে! 📲 অফলাইন অ্যাপ (APK) ডাউনলোড করতে নিচে Scroll করুন ⬇',
