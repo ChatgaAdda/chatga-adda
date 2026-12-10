@@ -22,10 +22,10 @@ window.GameModules.dots = {
     } else {
       const slot = this.isOnline ? this.mySlot : 0;
       api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1.2fr 1fr; gap:10px;">' +
-          `<button class="pad-btn" style="height:54px; font-size:24px;" onpointerdown="GameModules.dots.steer(${slot},-1)">◀ LEFT</button>` +
+        '<div style="display:grid; grid-template-columns:1fr 1.25fr 1fr; gap:10px;">' +
+          `<button class="pad-btn" style="height:54px; font-size:22px;" onpointerdown="GameModules.dots.steer(${slot},-1)">◀ LEFT</button>` +
           `<button class="fire-btn" style="height:54px; border-radius:14px; font-size:15px;" onpointerdown="GameModules.dots.boost(${slot})">🔥 NITRO</button>` +
-          `<button class="pad-btn" style="height:54px; font-size:24px;" onpointerdown="GameModules.dots.steer(${slot},1)">RIGHT ▶</button>` +
+          `<button class="pad-btn" style="height:54px; font-size:22px;" onpointerdown="GameModules.dots.steer(${slot},1)">RIGHT ▶</button>` +
         '</div>';
     }
 
@@ -37,14 +37,16 @@ window.GameModules.dots = {
   },
   setupRace() {
     this.roadOffset = 0;
-    this.speed = 5.5 + this.level * 0.35;
-    this.targetDist = 1200 + this.level * 300;
+    this.speed = 5.6 + this.level * 0.35;
+    this.targetDist = 1400 + this.level * 320;
     this.cars = new Array(
-      { lane: 1, x: 130, dist: 0, nitro: 0, color: '#38bdf8' },
-      { lane: 2, x: 210, dist: 0, nitro: 0, color: '#f43f5e' }
+      { lane: 1, x: 142, dist: 0, nitro: 0, color: '#38bdf8', label: 'P1' },
+      { lane: 2, x: 198, dist: 0, nitro: 0, color: '#f43f5e', label: 'P2' }
     );
     this.traffic = new Array();
+    this.boostPads = new Array();
     this.coins = new Array();
+    this.sirenFlash = 0;
     this.tick = 0;
     this.updateHUD();
   },
@@ -63,30 +65,31 @@ window.GameModules.dots = {
     const c = this.cars.at(slot);
     if (c && c.nitro <= 0) {
       SFX.move();
-      c.nitro = 45;
+      c.nitro = 50;
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'boost', slot });
     }
   },
   updateHUD() {
     const c0 = this.cars.at(0), c1 = this.cars.at(1);
     if (this.isOnline) {
-      this.api.setTurn('Online 3D Race', '#0284c7');
+      this.api.setTurn('🚨 Online Police Chase', '#dc2626');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `P1: ${this.scores.at(0)}m | P2: ${this.scores.at(1)}m`);
     } else if (this.is2P) {
-      this.api.setTurn(`Race to ${this.targetDist}m`, '#0284c7');
+      this.api.setTurn(`Escape ${this.targetDist}m`, '#dc2626');
       this.api.updateScore(Math.floor(c0.dist), Math.floor(c1.dist), `🔵 ${Math.floor(c0.dist)}m | 🔴 ${Math.floor(c1.dist)}m`);
     } else {
-      this.api.setTurn(`Track ${this.level}/15`, '#0284c7');
-      this.api.updateScore(Math.floor(c0.dist), 0, `Dist: ${Math.floor(c0.dist)}/${this.targetDist}m`);
+      this.api.setTurn(`🚨 Highway ${this.level}/15`, '#dc2626');
+      this.api.updateScore(Math.floor(c0.dist), 0, `Escape: ${Math.floor(c0.dist)}/${this.targetDist}m`);
     }
   },
   onRemoteState(st) {
     if (!st) return;
     if (st.type === 'lane') this.cars.at(st.slot).lane = st.lane;
-    else if (st.type === 'boost') this.cars.at(st.slot).nitro = 45;
+    else if (st.type === 'boost') this.cars.at(st.slot).nitro = 50;
     else if (st.type === 'sync' && this.mySlot === 1) {
       if (Array.isArray(st.scores)) this.scores = st.scores;
       if (Array.isArray(st.traffic)) this.traffic = st.traffic;
+      if (Array.isArray(st.boostPads)) this.boostPads = st.boostPads;
       if (typeof st.c0Lane === 'number') this.cars.at(0).lane = st.c0Lane;
       this.updateHUD();
     }
@@ -97,10 +100,12 @@ window.GameModules.dots = {
     const laneX = new Array(88, 142, 198, 252);
     if (!window.isGamePaused) {
       this.tick++;
-      this.roadOffset = (this.roadOffset + this.speed * 1.6) % 40;
+      this.sirenFlash = Math.floor(this.tick / 8) % 2;
+      this.roadOffset = (this.roadOffset + this.speed * 1.7) % 40;
+
       this.cars.forEach((c, idx) => {
-        c.x += (laneX.at(c.lane) - c.x) * 0.25;
-        const spd = this.speed + (c.nitro > 0 ? 4.5 : 0);
+        c.x += (laneX.at(c.lane) - c.x) * 0.26;
+        const spd = this.speed + (c.nitro > 0 ? 5.2 : 0);
         if (c.nitro > 0) c.nitro--;
         c.dist += spd * 0.45;
         this.scores.splice(idx, 1, Math.floor(c.dist));
@@ -108,32 +113,63 @@ window.GameModules.dots = {
 
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
-        if (this.tick % Math.max(26, 48 - this.level) === 0) {
+        // বাংলাদেশি পুলিশ গাড়ি ও সাধারণ গাড়ি স্পন
+        if (this.tick % Math.max(25, 46 - this.level) === 0) {
           const ln = Math.floor(Math.random() * 4);
-          const cols = new Array('#ef4444', '#eab308', '#a855f7', '#10b981');
-          this.traffic.push({ lane: ln, z: 0.05, color: cols.at(ln) });
+          const isPolice = Math.random() < 0.55;
+          const cols = new Array('#eab308', '#10b981', '#a855f7', '#f97316');
+          this.traffic.push({ lane: ln, z: 0.05, isPolice, color: isPolice ? '#1e3a8a' : cols.at(ln) });
         }
-        if (this.tick % 38 === 0) this.coins.push({ lane: Math.floor(Math.random() * 4), z: 0.05 });
+        // রাস্তায় স্পিড বুস্ট প্যাড (⚡) ও গোল্ড কয়েন স্পন
+        if (this.tick % 52 === 0) {
+          this.boostPads.push({ lane: Math.floor(Math.random() * 4), z: 0.05 });
+        }
+        if (this.tick % 36 === 0) {
+          this.coins.push({ lane: Math.floor(Math.random() * 4), z: 0.05 });
+        }
 
         if (!this.is2P) {
           const bot = this.cars.at(1);
-          const danger = this.traffic.find((t) => t.lane === bot.lane && t.z > 0.55 && t.z < 0.88);
+          const danger = this.traffic.find((t) => t.lane === bot.lane && t.z > 0.52 && t.z < 0.88);
           if (danger) bot.lane = (bot.lane + 1) % 4;
         }
 
+        // স্পিড বুস্ট প্যাড চেক
+        for (let i = this.boostPads.length - 1; i >= 0; i--) {
+          const bp = this.boostPads.at(i);
+          bp.z += 0.015 + this.level * 0.0008;
+          if (bp.z > 1.12) { this.boostPads.splice(i, 1); continue; }
+          if (bp.z > 0.84 && bp.z < 0.98) {
+            this.cars.forEach((c, idx) => {
+              if (!this.is2P && idx === 1) return;
+              if (c.lane === bp.lane) {
+                SFX.goal();
+                c.nitro = 55;
+                c.dist += 45;
+                Core.spawnParticles(this.particles, c.x, 360, '#fde047', 14);
+                this.boostPads.splice(i, 1);
+                if (!this.is2P) Core.toast('⚡ SPEED BOOST! সুপার স্পিড!');
+              }
+            });
+          }
+        }
+
+        // পুলিশ ও ট্রাফিক ধাক্কা চেক
         for (let i = this.traffic.length - 1; i >= 0; i--) {
           const tr = this.traffic.at(i);
-          tr.z += 0.014 + this.level * 0.0008;
+          tr.z += (tr.isPolice ? 0.0165 : 0.0135) + this.level * 0.0008;
           if (tr.z > 1.15) { this.traffic.splice(i, 1); continue; }
           if (tr.z > 0.84 && tr.z < 0.98) {
             this.cars.forEach((c, idx) => {
               if (!this.is2P && idx === 1) return;
               if (c.lane === tr.lane) {
                 SFX.capture();
-                Core.spawnParticles(this.particles, c.x, 355, '#ef4444', 20);
-                c.dist = Math.max(0, c.dist - 90);
+                Core.spawnParticles(this.particles, c.x, 355, tr.isPolice ? '#3b82f6' : '#ef4444', 22);
+                const pen = tr.isPolice ? 140 : 80;
+                c.dist = Math.max(0, c.dist - pen);
+                c.nitro = 0;
                 this.traffic.splice(i, 1);
-                if (!this.is2P) Core.toast('💥 ট্রাফিক ধাক্কা! -90m');
+                if (!this.is2P) Core.toast(tr.isPolice ? '🚨 BD POLICE ধাক্কা! -140m' : '💥 গাড়িতে ধাক্কা! -80m');
               }
             });
           }
@@ -144,9 +180,7 @@ window.GameModules.dots = {
           cn.z += 0.015;
           if (cn.z > 1.1) { this.coins.splice(i, 1); continue; }
           if (cn.z > 0.85 && cn.z < 0.98 && this.cars.at(0).lane === cn.lane) {
-            SFX.coin();
-            this.cars.at(0).dist += 60;
-            this.coins.splice(i, 1);
+            SFX.coin(); this.cars.at(0).dist += 60; this.coins.splice(i, 1);
           }
         }
 
@@ -156,34 +190,35 @@ window.GameModules.dots = {
             SFX.win();
             if (!this.is2P && this.level < 15) {
               this.api.unlockLevel(this.level + 1);
-              Core.toast(`🏆 Track ${this.level} Won!`);
-              this.level++;
-              this.setupRace();
+              Core.toast(`🏆 Highway ${this.level} Escaped!`);
+              this.level++; this.setupRace();
             } else {
               cancelAnimationFrame(this.raf);
-              return this.api.onWin(c0.dist >= c1.dist ? '🔵 P1 (3D Turbo Champion!)' : '🔴 P2 (3D Turbo Champion!)');
+              return this.api.onWin(c0.dist >= c1.dist ? '🔵 P1 (Highway Escape King!)' : '🔴 P2 (Highway Escape King!)');
             }
           }
         }
         this.updateHUD();
-        if (this.isOnline && now - this.lastSync > 55) {
+        if (this.isOnline && now - this.lastSync > 45) {
           this.lastSync = now;
-          this.api.syncMove({ type: 'sync', scores: this.scores, c0Lane: this.cars.at(0).lane, traffic: this.traffic });
+          this.api.syncMove({ type: 'sync', scores: this.scores, c0Lane: this.cars.at(0).lane, traffic: this.traffic, boostPads: this.boostPads });
         }
       }
     }
 
     const ctx = this.ctx;
+    // বাংলাদেশি হাইওয়ে আকাশ ও সবুজ মাঠ
     const sky = ctx.createLinearGradient(0, 0, 0, 120);
-    sky.addColorStop(0, '#090d16'); sky.addColorStop(1, '#1e1b4b');
+    sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#7dd3fc');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 340, 120);
-    ctx.fillStyle = '#064e3b'; ctx.fillRect(0, 115, 340, 300);
+    ctx.fillStyle = '#15803d'; ctx.fillRect(0, 115, 340, 300);
 
+    // 3D হাইওয়ে পিচঢালা রাস্তা
     ctx.fillStyle = '#1e293b';
     ctx.beginPath(); ctx.moveTo(125, 115); ctx.lineTo(215, 115); ctx.lineTo(325, 415); ctx.lineTo(15, 415); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
     ctx.setLineDash(new Array(14, 14)); ctx.lineDashOffset = -this.roadOffset;
     new Array(0.25, 0.5, 0.75).forEach((r) => {
       ctx.beginPath(); ctx.moveTo(125 + 90 * r, 115); ctx.lineTo(15 + 310 * r, 415); ctx.stroke();
@@ -192,24 +227,46 @@ window.GameModules.dots = {
 
     const projX = (lane, z) => (136 + lane * 22) + (laneX.at(lane) - (136 + lane * 22)) * z;
 
+    // স্পিড বুস্ট প্যাড (⚡)
+    this.boostPads.forEach((bp) => {
+      const y = 115 + bp.z * 300, x = projX(bp.lane, bp.z), sc = 0.3 + bp.z * 0.75;
+      ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+      ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.roundRect(-18, -12, 36, 24, 5); ctx.fill();
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('⚡⚡', 0, 5);
+      ctx.restore();
+    });
+
     this.coins.forEach((cn) => {
       ctx.fillStyle = '#fde047';
       ctx.beginPath(); ctx.arc(projX(cn.lane, cn.z), 115 + cn.z * 300, 4 + cn.z * 8, 0, Math.PI * 2); ctx.fill();
     });
 
+    // BD POLICE ও সাধারণ গাড়ি আঁকা
     this.traffic.forEach((tr) => {
       const sc = 0.28 + tr.z * 0.75;
       ctx.save(); ctx.translate(projX(tr.lane, tr.z), 115 + tr.z * 300); ctx.scale(sc, sc);
-      ctx.fillStyle = tr.color; ctx.beginPath(); ctx.roundRect(-20, -28, 40, 46, 8); ctx.fill();
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(-15, -18, 30, 14);
-      ctx.fillStyle = '#ef4444'; ctx.fillRect(-16, 12, 10, 5); ctx.fillRect(6, 12, 10, 5);
+      ctx.fillStyle = tr.color; ctx.beginPath(); ctx.roundRect(-21, -28, 42, 48, 8); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-15, -18, 30, 13);
+      if (tr.isPolice) {
+        // লাল-নীল পুলিশ সাইরেন লাইট ও BD POLICE ব্যাজ
+        ctx.fillStyle = this.sirenFlash === 0 ? '#ef4444' : '#38bdf8';
+        ctx.fillRect(-14, -4, 13, 6);
+        ctx.fillStyle = this.sirenFlash === 0 ? '#38bdf8' : '#ef4444';
+        ctx.fillRect(1, -4, 13, 6);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('BD POLICE', 0, 14);
+      }
       ctx.restore();
     });
 
+    // প্লেয়ার গাড়ি + পেছনে ধাওয়া করা পুলিশের সাইরেন আভা
     const drawCar = (c, yPos) => {
       ctx.save(); ctx.translate(c.x, yPos);
       if (c.nitro > 0) {
-        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(-10, 24); ctx.lineTo(0, 44); ctx.lineTo(10, 24); ctx.fill();
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(-12, 24); ctx.lineTo(0, 48); ctx.lineTo(12, 24); ctx.fill();
       }
       ctx.fillStyle = c.color; ctx.beginPath(); ctx.roundRect(-20, -26, 40, 50, 9); ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
@@ -219,6 +276,14 @@ window.GameModules.dots = {
     };
     if (this.is2P || !this.isOnline) drawCar(this.cars.at(1), 315);
     drawCar(this.cars.at(0), 368);
+
+    // নিচে ধাওয়া করা বাংলাদেশি পুলিশ টহল কার (Siren Chase)
+    const chaseX = this.cars.at(0).x;
+    ctx.save(); ctx.translate(chaseX, 408);
+    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-20, -10, 40, 16);
+    ctx.fillStyle = this.sirenFlash === 0 ? '#ef4444' : '#38bdf8'; ctx.fillRect(-14, -12, 13, 5);
+    ctx.fillStyle = this.sirenFlash === 0 ? '#38bdf8' : '#ef4444'; ctx.fillRect(1, -12, 13, 5);
+    ctx.restore();
 
     Core.updateAndDrawParticles(ctx, this.particles);
     this.raf = requestAnimationFrame(() => this.loop());
