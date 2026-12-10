@@ -564,7 +564,31 @@ const Core = {
   getPeerConnection(remoteSocketId) {
     const key = remoteSocketId || 'room_peer';
     if (this.peers[key]) return this.peers[key];
-    const pc = new RTCPeerConnection({ iceServers: new Array({ urls: 'stun:https://chatga-adda.onrender.com' }, { urls: 'stun:https://chatga-adda.onrender.com' }) });
+    const pc = new RTCPeerConnection({
+      iceServers: [
+        { urls: 'stun:stun.relay.metered.ca:80' },
+        {
+          urls: 'turn:standard.relay.metered.ca:80',
+          username: 'f5f3195599e2e220e9db67ad',
+          credential: 'VEnP0W06H2t75g7R'
+        },
+        {
+          urls: 'turn:standard.relay.metered.ca:80?transport=tcp',
+          username: 'f5f3195599e2e220e9db67ad',
+          credential: 'VEnP0W06H2t75g7R'
+        },
+        {
+          urls: 'turn:standard.relay.metered.ca:443',
+          username: 'f5f3195599e2e220e9db67ad',
+          credential: 'VEnP0W06H2t75g7R'
+        },
+        {
+          urls: 'turns:standard.relay.metered.ca:443?transport=tcp',
+          username: 'f5f3195599e2e220e9db67ad',
+          credential: 'VEnP0W06H2t75g7R'
+        }
+      ]
+    });
     if (this.localStream) this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
     pc.onicecandidate = (ev) => { if (ev.candidate) socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId || null, signal: { candidate: ev.candidate } }); };
     pc.ontrack = (ev) => {
