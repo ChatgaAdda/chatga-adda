@@ -421,12 +421,49 @@ if (bot) {
     return String(chatId) === ADMIN_ID;
   };
 
-  const ALL_GAME_IDS = new Array(
-    'ludo', 'snake', 'hockey', 'carrom', 'tank', 'pong', 'penalty', 'dots', 'tictactoe', 'sumo',
-    'bounce', 'spaceimpact', 'brick', 'knife', 'colorswitch', 'flappy', 'memory', 'fruit', 'stack', 'tug',
-    'tankbattle', 'brickblast', 'moneygrabber', 'fruitduel', 'pool', 'blockfit', 'basketball', 'archery', 'darts', 'bowling',
-    'flappybird', 'airhockey', 'carrompro', 'knifehit', 'connect4', 'cyberpong', 'towerstack', 'dotboxes', 'memoryflip', 'penaltykick'
+  const ALL_GAMES_META = new Array(
+    { id: 'ludo', name: 'Ludo Star Royal' },
+    { id: 'snake', name: 'Nokia Classic Snake' },
+    { id: 'hockey', name: 'Neon Air Hockey' },
+    { id: 'carrom', name: 'Chicken Jump' },
+    { id: 'tank', name: 'Tank Battle' },
+    { id: 'pong', name: 'Ping Pong Battle' },
+    { id: 'penalty', name: 'Penalty Shootout Pro' },
+    { id: 'dots', name: 'Chattogram Hill Run' },
+    { id: 'tictactoe', name: 'Tic-Tac-Toe Neon' },
+    { id: 'sumo', name: 'Archer Duel 3D' },
+    { id: 'bounce', name: 'Nokia Bounce World' },
+    { id: 'spaceimpact', name: 'Space Impact Pro' },
+    { id: 'brick', name: 'Brick Breaker DX' },
+    { id: 'knife', name: 'Knife Hit 2P' },
+    { id: 'colorswitch', name: 'Color Switch' },
+    { id: 'flappy', name: 'Beach Ball Volley' },
+    { id: 'memory', name: 'Memory Match' },
+    { id: 'fruit', name: '2-Over Cricket Pro' },
+    { id: 'stack', name: 'Stack Tower' },
+    { id: 'tug', name: 'Tug of War Pro' },
+    { id: 'tankbattle', name: 'Tank War 3D' },
+    { id: 'brickblast', name: 'Brick Blast Volley' },
+    { id: 'moneygrabber', name: 'Gold Miner 1v1' },
+    { id: 'fruitduel', name: 'Fruit Duel 1v1' },
+    { id: 'pool', name: '8-Ball Pool Pro' },
+    { id: 'blockfit', name: 'Falling Wall Fit' },
+    { id: 'basketball', name: 'Hoop Battle 1v1' },
+    { id: 'archery', name: 'Archery Target Pro' },
+    { id: 'darts', name: '301 Darts Pro' },
+    { id: 'bowling', name: 'Cornhole Toss Pro' },
+    { id: 'flappybird', name: 'Sky Bird 1v1' },
+    { id: 'airhockey', name: 'Spike Attacks' },
+    { id: 'carrompro', name: 'Carrom Striker Pro' },
+    { id: 'knifehit', name: 'Knife Master 1v1' },
+    { id: 'connect4', name: 'Connect 4 Pro' },
+    { id: 'cyberpong', name: 'Cyber Pong 1v1' },
+    { id: 'towerstack', name: 'Tower Stack 3D' },
+    { id: 'dotboxes', name: 'Dots & Boxes Pro' },
+    { id: 'memoryflip', name: 'Memory Duel 1v1' },
+    { id: 'penaltykick', name: 'Penalty Kick 1v1' }
   );
+  const ALL_GAME_IDS = ALL_GAMES_META.map((g) => g.id);
 
   function getOrderedGameList() {
     const saved = Array.isArray(siteConfig.gameOrder) ? siteConfig.gameOrder : new Array();
@@ -464,8 +501,11 @@ if (bot) {
   bot.onText(/^\/games$/, (msg) => {
     if (!isAdmin(msg)) return;
     const list = getOrderedGameList();
-    const lines = list.map((id, idx) => (idx + 1) + '. ' + id).join('\n');
-    bot.sendMessage(ADMIN_ID, '🎮 বর্তমান ৪০টি গেমের সিরিয়াল:\n━━━━━━━━━━━━━━━━━━━━\n' + lines + '\n\n💡 পজিশন বদলাতে লিখুন: /move <gameId> <number>\nউদাহরণ: /move fruit 1');
+    const lines = list.map((id, idx) => {
+      const meta = ALL_GAMES_META.find((g) => g.id === id);
+      return (idx + 1) + '. ' + id + ' — ' + (meta ? meta.name : id);
+    }).join('\n');
+    bot.sendMessage(ADMIN_ID, '🎮 বর্তমান ৪০টি গেমের সিরিয়াল ও নাম:\n━━━━━━━━━━━━━━━━━━━━\n' + lines + '\n\n💡 পজিশন বদলাতে লিখুন: /move <gameId> <number>\nউদাহরণ: /move dots 1');
   });
 
   bot.onText(/^\/move\s+(\S+)\s+(\d+)$/, (msg, match) => {
