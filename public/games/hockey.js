@@ -19,8 +19,10 @@ window.GameModules.hockey = {
     this.particles = new Array();
     this.paddles = new Array(
       { x: 160, y: 365, vx: 0, vy: 0, r: 24, col: '#38bdf8' },
-      { x: 160, y: 65, vx: 0, vy: 0, r: 24, col: '#f43f5e' }
+      { x: 160, y: 85, vx: 0, vy: 0, r: 24, col: '#f43f5e' }
     );
+    this.botSideTicks = 0;
+    this.botPatrolDir = 1;
     this.resetPuck(0);
 
     const handleTouch = (e) => {
@@ -61,7 +63,8 @@ window.GameModules.hockey = {
     this.raf = requestAnimationFrame(() => this.loop());
   },
   resetPuck(dir) {
-    this.puck = { x: 160, y: 215, vx: (Math.random() - 0.5) * 3, vy: dir === 0 ? 3.5 : -3.5, r: 14 };
+    this.botSideTicks = 0;
+    this.puck = { x: 160, y: 215, vx: (Math.random() - 0.5) * 4, vy: dir === 0 ? 4.2 : -4.2, r: 14 };
   },
   updateHUD() {
     this.api.setTurn(this.isOnline ? 'Online Air Hockey' : 'First to 10 Goals!', '#0284c7');
@@ -85,19 +88,36 @@ window.GameModules.hockey = {
     if (!window.isGamePaused) {
       if (this.isBot) {
         const bot = this.paddles.at(1), pk = this.puck;
-        let tx = 160, ty = 62;
-        if (pk.y < 210) {
-          // বল বটের পেছনে বা কর্নারে আটকে গেলে বট একটু সরে এসে সামনে থেকে মারবে
-          if (pk.y <= bot.y + 8) {
-            ty = Math.max(30, pk.y - 26);
-            tx = pk.x < 160 ? pk.x + 32 : pk.x - 32;
+        let tx = 160, ty = 98;
+
+        if (pk.y < 212) {
+          this.botSideTicks++;
+          // বল সাইডে বা বটের পেছনে আটকে গেলে বট সরে গিয়ে বলকে মাঝখানে ও নিচে মারবে
+          if (pk.x < 48 || pk.x > 272 || pk.y <= bot.y + 6) {
+            tx = 160;
+            ty = Math.max(36, pk.y - 34);
           } else {
-            tx = pk.x;
-            ty = Math.min(182, pk.y - 12);
+            // আক্রমণাত্মক শট নেওয়ার জন্য বলের পেছনে গিয়ে নিচে নামবে
+            tx = pk.x + (pk.x < 160 ? -6 : 6);
+            ty = Math.min(185, pk.y + 10);
           }
+          // ১.৫ সেকেন্ডের বেশি বটের কোর্টে বল থাকলে অটোমেটিক নিচে ক্লিয়ার করবে
+          if (this.botSideTicks > 90) {
+            pk.vx = (160 - pk.x) * 0.08;
+            pk.vy = 6.5;
+            this.botSideTicks = 0;
+          }
+        } else {
+          // বল প্লেয়ারের কোর্টে থাকলে বট কখনো গোলপোস্টের মাঝখানে স্থির বসে থাকবে না, ডানে-বামে ঘুরবে
+          this.botSideTicks = 0;
+          if (bot.x > 235) this.botPatrolDir = -1;
+          if (bot.x < 85) this.botPatrolDir = 1;
+          tx = bot.x + this.botPatrolDir * 3.2;
+          ty = 96 + Math.sin(now * 0.005) * 14;
         }
-        const bx = Math.max(34, Math.min(286, bot.x + Math.sign(tx - bot.x) * Math.min(4.6, Math.abs(tx - bot.x))));
-        const by = Math.max(32, Math.min(185, bot.y + Math.sign(ty - bot.y) * Math.min(4.6, Math.abs(ty - bot.y))));
+
+        const bx = Math.max(36, Math.min(284, bot.x + Math.sign(tx - bot.x) * Math.min(4.8, Math.abs(tx - bot.x))));
+        const by = Math.max(36, Math.min(186, bot.y + Math.sign(ty - bot.y) * Math.min(4.8, Math.abs(ty - bot.y))));
         bot.vx = bx - bot.x; bot.vy = by - bot.y; bot.x = bx; bot.y = by;
       }
 
@@ -105,16 +125,16 @@ window.GameModules.hockey = {
       if (canSim) {
         const pk = this.puck;
         pk.x += pk.vx; pk.y += pk.vy;
-        pk.vx *= 0.994; pk.vy *= 0.994;
+        pk.vx *= 0.995; pk.vy *= 0.995;
 
-        // Corner Unstick Guard (কর্নারে আটকে গেলে মাঝখানে ধাক্কা দেবে)
-        if (Math.hypot(pk.vx, pk.vy) < 1.2) {
-          pk.vx += (160 - pk.x) * 0.03;
-          pk.vy += (215 - pk.y) * 0.03;
+        // বল স্লো হয়ে গেলে বা সাইডে চেপে গেলে মাঝখানে ধাক্কা দেবে
+        if (Math.hypot(pk.vx, pk.vy) < 2.2) {
+          pk.vx += (160 - pk.x) * 0.04;
+          pk.vy += (pk.vy >= 0 ? 1.5 : -1.5);
         }
 
-        if (pk.x < 22) { pk.x = 22; pk.vx = Math.abs(pk.vx) + 1.2; SFX.click(); }
-        if (pk.x > 298) { pk.x = 298; pk.vx = -Math.abs(pk.vx) - 1.2; SFX.click(); }
+        if (pk.x < 24) { pk.x = 26; pk.vx = Math.max(3.2, Math.abs(pk.vx)); SFX.click(); }
+        if (pk.x > 296) { pk.x = 294; pk.vx = -Math.max(3.2, Math.abs(pk.vx)); SFX.click(); }
 
         const inGoalX = pk.x > 105 && pk.x < 215;
         if (pk.y < 20) {
@@ -123,14 +143,14 @@ window.GameModules.hockey = {
             this.scores.splice(0, 1, this.scores.at(0) + 1); this.updateHUD();
             if (!this.isOnline && this.scores.at(0) >= 10) { cancelAnimationFrame(this.raf); return this.api.onWin('🔵 P1 (Air Hockey Champion!)'); }
             this.resetPuck(1);
-          } else { pk.y = 20; pk.vy = Math.abs(pk.vy) + 1.5; SFX.click(); }
+          } else { pk.y = 22; pk.vy = Math.max(3.5, Math.abs(pk.vy)); SFX.click(); }
         } else if (pk.y > 410) {
           if (inGoalX) {
             SFX.goal(); Core.spawnParticles(this.particles, pk.x, 406, '#f43f5e', 24);
             this.scores.splice(1, 1, this.scores.at(1) + 1); this.updateHUD();
             if (!this.isOnline && this.scores.at(1) >= 10) { cancelAnimationFrame(this.raf); return this.api.onWin(this.isBot ? 'Bot AI' : '🔴 P2 (Air Hockey Champion!)'); }
             this.resetPuck(0);
-          } else { pk.y = 410; pk.vy = -Math.abs(pk.vy) - 1.5; SFX.click(); }
+          } else { pk.y = 408; pk.vy = -Math.max(3.5, Math.abs(pk.vy)); SFX.click(); }
         }
 
         this.paddles.forEach((pd) => {
@@ -138,8 +158,8 @@ window.GameModules.hockey = {
           if (dist < minD && dist > 0) {
             const nx = dx / dist, ny = dy / dist;
             pk.x = pd.x + nx * (minD + 2); pk.y = pd.y + ny * (minD + 2);
-            pk.vx = Math.max(-10, Math.min(10, nx * 6.8 + pd.vx * 0.6));
-            pk.vy = Math.max(-10, Math.min(10, ny * 6.8 + pd.vy * 0.6));
+            pk.vx = Math.max(-10, Math.min(10, nx * 7.2 + pd.vx * 0.55));
+            pk.vy = Math.max(-10, Math.min(10, ny * 7.2 + pd.vy * 0.55));
             SFX.move();
           }
         });
