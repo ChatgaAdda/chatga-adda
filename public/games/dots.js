@@ -162,7 +162,7 @@ window.GameModules.dots = {
         }
 
         // স্মার্ট বট AI (2P অফলাইন মোডে ২য় রানার চালাবে)
-        if (api.mode === 'offline_bot' || (!this.isOnline && this.is2P)) {
+        if (this.api.mode === 'offline_bot' || (!this.isOnline && this.is2P)) {
           const bot = this.runners.at(1);
           const ob = this.obstacles.find((o) => o.lane === bot.lane && o.z > 0.62 && o.z < 0.85);
           if (ob) {
