@@ -564,7 +564,7 @@ const Core = {
   getPeerConnection(remoteSocketId) {
     const key = remoteSocketId || 'room_peer';
     if (this.peers[key]) return this.peers[key];
-    const pc = new RTCPeerConnection({ iceServers: new Array({ urls: 'stun.google.com' }, { urls: 'stun.google.com' }) });
+    const pc = new RTCPeerConnection({ iceServers: new Array({ urls: 'stun:https://chatga-adda.onrender.com' }, { urls: 'stun:https://chatga-adda.onrender.com' }) });
     if (this.localStream) this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
     pc.onicecandidate = (ev) => { if (ev.candidate) socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId || null, signal: { candidate: ev.candidate } }); };
     pc.ontrack = (ev) => {
