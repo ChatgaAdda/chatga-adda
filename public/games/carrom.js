@@ -43,17 +43,37 @@ window.GameModules.carrom = {
     this.setupSky();
     this.raf = requestAnimationFrame(() => this.loop());
   },
+  makePlatform(py, allowHazard = true) {
+    const rnd = Math.random();
+    let tp = 'solid';
+    if (allowHazard) {
+      if (rnd < 0.16) tp = 'blocker';      // লাল কাঁটাযুক্ত সলিড ওয়াল (নিচ ও উপর উভয় দিক থেকেই বাধা)
+      else if (rnd < 0.34) tp = 'fragile'; // সাদা মেঘ (একবার পা দিলে ভেঙে যাবে)
+      else if (rnd < 0.52) tp = 'spring';  // হলুদ স্প্রিং প্যাড (সুপার হাই জাম্প)
+      else if (rnd < 0.72) tp = 'move';    // নীল চলমান প্ল্যাটফর্ম
+    }
+    const px = 22 + Math.random() * 212;
+    return {
+      x: px, y: py, w: 72, h: 14,
+      vx: tp === 'move' ? (1.7 + this.level * 0.1) : 0,
+      type: tp,
+      broken: false,
+      hasEgg: (tp === 'solid' || tp === 'move') && Math.random() < 0.35
+    };
+  },
   setupSky() {
-    this.targetHeight = 600 + this.level * 180;
+    this.targetHeight = 650 + this.level * 180;
     this.chicks = new Array(
-      { x: 115, y: 340, vy: -9.5, alive: true, maxH: 0, icon: '🐥' },
-      { x: 215, y: 340, vy: -9.5, alive: true, maxH: 0, icon: '🐓' }
+      { x: 115, y: 340, vy: -9.8, alive: true, maxH: 0, bonus: 0, icon: '🐥' },
+      { x: 215, y: 340, vy: -9.8, alive: true, maxH: 0, bonus: 0, icon: '🐓' }
     );
-    this.plats = new Array({ x: 75, y: 380, w: 180, h: 14, vx: 0, type: 'solid' });
+    this.plats = new Array({ x: 65, y: 382, w: 200, h: 14, vx: 0, type: 'solid', broken: false, hasEgg: false });
     for (let i = 1; i <= 14; i++) {
-      const py = 380 - i * 48;
-      const tp = (this.level >= 2 && i % 4 === 0) ? 'blocker' : ((this.level >= 3 && i % 3 === 0) ? 'move' : 'solid');
-      this.plats.push({ x: 24 + Math.random() * 210, y: py, w: 72, h: 14, vx: tp === 'move' ? 1.8 : 0, type: tp });
+      this.plats.push(this.makePlatform(382 - i * 48, i > 2));
+    }
+    this.eagles = new Array();
+    if (this.level >= 2 || this.is2P) {
+      this.eagles.push({ x: 40, y: 120, vx: 2.1 + this.level * 0.12 });
     }
     this.updateHUD();
   },
@@ -77,6 +97,7 @@ window.GameModules.carrom = {
     else if (st.type === 'sync' && this.mySlot === 1) {
       if (Array.isArray(st.scores)) this.scores = st.scores;
       if (Array.isArray(st.plats)) this.plats = st.plats;
+      if (Array.isArray(st.eagles)) this.eagles = st.eagles;
       if (st.c0) Object.assign(this.chicks.at(0), st.c0);
       this.updateHUD();
     }
@@ -87,8 +108,8 @@ window.GameModules.carrom = {
     if (!window.isGamePaused) {
       const slot = this.isOnline ? this.mySlot : 0;
       const myC = this.chicks.at(slot);
-      if (this.keys.l) myC.x = Math.max(20, myC.x - 4.8);
-      if (this.keys.r) myC.x = Math.min(310, myC.x + 4.8);
+      if (this.keys.l) myC.x = Math.max(20, myC.x - 4.9);
+      if (this.keys.r) myC.x = Math.min(310, myC.x + 4.9);
       if (this.isOnline && this.mySlot === 1 && (this.keys.l || this.keys.r) && now - this.lastSync > 35) {
         this.lastSync = now;
         this.api.syncMove({ type: 'pos', x: Math.round(myC.x) });
@@ -99,6 +120,10 @@ window.GameModules.carrom = {
         this.plats.forEach((p) => {
           if (p.vx) { p.x += p.vx; if (p.x < 10 || p.x + p.w > 320) p.vx *= -1; }
         });
+        this.eagles.forEach((eg) => {
+          eg.x += eg.vx;
+          if (eg.x < 24 || eg.x > 306) eg.vx *= -1;
+        });
 
         const count = this.is2P ? 2 : 1;
         for (let i = 0; i < count; i++) {
@@ -108,35 +133,74 @@ window.GameModules.carrom = {
           c.vy += 0.34;
           c.y += c.vy;
 
+          // উড়ন্ত ঈগলের সাথে ধাক্কা (শুধু নিচে নামার সময় পা দিয়ে ঈগলের মাথায় মারলে ঈগল হারবে +30m, নাহলে আউট)
+          for (let eIdx = this.eagles.length - 1; eIdx >= 0; eIdx--) {
+            const eg = this.eagles.at(eIdx);
+            if (Math.hypot(c.x - eg.x, c.y - eg.y) < 22) {
+              if (c.vy > 0 && prevY < eg.y) {
+                c.vy = -12.5;
+                c.bonus += 120;
+                SFX.goal();
+                Core.spawnParticles(this.particles, eg.x, eg.y, '#fde047', 18);
+                eg.y = -180; eg.x = 40 + Math.random() * 240;
+              } else {
+                c.alive = false;
+                SFX.capture();
+                Core.spawnParticles(this.particles, c.x, c.y, '#ef4444', 20);
+              }
+            }
+          }
+
           for (const p of this.plats) {
+            if (p.broken) continue;
+
+            // গোল্ডেন ডিম সংগ্রহ (+25m বোনাস)
+            if (p.hasEgg && Math.hypot(c.x - (p.x + p.w / 2), c.y - (p.y - 12)) < 20) {
+              p.hasEgg = false;
+              c.bonus += 100;
+              SFX.coin();
+              Core.spawnParticles(this.particles, p.x + p.w / 2, p.y - 12, '#fde047', 12);
+            }
+
             const overlapX = (c.x + 12 > p.x) && (c.x - 12 < p.x + p.w);
             if (!overlapX) continue;
 
-            // 1. নিচ থেকে ওয়ালে মাথা ধাক্কা খেলে ওয়াল বাধা দেবে (ভেদ করে ওপরে যাবে না)
-            if (c.vy < 0 && prevY - 12 >= p.y + p.h && c.y - 12 <= p.y + p.h) {
+            // নিচ থেকে লাল কাঁটা ওয়ালে মাথা ধাক্কা খেলে বাধা পাবে
+            if (p.type === 'blocker' && c.vy < 0 && prevY - 12 >= p.y + p.h && c.y - 12 <= p.y + p.h) {
               c.y = p.y + p.h + 12;
-              c.vy = 2.2;
+              c.vy = 2.4;
               SFX.capture();
               Core.spawnParticles(this.particles, c.x, p.y + p.h, '#ef4444', 8);
               break;
             }
-            // 2. ওপর থেকে ওয়ালের ওপর পা পড়লে
+
+            // ওপর থেকে প্ল্যাটফর্মে পা পড়লে
             if (c.vy > 0 && prevY + 13 <= p.y + 4 && c.y + 13 >= p.y) {
               if (p.type === 'blocker') {
-                // লাল কাঁটাযুক্ত ওয়ালে পা দিলে আউট
                 c.alive = false;
                 SFX.capture();
                 Core.spawnParticles(this.particles, c.x, p.y, '#ef4444', 18);
+              } else if (p.type === 'spring') {
+                c.y = p.y - 13;
+                c.vy = -14.8;
+                SFX.goal();
+                Core.spawnParticles(this.particles, c.x, p.y, '#fde047', 14);
+              } else if (p.type === 'fragile') {
+                c.y = p.y - 13;
+                c.vy = -9.6;
+                p.broken = true;
+                SFX.click();
+                Core.spawnParticles(this.particles, p.x + p.w / 2, p.y, '#e2e8f0', 12);
               } else {
                 c.y = p.y - 13;
                 c.vy = -9.8;
                 SFX.move();
-                Core.spawnParticles(this.particles, c.x, p.y, '#ffffff', 8);
               }
               break;
             }
           }
 
+          this.scores.splice(i, 1, Math.floor((c.maxH + c.bonus) / 4));
           if (c.y > 425) { c.alive = false; SFX.capture(); }
         }
 
@@ -145,21 +209,22 @@ window.GameModules.carrom = {
           const shift = 165 - leadY;
           this.chicks.forEach((c) => { if (c.alive) { c.y += shift; c.maxH += shift; } });
           this.plats.forEach((p) => { p.y += shift; });
-          for (let i = 0; i < count; i++) this.scores.splice(i, 1, Math.floor(this.chicks.at(i).maxH / 4));
-          this.updateHUD();
+          this.eagles.forEach((eg) => {
+            eg.y += shift;
+            if (eg.y > 430) { eg.y = -90 - Math.random() * 120; eg.x = 35 + Math.random() * 250; }
+          });
         }
+        this.updateHUD();
 
         while (this.plats.length > 0 && this.plats.at(0).y > 425) {
           this.plats.shift();
           const topY = this.plats.at(this.plats.length - 1).y;
-          const rnd = Math.random();
-          const tp = rnd < 0.22 ? 'blocker' : (rnd < 0.45 ? 'move' : 'solid');
-          this.plats.push({ x: 24 + Math.random() * 210, y: topY - 48, w: 72, h: 14, vx: tp === 'move' ? 1.9 : 0, type: tp });
+          this.plats.push(this.makePlatform(topY - 48, true));
         }
 
         if (!this.is2P) {
           if (!this.chicks.at(0).alive) {
-            Core.toast('🧱 ওয়ালে ধাক্কা বা নিচে পড়ে গেছে! আবার চেষ্টা করুন');
+            Core.toast('💥 আউট হয়েছেন! আবার চেষ্টা করুন');
             this.scores.splice(0, 1, 0);
             this.setupSky();
           } else if (this.scores.at(0) >= this.targetHeight) {
@@ -180,7 +245,7 @@ window.GameModules.carrom = {
 
         if (this.isOnline && now - this.lastSync > 35) {
           this.lastSync = now;
-          this.api.syncMove({ type: 'sync', scores: this.scores, plats: this.plats, c0: this.chicks.at(0) });
+          this.api.syncMove({ type: 'sync', scores: this.scores, plats: this.plats, eagles: this.eagles, c0: this.chicks.at(0) });
         }
       }
     }
@@ -191,12 +256,19 @@ window.GameModules.carrom = {
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 330, 415);
 
     this.plats.forEach((p) => {
-      ctx.fillStyle = p.type === 'blocker' ? '#dc2626' : (p.type === 'move' ? '#38bdf8' : '#10b981');
+      if (p.broken) return;
+      ctx.fillStyle = p.type === 'blocker' ? '#dc2626' : (p.type === 'spring' ? '#fde047' : (p.type === 'fragile' ? '#f8fafc' : (p.type === 'move' ? '#38bdf8' : '#10b981')));
       ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, p.h, 5); ctx.fill();
-      ctx.strokeStyle = p.type === 'blocker' ? '#fde047' : '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = p.type === 'blocker' ? '#fde047' : '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+      if (p.hasEgg) {
+        ctx.font = '16px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🥚', p.x + p.w / 2, p.y - 10);
+      }
     });
 
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '26px sans-serif';
+    this.eagles.forEach((eg) => ctx.fillText('🦅', eg.x, eg.y));
+
     const drawCount = this.is2P ? 2 : 1;
     for (let i = 0; i < drawCount; i++) {
       const c = this.chicks.at(i);
