@@ -36,17 +36,19 @@ window.GameModules.dots = {
       else this.slide(slot);
     });
 
-    this.setupRun();
+    this.setupLevel(this.level);
     this.raf = requestAnimationFrame(() => this.loop());
   },
-  setupRun() {
+  setupLevel(lvl) {
+    this.level = Math.min(15, Math.max(1, lvl));
     this.roadOffset = 0;
-    this.speed = 5.4 + this.level * 0.28;
-    this.targetCoins = 12 + this.level * 4;
-    this.timeLeft = 45 + this.level * 3;
+    this.speed = 5.6 + this.level * 0.32;
+    this.targetCoins = 12 + this.level * 3;
+    this.timeLeft = 50 + this.level * 3;
+    this.bearDist = 38; // ভালুক কতটা দূরে আছে (০ হলে ধরে ফেলবে!)
     this.runners = new Array(
-      { lane: 1, x: 170, jumpZ: 0, vz: 0, slideT: 0, coins: 0, dist: 0, col: '#10b981' },
-      { lane: 2, x: 245, jumpZ: 0, vz: 0, slideT: 0, coins: 0, dist: 0, col: '#38bdf8' }
+      { lane: 1, x: 170, jumpZ: 0, vz: 0, slideT: 0, ropeT: 0, coins: 0, dist: 0, col: '#10b981' },
+      { lane: 2, x: 245, jumpZ: 0, vz: 0, slideT: 0, ropeT: 0, coins: 0, dist: 0, col: '#38bdf8' }
     );
     this.obstacles = new Array();
     this.coins = new Array();
@@ -58,7 +60,7 @@ window.GameModules.dots = {
     if (window.isGamePaused) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
-    if (!r) return;
+    if (!r || r.ropeT > 0) return;
     SFX.click();
     r.lane = Math.max(0, Math.min(2, r.lane + dir));
     if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'lane', slot, lane: r.lane });
@@ -67,8 +69,8 @@ window.GameModules.dots = {
     if (window.isGamePaused) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
-    if (r && r.jumpZ === 0) {
-      SFX.move(); r.vz = 11.5; r.slideT = 0;
+    if (r && r.jumpZ === 0 && r.ropeT === 0) {
+      SFX.move(); r.vz = 12.2; r.slideT = 0;
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'jump', slot });
     }
   },
@@ -76,7 +78,7 @@ window.GameModules.dots = {
     if (window.isGamePaused) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
-    if (r) {
+    if (r && r.ropeT === 0) {
       SFX.click(); r.slideT = 34; r.jumpZ = 0; r.vz = 0;
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'slide', slot });
     }
@@ -91,16 +93,16 @@ window.GameModules.dots = {
     if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'shoot', slot, lane: r.lane });
   },
   updateHUD() {
-    const r0 = this.runners.at(0), r1 = this.runners.at(1);
+    const r0 = this.runners.at(0);
     if (this.isOnline) {
-      this.api.setTurn('🇧🇩 Online CTG Run', '#059669');
+      this.api.setTurn('🐻 Online Temple Run', '#991b1b');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `P1: ${this.scores.at(0)} | P2: ${this.scores.at(1)}`);
     } else if (this.is2P || this.isBot) {
-      this.api.setTurn(`⏱ ${this.timeLeft}s`, '#059669');
+      this.api.setTurn(`⏱ ${this.timeLeft}s`, '#991b1b');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 ${this.scores.at(0)} | 🔴 ${this.isBot ? 'Bot' : 'P2'}: ${this.scores.at(1)}`);
     } else {
-      this.api.setTurn(`CTG ${this.level}/15 • ⏱${this.timeLeft}s`, '#059669');
-      this.api.updateScore(r0.coins, 0, `🪙 ${r0.coins}/${this.targetCoins} • Pts: ${this.scores.at(0)}`);
+      this.api.setTurn(`Lvl ${this.level}/15 • ⏱${this.timeLeft}s`, '#991b1b');
+      this.api.updateScore(r0.coins, 0, `🪙 ${r0.coins}/${this.targetCoins} • 🐻${Math.max(0, Math.round(this.bearDist))}m`);
     }
   },
   onRemoteState(st) {
@@ -123,40 +125,45 @@ window.GameModules.dots = {
     const laneX = new Array(95, 170, 245);
     if (!window.isGamePaused) {
       this.tick++;
-      this.roadOffset = (this.roadOffset + this.speed * 1.6) % 40;
+      this.roadOffset = (this.roadOffset + this.speed * 1.65) % 40;
 
       if (!this.isOnline && this.tick % 60 === 0) {
         this.timeLeft--;
+        if (this.bearDist < 42) this.bearDist += 0.6;
         if (this.timeLeft <= 0) {
           if (this.is2P || this.isBot) {
             cancelAnimationFrame(this.raf);
-            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? 'You (Chattogram Hero!)' : '🔵 P1 (Chattogram Hero!)') : (this.isBot ? 'Bot AI' : '🔴 P2 (Chattogram Hero!)'));
+            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? 'You (Temple Jungle Hero!)' : '🔵 P1 Winner!') : (this.isBot ? 'Bot AI' : '🔴 P2 Winner!'));
           }
           SFX.capture(); Core.toast('⏰ সময় শেষ! আবার দৌড়ান');
-          this.setupRun(); return;
+          this.setupLevel(this.level); return;
         }
       }
 
       this.runners.forEach((r, idx) => {
         r.x += (laneX.at(r.lane) - r.x) * 0.28;
-        if (r.jumpZ > 0 || r.vz !== 0) {
+        if (r.ropeT > 0) {
+          r.ropeT--;
+          r.jumpZ = 48 + Math.sin(this.tick * 0.25) * 6;
+          if (r.ropeT === 0) { r.jumpZ = 18; r.vz = 4; }
+        } else if (r.jumpZ > 0 || r.vz !== 0) {
           r.jumpZ += r.vz; r.vz -= 0.72;
           if (r.jumpZ <= 0) { r.jumpZ = 0; r.vz = 0; }
         }
         if (r.slideT > 0) r.slideT--;
-        r.dist += this.speed * 0.2;
+        r.dist += this.speed * 0.22;
         this.scores.splice(idx, 1, Math.floor(r.dist + r.coins * 25));
       });
 
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
-        if (this.tick % Math.max(28, 52 - this.level) === 0) {
+        if (this.tick % Math.max(24, 46 - this.level) === 0) {
           const ln = Math.floor(Math.random() * 3);
-          const kinds = new Array('low', 'high', 'enemy');
-          const kd = kinds.at(Math.floor(Math.random() * 3));
+          const kinds = new Array('rock', 'tree', 'enemy', 'snake', 'rope_river');
+          const kd = kinds.at(Math.floor(Math.random() * kinds.length));
           this.obstacles.push({ lane: ln, z: 0.05, kind: kd });
         }
-        if (this.tick % 24 === 0) {
+        if (this.tick % 22 === 0) {
           this.coins.push({ lane: Math.floor(Math.random() * 3), z: 0.05 });
         }
 
@@ -164,19 +171,19 @@ window.GameModules.dots = {
           const bot = this.runners.at(1);
           const ob = this.obstacles.find((o) => o.lane === bot.lane && o.z > 0.62 && o.z < 0.85);
           if (ob) {
-            if (ob.kind === 'low') this.jump(1, true);
-            else if (ob.kind === 'high') this.slide(1, true);
+            if (ob.kind === 'rock' || ob.kind === 'rope_river') this.jump(1, true);
+            else if (ob.kind === 'tree') this.slide(1, true);
             else this.shoot(1, true);
           }
         }
 
         for (let b = this.bullets.length - 1; b >= 0; b--) {
           const bl = this.bullets.at(b);
-          bl.z -= 0.045;
+          bl.z -= 0.048;
           if (bl.z < 0.05) { this.bullets.splice(b, 1); continue; }
           for (let o = this.obstacles.length - 1; o >= 0; o--) {
             const ob = this.obstacles.at(o);
-            if (ob.kind === 'enemy' && ob.lane === bl.lane && Math.abs(ob.z - bl.z) < 0.08) {
+            if ((ob.kind === 'enemy' || ob.kind === 'snake') && ob.lane === bl.lane && Math.abs(ob.z - bl.z) < 0.09) {
               SFX.goal();
               Core.spawnParticles(this.particles, laneX.at(ob.lane), 115 + ob.z * 290, '#fde047', 18);
               this.runners.at(bl.owner).coins += 2;
@@ -190,7 +197,7 @@ window.GameModules.dots = {
         const runnerCount = (this.is2P || this.isBot) ? 2 : 1;
         for (let i = this.coins.length - 1; i >= 0; i--) {
           const cn = this.coins.at(i);
-          cn.z += 0.015 + this.level * 0.0007;
+          cn.z += 0.016 + this.level * 0.0008;
           if (cn.z > 1.1) { this.coins.splice(i, 1); continue; }
           if (cn.z > 0.84 && cn.z < 0.96) {
             for (let idx = 0; idx < runnerCount; idx++) {
@@ -206,20 +213,36 @@ window.GameModules.dots = {
 
         for (let i = this.obstacles.length - 1; i >= 0; i--) {
           const ob = this.obstacles.at(i);
-          ob.z += 0.015 + this.level * 0.0007;
+          ob.z += 0.016 + this.level * 0.0008;
           if (ob.z > 1.12) { this.obstacles.splice(i, 1); continue; }
-          if (ob.z > 0.85 && ob.z < 0.95) {
+          if (ob.z > 0.84 && ob.z < 0.95) {
             for (let idx = 0; idx < runnerCount; idx++) {
               const r = this.runners.at(idx);
-              if (r.lane !== ob.lane) continue;
-              const dodged = (ob.kind === 'low' && r.jumpZ > 24) || (ob.kind === 'high' && r.slideT > 0);
+              if (ob.kind === 'rope_river') {
+                // দড়ি ঝুলে নদী পার হওয়া (Jump করলে দড়ি ধরে ফেলবে!)
+                if (r.lane === ob.lane && r.jumpZ > 15 && r.ropeT === 0) {
+                  r.ropeT = 36; r.coins += 2; SFX.goal();
+                  Core.spawnParticles(this.particles, r.x, 310, '#38bdf8', 12);
+                  if (idx === 0 && !this.isOnline) Core.toast('🪢 দড়ি ধরে নদী পার হচ্ছেন! +2 Coins');
+                  continue;
+                }
+                if (r.ropeT > 0) continue;
+              } else if (r.lane !== ob.lane) continue;
+
+              const dodged = (ob.kind === 'rock' && r.jumpZ > 24) || (ob.kind === 'tree' && r.slideT > 0);
               if (!dodged) {
                 SFX.capture();
                 Core.spawnParticles(this.particles, r.x, 355, '#ef4444', 20);
                 r.coins = Math.max(0, r.coins - 2);
-                r.dist = Math.max(0, r.dist - 60);
                 this.obstacles.splice(i, 1);
-                if (idx === 0 && !this.isOnline) Core.toast(ob.kind === 'enemy' ? '🔫 শত্রুকে গুলি করুন (FIRE)!' : (ob.kind === 'low' ? '⬆️ লাফ দিয়ে পার হন!' : '⬇️ নিচ দিয়ে স্লাইড করুন!'));
+                if (idx === 0 && !this.is2P && !this.isBot && !this.isOnline) {
+                  this.bearDist -= 16;
+                  if (this.bearDist <= 0) {
+                    Core.toast('🐻 ভালুক আপনাকে ধরে ফেলেছে! আবার চেষ্টা করুন');
+                    this.setupLevel(this.level); return;
+                  }
+                  Core.toast('🐻 সাবধান! ভালুক কাছে চলে এসেছে!');
+                }
                 break;
               }
             }
@@ -230,12 +253,11 @@ window.GameModules.dots = {
           SFX.win();
           if (this.level < 15) {
             this.api.unlockLevel(this.level + 1);
-            Core.toast(`🎉 Chattogram Stage ${this.level} Complete!`);
-            this.level++; this.setupRun();
-          } else {
-            cancelAnimationFrame(this.raf);
-            return this.api.onWin('P1 (Chattogram Pride Runner - 15 Stages!)');
+            Core.toast(`🎉 Temple Stage ${this.level} Cleared!`);
+            this.setupLevel(this.level + 1); return;
           }
+          cancelAnimationFrame(this.raf);
+          return this.api.onWin('P1 (Chattogram Temple Run Master - 15 Levels!)');
         }
         this.updateHUD();
         if (this.isOnline && now - this.lastSync > 45) {
@@ -245,27 +267,30 @@ window.GameModules.dots = {
       }
     }
     const ctx = this.ctx;
+    // পাহাড় ও জঙ্গলের সোনালী আকাশ
     const sky = ctx.createLinearGradient(0, 0, 0, 120);
-    sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd');
+    sky.addColorStop(0, '#064e3b'); sky.addColorStop(1, '#fde68a');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 340, 120);
 
+    // দূরের সবুজ পাহাড় ও জঙ্গল গাছপালা
     ctx.fillStyle = '#065f46';
-    ctx.beginPath(); ctx.moveTo(0, 115); ctx.lineTo(65, 68); ctx.lineTo(135, 115); ctx.lineTo(220, 62); ctx.lineTo(340, 115); ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(18, 76, 22, 39); ctx.fillRect(285, 72, 26, 43); ctx.fillRect(314, 82, 18, 33);
+    ctx.beginPath(); ctx.moveTo(0, 115); ctx.lineTo(55, 58); ctx.lineTo(125, 115); ctx.lineTo(205, 52); ctx.lineTo(285, 115); ctx.lineTo(340, 66); ctx.lineTo(340, 115); ctx.fill();
 
-    ctx.fillStyle = '#064e3b'; ctx.fillRect(92, 46, 156, 24);
-    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.strokeRect(92, 46, 156, 24);
+    // চট্টগ্রাম জঙ্গল টেম্পল ব্যানার
+    ctx.fillStyle = '#78350f'; ctx.fillRect(78, 44, 184, 24);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.strokeRect(78, 44, 184, 24);
     ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('🇧🇩 CHATTOGRAM • চট্টগ্রাম', 170, 62);
+    ctx.fillText('🇧🇩 CHATTOGRAM JUNGLE RUN', 170, 60);
 
-    ctx.fillStyle = '#15803d'; ctx.fillRect(0, 115, 340, 300);
-    ctx.fillStyle = '#1e293b';
+    // ঘন জঙ্গল ও পাথুরে মন্দিরের পথ
+    ctx.fillStyle = '#14532d'; ctx.fillRect(0, 115, 340, 300);
+    ctx.fillStyle = '#44403c';
     ctx.beginPath(); ctx.moveTo(122, 115); ctx.lineTo(218, 115); ctx.lineTo(325, 415); ctx.lineTo(15, 415); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.strokeStyle = '#d97706'; ctx.lineWidth = 4; ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
-    ctx.setLineDash(new Array(14, 14)); ctx.lineDashOffset = -this.roadOffset;
+    // পাথরের টাইলস লাইন
+    ctx.strokeStyle = 'rgba(253,224,71,0.32)'; ctx.lineWidth = 2;
+    ctx.setLineDash(new Array(12, 16)); ctx.lineDashOffset = -this.roadOffset;
     new Array(0.33, 0.67).forEach((r) => {
       ctx.beginPath(); ctx.moveTo(122 + 96 * r, 115); ctx.lineTo(15 + 310 * r, 415); ctx.stroke();
     });
@@ -273,35 +298,49 @@ window.GameModules.dots = {
 
     const projX = (lane, z) => (138 + lane * 32) + (laneX.at(lane) - (138 + lane * 32)) * z;
 
+    // গোল্ড কয়েন
     this.coins.forEach((cn) => {
       const y = 115 + cn.z * 295, x = projX(cn.lane, cn.z), rad = 4 + cn.z * 8;
       ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5; ctx.stroke();
     });
 
+    // জঙ্গল বাধা, নদী-দড়ি, সাপ ও শত্রু
     this.obstacles.forEach((ob) => {
       const y = 115 + ob.z * 295, x = projX(ob.lane, ob.z), sc = 0.3 + ob.z * 0.78;
       ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
-      if (ob.kind === 'low') {
-        ctx.fillStyle = '#f97316'; ctx.fillRect(-26, -14, 52, 18);
-        ctx.fillStyle = '#fde047'; ctx.fillRect(-22, -10, 44, 5);
-      } else if (ob.kind === 'high') {
-        ctx.fillStyle = '#475569'; ctx.fillRect(-28, -54, 5, 58); ctx.fillRect(23, -54, 5, 58);
-        ctx.fillStyle = '#dc2626'; ctx.fillRect(-28, -54, 56, 24);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SLIDE ⬇️', 0, -39);
+      if (ob.kind === 'rope_river') {
+        // গভীর নদী ও ওপর থেকে ঝুলন্ত দড়ি (Jump করে ধরতে হবে)
+        ctx.fillStyle = '#0284c7'; ctx.fillRect(-95, -10, 190, 22);
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, -85); ctx.lineTo(Math.sin(this.tick * 0.15) * 14, -12); ctx.stroke();
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🪢 JUMP ROPE', 0, -22);
+      } else if (ob.kind === 'rock') {
+        // বড় পাথর ও আগুন (Jump)
+        ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(0, -6, 22, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(0, -14, 10, 0, Math.PI * 2); ctx.fill();
+      } else if (ob.kind === 'tree') {
+        // নিচু গাছের গুঁড়ি (Slide)
+        ctx.fillStyle = '#451a03'; ctx.fillRect(-28, -54, 5, 58); ctx.fillRect(23, -54, 5, 58);
+        ctx.fillStyle = '#713f12'; ctx.fillRect(-30, -52, 60, 22);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SLIDE ⬇️', 0, -37);
+      } else if (ob.kind === 'snake') {
+        // জঙ্গল অজগর সাপ (Shoot)
+        ctx.font = '32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🐍', 0, -6);
       } else {
-        ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.arc(0, -28, 12, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(-14, -16, 28, 24);
-        ctx.fillStyle = '#fde047'; ctx.fillRect(-7, -31, 5, 4); ctx.fillRect(2, -31, 5, 4);
+        // জঙ্গল রাক্ষস গার্ড (Shoot)
+        ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👹', 0, -6);
       }
       ctx.restore();
     });
 
+    // বুলেট
     ctx.fillStyle = '#fde047';
     this.bullets.forEach((bl) => {
       ctx.beginPath(); ctx.arc(projX(bl.lane, bl.z), 115 + bl.z * 295, 5, 0, Math.PI * 2); ctx.fill();
     });
 
+    // বাংলাদেশি পতাকা হাতে ও পিঠে বন্দুক নিয়ে দৌড়ানো অবতার
     const drawRunner = (r, baseY) => {
       const y = baseY - r.jumpZ;
       const isSlide = r.slideT > 0;
@@ -309,6 +348,11 @@ window.GameModules.dots = {
       ctx.save();
       ctx.translate(r.x, y + (isSlide ? 12 : runBob));
       if (isSlide) ctx.scale(1.15, 0.55);
+
+      if (r.ropeT > 0) {
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(0, -85); ctx.stroke();
+      }
 
       ctx.save(); ctx.rotate(-0.45);
       ctx.fillStyle = '#1e293b'; ctx.fillRect(-22, -26, 8, 34);
@@ -330,6 +374,13 @@ window.GameModules.dots = {
 
     if (this.is2P || this.isBot) drawRunner(this.runners.at(1), 332);
     drawRunner(this.runners.at(0), 376);
+
+    // পেছনে তাড়া করা হিংস্র ভালুক (Grizzly Bear Chase)
+    if (!this.is2P && !this.isBot && !this.isOnline) {
+      const bearY = 382 + Math.max(0, this.bearDist * 0.85);
+      ctx.font = '36px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🐻', this.runners.at(0).x, Math.min(410, bearY));
+    }
 
     Core.updateAndDrawParticles(ctx, this.particles);
     this.raf = requestAnimationFrame(() => this.loop());
