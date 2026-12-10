@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chatga-adda-v56-40games-pro';
+const CACHE_NAME = 'chatga-adda-v58-40games-pro';
 const ASSETS_TO_CACHE = new Array(
   '/',
   '/index.html',
@@ -70,7 +70,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-
   if (url.pathname.startsWith('/socket.io')) {
     event.respondWith(
       fetch(event.request).catch(() =>
@@ -82,11 +81,7 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-
-  if (url.pathname.startsWith('/api/') || url.pathname === '/ping') {
-    return;
-  }
-
+  if (url.pathname.startsWith('/api/') || url.pathname === '/ping') return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
