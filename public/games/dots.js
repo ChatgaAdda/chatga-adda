@@ -5,6 +5,7 @@ window.GameModules.dots = {
     this.api = api;
     this.isOnline = api.mode === 'online';
     this.is2P = api.mode === 'offline_p2' || this.isOnline;
+    this.isBot = api.mode === 'offline_bot';
     this.mySlot = api.mySlot || 0;
     this.level = Math.min(15, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
@@ -25,7 +26,6 @@ window.GameModules.dots = {
     this.ctx = this.canvas.getContext('2d');
     this.particles = new Array();
 
-    // ক্যানভাসে সোয়াইপ (Swipe Left/Right/Up/Down) সাপোর্ট
     let sx = 0, sy = 0;
     this.canvas.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
     this.canvas.addEventListener('pointerup', (e) => {
@@ -95,9 +95,9 @@ window.GameModules.dots = {
     if (this.isOnline) {
       this.api.setTurn('🇧🇩 Online CTG Run', '#059669');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `P1: ${this.scores.at(0)} | P2: ${this.scores.at(1)}`);
-    } else if (this.is2P) {
+    } else if (this.is2P || this.isBot) {
       this.api.setTurn(`⏱ ${this.timeLeft}s`, '#059669');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 ${this.scores.at(0)} | 🔴 ${this.scores.at(1)}`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 ${this.scores.at(0)} | 🔴 ${this.isBot ? 'Bot' : 'P2'}: ${this.scores.at(1)}`);
     } else {
       this.api.setTurn(`CTG ${this.level}/15 • ⏱${this.timeLeft}s`, '#059669');
       this.api.updateScore(r0.coins, 0, `🪙 ${r0.coins}/${this.targetCoins} • Pts: ${this.scores.at(0)}`);
@@ -128,9 +128,9 @@ window.GameModules.dots = {
       if (!this.isOnline && this.tick % 60 === 0) {
         this.timeLeft--;
         if (this.timeLeft <= 0) {
-          if (this.is2P) {
+          if (this.is2P || this.isBot) {
             cancelAnimationFrame(this.raf);
-            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? '🔵 P1 (Chattogram Hero!)' : '🔴 P2 (Chattogram Hero!)');
+            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? 'You (Chattogram Hero!)' : '🔵 P1 (Chattogram Hero!)') : (this.isBot ? 'Bot AI' : '🔴 P2 (Chattogram Hero!)'));
           }
           SFX.capture(); Core.toast('⏰ সময় শেষ! আবার দৌড়ান');
           this.setupRun(); return;
@@ -150,7 +150,6 @@ window.GameModules.dots = {
 
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
-        // বাধা (low barrier, high overhead board, enemy guard) স্পন
         if (this.tick % Math.max(28, 52 - this.level) === 0) {
           const ln = Math.floor(Math.random() * 3);
           const kinds = new Array('low', 'high', 'enemy');
@@ -161,8 +160,7 @@ window.GameModules.dots = {
           this.coins.push({ lane: Math.floor(Math.random() * 3), z: 0.05 });
         }
 
-        // স্মার্ট বট AI (2P অফলাইন মোডে ২য় রানার চালাবে)
-        if (this.api.mode === 'offline_bot' || (!this.isOnline && this.is2P)) {
+        if (this.isBot) {
           const bot = this.runners.at(1);
           const ob = this.obstacles.find((o) => o.lane === bot.lane && o.z > 0.62 && o.z < 0.85);
           if (ob) {
@@ -172,7 +170,6 @@ window.GameModules.dots = {
           }
         }
 
-        // বুলেট ও শত্রু সংঘর্ষ
         for (let b = this.bullets.length - 1; b >= 0; b--) {
           const bl = this.bullets.at(b);
           bl.z -= 0.045;
@@ -190,32 +187,31 @@ window.GameModules.dots = {
           }
         }
 
-        // কয়েন সংগ্রহ
+        const runnerCount = (this.is2P || this.isBot) ? 2 : 1;
         for (let i = this.coins.length - 1; i >= 0; i--) {
           const cn = this.coins.at(i);
           cn.z += 0.015 + this.level * 0.0007;
           if (cn.z > 1.1) { this.coins.splice(i, 1); continue; }
           if (cn.z > 0.84 && cn.z < 0.96) {
-            this.runners.forEach((r, idx) => {
-              if (!this.is2P && idx === 1) return;
+            for (let idx = 0; idx < runnerCount; idx++) {
+              const r = this.runners.at(idx);
               if (r.lane === cn.lane) {
                 SFX.coin(); r.coins++;
                 Core.spawnParticles(this.particles, r.x, 345, '#fde047', 8);
-                this.coins.splice(i, 1);
+                this.coins.splice(i, 1); break;
               }
-            });
+            }
           }
         }
 
-        // বাধা ও শত্রুর সাথে সংঘর্ষ
         for (let i = this.obstacles.length - 1; i >= 0; i--) {
           const ob = this.obstacles.at(i);
           ob.z += 0.015 + this.level * 0.0007;
           if (ob.z > 1.12) { this.obstacles.splice(i, 1); continue; }
           if (ob.z > 0.85 && ob.z < 0.95) {
-            this.runners.forEach((r, idx) => {
-              if (!this.is2P && idx === 1) return;
-              if (r.lane !== ob.lane) return;
+            for (let idx = 0; idx < runnerCount; idx++) {
+              const r = this.runners.at(idx);
+              if (r.lane !== ob.lane) continue;
               const dodged = (ob.kind === 'low' && r.jumpZ > 24) || (ob.kind === 'high' && r.slideT > 0);
               if (!dodged) {
                 SFX.capture();
@@ -223,13 +219,14 @@ window.GameModules.dots = {
                 r.coins = Math.max(0, r.coins - 2);
                 r.dist = Math.max(0, r.dist - 60);
                 this.obstacles.splice(i, 1);
-                if (!this.is2P) Core.toast(ob.kind === 'enemy' ? '🔫 শত্রুকে গুলি করুন (FIRE)!' : (ob.kind === 'low' ? '⬆️ লাফ দিয়ে পার হন!' : '⬇️ নিচ দিয়ে স্লাইড করুন!'));
+                if (idx === 0 && !this.isOnline) Core.toast(ob.kind === 'enemy' ? '🔫 শত্রুকে গুলি করুন (FIRE)!' : (ob.kind === 'low' ? '⬆️ লাফ দিয়ে পার হন!' : '⬇️ নিচ দিয়ে স্লাইড করুন!'));
+                break;
               }
-            });
+            }
           }
         }
 
-        if (!this.isOnline && !this.is2P && this.runners.at(0).coins >= this.targetCoins) {
+        if (!this.isOnline && !this.is2P && !this.isBot && this.runners.at(0).coins >= this.targetCoins) {
           SFX.win();
           if (this.level < 15) {
             this.api.unlockLevel(this.level + 1);
@@ -249,24 +246,20 @@ window.GameModules.dots = {
     }
     const ctx = this.ctx;
     const laneX = new Array(95, 170, 245);
-    // চট্টগ্রাম শহরের আকাশ ও পাহাড় ব্যাকগ্রাউন্ড
     const sky = ctx.createLinearGradient(0, 0, 0, 120);
     sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 340, 120);
 
-    // দূরের পাহাড় ও চট্টগ্রামের ভবন
     ctx.fillStyle = '#065f46';
     ctx.beginPath(); ctx.moveTo(0, 115); ctx.lineTo(65, 68); ctx.lineTo(135, 115); ctx.lineTo(220, 62); ctx.lineTo(340, 115); ctx.fill();
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(18, 76, 22, 39); ctx.fillRect(285, 72, 26, 43); ctx.fillRect(314, 82, 18, 33);
 
-    // চট্টগ্রাম হাইওয়ে গেট সাইনবোর্ড
     ctx.fillStyle = '#064e3b'; ctx.fillRect(92, 46, 156, 24);
     ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.strokeRect(92, 46, 156, 24);
     ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('🇧🇩 CHATTOGRAM • চট্টগ্রাম', 170, 62);
 
-    // সবুজ মাঠ ও ৩-লেন হাইওয়ে ট্র্যাক
     ctx.fillStyle = '#15803d'; ctx.fillRect(0, 115, 340, 300);
     ctx.fillStyle = '#1e293b';
     ctx.beginPath(); ctx.moveTo(122, 115); ctx.lineTo(218, 115); ctx.lineTo(325, 415); ctx.lineTo(15, 415); ctx.closePath(); ctx.fill();
@@ -281,28 +274,23 @@ window.GameModules.dots = {
 
     const projX = (lane, z) => (138 + lane * 32) + (laneX.at(lane) - (138 + lane * 32)) * z;
 
-    // গোল্ড কয়েন
     this.coins.forEach((cn) => {
       const y = 115 + cn.z * 295, x = projX(cn.lane, cn.z), rad = 4 + cn.z * 8;
       ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5; ctx.stroke();
     });
 
-    // বাধা ও শত্রু গার্ড
     this.obstacles.forEach((ob) => {
       const y = 115 + ob.z * 295, x = projX(ob.lane, ob.z), sc = 0.3 + ob.z * 0.78;
       ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
       if (ob.kind === 'low') {
-        // নিচু ব্যারিকেড (Jump)
         ctx.fillStyle = '#f97316'; ctx.fillRect(-26, -14, 52, 18);
         ctx.fillStyle = '#fde047'; ctx.fillRect(-22, -10, 44, 5);
       } else if (ob.kind === 'high') {
-        // উঁচু ওভারহেড বোর্ড (Slide)
         ctx.fillStyle = '#475569'; ctx.fillRect(-28, -54, 5, 58); ctx.fillRect(23, -54, 5, 58);
         ctx.fillStyle = '#dc2626'; ctx.fillRect(-28, -54, 56, 24);
         ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SLIDE ⬇️', 0, -39);
       } else {
-        // শত্রু রোবট গার্ড (Shoot)
         ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.arc(0, -28, 12, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ef4444'; ctx.fillRect(-14, -16, 28, 24);
         ctx.fillStyle = '#fde047'; ctx.fillRect(-7, -31, 5, 4); ctx.fillRect(2, -31, 5, 4);
@@ -310,13 +298,11 @@ window.GameModules.dots = {
       ctx.restore();
     });
 
-    // বুলেট
     ctx.fillStyle = '#fde047';
     this.bullets.forEach((bl) => {
       ctx.beginPath(); ctx.arc(projX(bl.lane, bl.z), 115 + bl.z * 295, 5, 0, Math.PI * 2); ctx.fill();
     });
 
-    // বাংলাদেশি পতাকা হাতে ও পিঠে বন্দুক নিয়ে দৌড়ানো অবতার
     const drawRunner = (r, baseY) => {
       const y = baseY - r.jumpZ;
       const isSlide = r.slideT > 0;
@@ -325,18 +311,15 @@ window.GameModules.dots = {
       ctx.translate(r.x, y + (isSlide ? 12 : runBob));
       if (isSlide) ctx.scale(1.15, 0.55);
 
-      // পিঠে ঝোলানো বন্দুক (Rifle)
       ctx.save(); ctx.rotate(-0.45);
       ctx.fillStyle = '#1e293b'; ctx.fillRect(-22, -26, 8, 34);
       ctx.fillStyle = '#94a3b8'; ctx.fillRect(-20, -34, 4, 10);
       ctx.restore();
 
-      // অবতার শরীর ও মাথা
       ctx.fillStyle = r.col; ctx.beginPath(); ctx.roundRect(-13, -18, 26, 26, 7); ctx.fill();
       ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(0, -28, 10, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#064e3b'; ctx.fillRect(-10, -35, 20, 6);
 
-      // ডান হাতে ওড়া বাংলাদেশের পতাকা (🇧🇩)
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(14, -6); ctx.lineTo(24, -46); ctx.stroke();
       const wave = Math.sin(this.tick * 0.25) * 2.5;
@@ -346,7 +329,7 @@ window.GameModules.dots = {
       ctx.restore();
     };
 
-    if (this.is2P) drawRunner(this.runners.at(1), 332);
+    if (this.is2P || this.isBot) drawRunner(this.runners.at(1), 332);
     drawRunner(this.runners.at(0), 376);
 
     Core.updateAndDrawParticles(ctx, this.particles);
