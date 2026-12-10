@@ -5,343 +5,208 @@ window.GameModules.airhockey = {
     this.api = api;
     this.isOnline = api.mode === 'online';
     this.is2P = api.mode === 'offline_p2' || this.isOnline;
-    this.isBot = !this.is2P && api.mode !== 'solo';
     this.mySlot = api.mySlot || 0;
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
     this.lastSync = 0;
 
-    api.stage.innerHTML = `<canvas id="ahCanvas" width="320" height="440" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
-    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:13px; font-weight:800;">🏒 আঙুল বা মাউস দিয়ে প্যাডেল সরিয়ে বিপক্ষের গোলপোস্টে পাক ঢোকান!</div>';
+    api.stage.innerHTML = `<canvas id="spkCanvas" width="330" height="415" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
+    if (api.mode === 'offline_p2') {
+      api.controls.innerHTML =
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
+          '<button class="btn-emerald" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.airhockey.flipDir(0)">🔵 P1 FLIP 🔄</button>' +
+          '<button class="btn-royal" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.airhockey.flipDir(1)">🔴 P2 FLIP 🔄</button>' +
+        '</div>';
+    } else {
+      const slot = this.isOnline ? this.mySlot : 0;
+      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:54px; margin:0; font-size:16px;" onpointerdown="GameModules.airhockey.flipDir(${slot})">⚡ TAP TO DODGE SPIKES</button>`;
+    }
 
-    this.canvas = document.getElementById('ahCanvas');
+    this.canvas = document.getElementById('spkCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.particles = new Array();
-    this.setupRink();
-
-    const getPos = (e) => {
-      const r = this.canvas.getBoundingClientRect();
-      const t = e.touches ? e.touches.at(0) : e;
-      let x = (t.clientX - r.left) * (320 / r.width);
-      let y = (t.clientY - r.top) * (440 / r.height);
-      if (this.isOnline && this.mySlot === 1) {
-        x = 320 - x;
-        y = 440 - y;
-      }
-      return { x, y };
-    };
-
-    const handleMove = (e) => {
+    this.canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (window.isGamePaused) return;
-      const list = e.touches ? Array.from(e.touches) : new Array(e);
-      list.forEach((pt) => {
-        const p = getPos(pt);
-        if (this.api.mode === 'offline_p2') {
-          if (p.y > 220) {
-            this.movePaddle(0, p.x, p.y, false);
-          } else {
-            this.movePaddle(1, p.x, p.y, false);
-          }
-        } else {
-          this.movePaddle(this.mySlot, p.x, p.y, false);
-        }
-      });
-    };
-
-    this.canvas.addEventListener('pointerdown', handleMove);
-    this.canvas.addEventListener('pointermove', handleMove);
-    this.canvas.addEventListener('touchmove', handleMove, { passive: false });
-
+      if (api.mode === 'offline_p2') {
+        const r = this.canvas.getBoundingClientRect();
+        const x = (e.clientX - r.left) * (330 / r.width);
+        this.flipDir(x < 165 ? 0 : 1);
+      } else this.flipDir(this.isOnline ? this.mySlot : 0);
+    });
+    this.setupArena();
     this.raf = requestAnimationFrame(() => this.loop());
   },
-  setupRink() {
-    this.scores = new Array(0, 0);
-    this.targetGoals = this.is2P ? 7 : Math.min(8, 3 + Math.floor(this.level / 2));
-    this.paddles = new Array(
-      { x: 160, y: 375, vx: 0, vy: 0, r: 22, color: '#10b981' },
-      { x: 160, y: 65, vx: 0, vy: 0, r: 22, color: '#38bdf8' }
+  setupArena() {
+    this.targetPts = 12 + this.level * 4;
+    this.runners = new Array(
+      { x: 110, y: 315, dir: 1, r: 14, alive: true, color: '#38bdf8' },
+      { x: 220, y: 315, dir: -1, r: 14, alive: true, color: '#f43f5e' }
     );
-    this.resetPuck(1);
+    this.spikes = new Array();
+    this.gems = new Array();
+    this.tick = 0;
     this.updateHUD();
   },
-  resetPuck(dir) {
-    this.puck = {
-      x: 160,
-      y: 220,
-      vx: (Math.random() - 0.5) * 3.5,
-      vy: dir * (3.5 + this.level * 0.2),
-      r: 13
-    };
-  },
-  movePaddle(idx, rawX, rawY, fromRemote) {
-    const pd = this.paddles.at(idx);
-    if (!pd) return;
-    const minY = idx === 0 ? 244 : 34;
-    const maxY = idx === 0 ? 406 : 196;
-    const nx = Math.max(36, Math.min(284, rawX));
-    const ny = Math.max(minY, Math.min(maxY, rawY));
-    pd.vx = nx - pd.x;
-    pd.vy = ny - pd.y;
-    pd.x = nx;
-    pd.y = ny;
-
-    if (this.isOnline && !fromRemote && idx === this.mySlot) {
-      const now = performance.now();
-      if (now - this.lastSync > 35) {
-        this.lastSync = now;
-        this.api.syncMove({ type: 'paddle', slot: idx, x: Math.round(nx), y: Math.round(ny) });
-      }
+  flipDir(slot, fromRemote = false) {
+    if (window.isGamePaused) return;
+    if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
+    const rn = this.runners.at(slot);
+    if (rn && rn.alive) {
+      SFX.click();
+      rn.dir *= -1;
+      if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'flip', slot, dir: rn.dir, x: Math.round(rn.x) });
     }
   },
   updateHUD() {
-    if (this.isOnline) {
-      this.api.setTurn('Online Air Hockey', '#059669');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
-    } else if (this.api.mode === 'offline_p2') {
-      this.api.setTurn(`First to ${this.targetGoals} Goals`, '#059669');
+    if (this.is2P) {
+      this.api.setTurn(this.isOnline ? 'Online Spike Attacks' : 'Spike Attacks 1v1', '#dc2626');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else {
-      this.api.setTurn(`Rink ${this.level}/12`, '#059669');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)}/${this.targetGoals} | Bot: ${this.scores.at(1)}`);
+      this.api.setTurn(`Stage ${this.level}/12`, '#dc2626');
+      this.api.updateScore(this.scores.at(0), 0, `Score: ${this.scores.at(0)}/${this.targetPts}`);
     }
   },
   onRemoteState(st) {
     if (!st) return;
-    if (st.type === 'paddle') {
-      const pd = this.paddles.at(st.slot);
-      if (pd) {
-        pd.vx = st.x - pd.x;
-        pd.vy = st.y - pd.y;
-        pd.x = st.x;
-        pd.y = st.y;
-      }
-    } else if (st.type === 'sync' && this.mySlot === 1) {
-      if (st.puck) {
-        this.puck.x = st.puck.x;
-        this.puck.y = st.puck.y;
-        this.puck.vx = st.puck.vx;
-        this.puck.vy = st.puck.vy;
-      }
-      if (st.p0) {
-        this.paddles.at(0).x = st.p0.x;
-        this.paddles.at(0).y = st.p0.y;
-      }
+    if (st.type === 'flip') { this.runners.at(st.slot).dir = st.dir; this.runners.at(st.slot).x = st.x; }
+    else if (st.type === 'sync' && this.mySlot === 1) {
       if (Array.isArray(st.scores)) this.scores = st.scores;
+      if (Array.isArray(st.spikes)) this.spikes = st.spikes;
+      if (Array.isArray(st.gems)) this.gems = st.gems;
+      if (st.r0) Object.assign(this.runners.at(0), st.r0);
       this.updateHUD();
-    }
-  },
-  updateBotAI(slot) {
-    const pd = this.paddles.at(slot);
-    if (!pd) return;
-    const isTop = slot === 1;
-    const homeY = isTop ? 65 : 375;
-    let targetX = this.puck.x;
-    let targetY = homeY;
-
-    const puckInHalf = isTop ? (this.puck.y < 215) : (this.puck.y > 225);
-    if (puckInHalf) {
-      targetX = this.puck.x;
-      targetY = this.puck.y + (isTop ? -12 : 12);
-    }
-
-    const spd = this.isOnline ? 5.2 : (this.api.mode === 'bot_hard' ? 6.4 : (this.api.mode === 'bot_mid' ? 4.8 : 3.3 + this.level * 0.15));
-    const dx = targetX - pd.x;
-    const dy = targetY - pd.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 1) {
-      const step = Math.min(spd, dist);
-      this.movePaddle(slot, pd.x + (dx / dist) * step, pd.y + (dy / dist) * step, false);
     }
   },
   loop() {
     if (!this.canvas) return;
     const now = performance.now();
     if (!window.isGamePaused) {
-      if (!this.is2P) {
-        this.updateBotAI(1);
-      } else if (this.isOnline && window.onlineAutoBot) {
-        this.updateBotAI(this.mySlot);
-      }
-
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
-        for (let step = 0; step < 2; step++) {
-          this.puck.x += this.puck.vx * 0.5;
-          this.puck.y += this.puck.vy * 0.5;
-          this.puck.vx *= 0.996;
-          this.puck.vy *= 0.996;
+        this.tick++;
+        const fallSpd = 3.2 + this.level * 0.22;
+        if (this.tick % Math.max(22, 42 - this.level) === 0) {
+          const w = 52 + Math.random() * 44;
+          const x = 18 + Math.random() * (294 - w);
+          this.spikes.push({ x, y: -24, w, h: 20 });
+        }
+        if (this.tick % 35 === 0) {
+          this.gems.push({ x: 35 + Math.random() * 260, y: -15, r: 9 });
+        }
 
-          const spd = Math.hypot(this.puck.vx, this.puck.vy);
-          if (spd > 13.5) {
-            this.puck.vx = (this.puck.vx / spd) * 13.5;
-            this.puck.vy = (this.puck.vy / spd) * 13.5;
-          }
+        const count = this.is2P ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const rn = this.runners.at(i);
+          if (!rn.alive) continue;
+          rn.x += rn.dir * (3.6 + this.level * 0.12);
+          if (rn.x < 26) { rn.x = 26; rn.dir = 1; }
+          if (rn.x > 304) { rn.x = 304; rn.dir = -1; }
+        }
 
-          if (this.puck.x < 16 + this.puck.r) {
-            this.puck.x = 16 + this.puck.r;
-            this.puck.vx = Math.abs(this.puck.vx) * 0.92;
-            SFX.click();
+        for (let i = this.spikes.length - 1; i >= 0; i--) {
+          const sp = this.spikes.at(i);
+          sp.y += fallSpd;
+          if (sp.y > 430) {
+            this.spikes.splice(i, 1);
+            for (let k = 0; k < count; k++) {
+              if (this.runners.at(k).alive) this.scores.splice(k, 1, this.scores.at(k) + 1);
+            }
+            this.updateHUD();
+            continue;
           }
-          if (this.puck.x > 304 - this.puck.r) {
-            this.puck.x = 304 - this.puck.r;
-            this.puck.vx = -Math.abs(this.puck.vx) * 0.92;
-            SFX.click();
-          }
-
-          const inGoalX = this.puck.x > 105 && this.puck.x < 215;
-          if (!inGoalX) {
-            if (this.puck.y < 16 + this.puck.r) {
-              this.puck.y = 16 + this.puck.r;
-              this.puck.vy = Math.abs(this.puck.vy) * 0.92;
-              SFX.click();
-            }
-            if (this.puck.y > 424 - this.puck.r) {
-              this.puck.y = 424 - this.puck.r;
-              this.puck.vy = -Math.abs(this.puck.vy) * 0.92;
-              SFX.click();
-            }
-          } else {
-            if (this.puck.y < 6) {
-              SFX.goal();
-              Core.spawnParticles(this.particles, this.puck.x, 20, '#fde047', 24);
-              this.scores.splice(0, 1, this.scores.at(0) + 1);
-              this.updateHUD();
-              if (!this.isOnline && this.scores.at(0) >= this.targetGoals) {
-                SFX.win();
-                if (!this.is2P && this.level < 12) {
-                  this.api.unlockLevel(this.level + 1);
-                  Core.toast(`🎉 Rink ${this.level} Cleared!`);
-                  this.level++;
-                  this.setupRink();
-                } else {
-                  cancelAnimationFrame(this.raf);
-                  return this.api.onWin(this.is2P ? '🔵 P1 (Air Hockey Champion!)' : 'P1 (Neon Rink Master - 12 Levels!)');
-                }
-              } else {
-                this.resetPuck(-1);
-              }
-              break;
-            }
-            if (this.puck.y > 434) {
-              SFX.goal();
-              Core.spawnParticles(this.particles, this.puck.x, 420, '#38bdf8', 24);
-              this.scores.splice(1, 1, this.scores.at(1) + 1);
-              this.updateHUD();
-              if (!this.isOnline && this.scores.at(1) >= this.targetGoals) {
-                if (this.is2P) {
-                  SFX.win();
-                  cancelAnimationFrame(this.raf);
-                  return this.api.onWin('🔴 P2 (Air Hockey Champion!)');
-                }
-                SFX.capture();
-                Core.toast('🤖 বট জিতেছে! আবার চেষ্টা করুন');
-                this.setupRink();
-              } else {
-                this.resetPuck(1);
-              }
-              break;
-            }
-          }
-
-          for (const pd of this.paddles) {
-            const dx = this.puck.x - pd.x;
-            const dy = this.puck.y - pd.y;
-            const dist = Math.hypot(dx, dy);
-            const minD = this.puck.r + pd.r;
-            if (dist > 0 && dist < minD) {
-              const nx = dx / dist;
-              const ny = dy / dist;
-              this.puck.x = pd.x + nx * (minD + 1);
-              this.puck.y = pd.y + ny * (minD + 1);
-              const dot = this.puck.vx * nx + this.puck.vy * ny;
-              if (dot < 0) {
-                this.puck.vx -= 1.85 * dot * nx;
-                this.puck.vy -= 1.85 * dot * ny;
-              }
-              this.puck.vx += pd.vx * 0.45;
-              this.puck.vy += pd.vy * 0.45;
-              SFX.move();
+          for (let k = 0; k < count; k++) {
+            const rn = this.runners.at(k);
+            if (!rn.alive) continue;
+            if (rn.x + rn.r - 3 > sp.x && rn.x - rn.r + 3 < sp.x + sp.w && rn.y + rn.r - 3 > sp.y && rn.y - rn.r + 3 < sp.y + sp.h) {
+              rn.alive = false;
+              SFX.capture();
+              Core.spawnParticles(this.particles, rn.x, rn.y, '#ef4444', 22);
             }
           }
         }
 
-        if (this.isOnline && now - this.lastSync > 45) {
-          this.lastSync = now;
-          this.api.syncMove({
-            type: 'sync',
-            scores: this.scores,
-            p0: { x: Math.round(this.paddles.at(0).x), y: Math.round(this.paddles.at(0).y) },
-            puck: {
-              x: Number(this.puck.x.toFixed(1)),
-              y: Number(this.puck.y.toFixed(1)),
-              vx: Number(this.puck.vx.toFixed(2)),
-              vy: Number(this.puck.vy.toFixed(2))
+        for (let i = this.gems.length - 1; i >= 0; i--) {
+          const gm = this.gems.at(i);
+          gm.y += fallSpd * 0.9;
+          if (gm.y > 430) { this.gems.splice(i, 1); continue; }
+          for (let k = 0; k < count; k++) {
+            const rn = this.runners.at(k);
+            if (rn.alive && Math.hypot(rn.x - gm.x, rn.y - gm.y) < rn.r + gm.r) {
+              SFX.coin();
+              Core.spawnParticles(this.particles, gm.x, gm.y, '#fde047', 12);
+              this.scores.splice(k, 1, this.scores.at(k) + 3);
+              this.gems.splice(i, 1);
+              this.updateHUD();
+              break;
             }
-          });
+          }
+        }
+
+        if (!this.is2P) {
+          if (!this.runners.at(0).alive) {
+            Core.toast('🌵 কাঁটায় লেগেছে! আবার শুরু হচ্ছে...');
+            this.scores.splice(0, 1, 0);
+            this.setupArena();
+          } else if (this.scores.at(0) >= this.targetPts) {
+            SFX.win();
+            if (this.level < 12) {
+              this.api.unlockLevel(this.level + 1);
+              Core.toast(`🎉 Stage ${this.level} Cleared!`);
+              this.level++; this.setupArena();
+            } else {
+              cancelAnimationFrame(this.raf);
+              return this.api.onWin('P1 (Spike Dodge Master - 12 Stages!)');
+            }
+          }
+        } else if (!this.runners.at(0).alive && !this.runners.at(1).alive) {
+          if (this.isOnline) {
+            Core.toast('🌵 নতুন রাউন্ড শুরু হচ্ছে...');
+            this.setupArena();
+          } else {
+            SFX.win(); cancelAnimationFrame(this.raf);
+            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? '🔵 P1 (Spike Survivor!)' : '🔴 P2 (Spike Survivor!)');
+          }
+        }
+
+        if (this.isOnline && now - this.lastSync > 55) {
+          this.lastSync = now;
+          this.api.syncMove({ type: 'sync', scores: this.scores, spikes: this.spikes, gems: this.gems, r0: this.runners.at(0) });
         }
       }
     }
 
     const ctx = this.ctx;
-    ctx.save();
-    if (this.isOnline && this.mySlot === 1) {
-      ctx.translate(320, 440);
-      ctx.rotate(Math.PI);
-    }
+    ctx.fillStyle = '#04130f'; ctx.fillRect(0, 0, 330, 415);
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3; ctx.strokeRect(10, 10, 310, 395);
 
-    ctx.fillStyle = '#04130f';
-    ctx.fillRect(0, 0, 320, 440);
-    ctx.strokeStyle = '#10b981';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(14, 14, 292, 412);
+    // Track Bar
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(16, 312, 298, 6);
 
-    // Center Line & Circle
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(14, 220);
-    ctx.lineTo(306, 220);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(160, 220, 44, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Goals
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(105, 8, 110, 8);
-    ctx.fillStyle = '#10b981';
-    ctx.fillRect(105, 424, 110, 8);
-
-    // Paddles
-    this.paddles.forEach((pd) => {
-      ctx.fillStyle = pd.color;
-      ctx.beginPath();
-      ctx.arc(pd.x, pd.y, pd.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(pd.x, pd.y, pd.r * 0.45, 0, Math.PI * 2);
-      ctx.stroke();
+    // Gems
+    this.gems.forEach((gm) => {
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(gm.x, gm.y, gm.r, 0, Math.PI * 2); ctx.fill();
     });
 
-    // Puck
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(this.puck.x, this.puck.y, this.puck.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    // Spike Blocks
+    this.spikes.forEach((sp) => {
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(sp.x, sp.y, sp.w, sp.h - 6);
+      ctx.fillStyle = '#fde047';
+      for (let sx = sp.x + 4; sx < sp.x + sp.w - 4; sx += 10) {
+        ctx.beginPath(); ctx.moveTo(sx, sp.y + sp.h - 6); ctx.lineTo(sx + 5, sp.y + sp.h + 4); ctx.lineTo(sx + 10, sp.y + sp.h - 6); ctx.fill();
+      }
+    });
+
+    // Runners
+    const drawCount = this.is2P ? 2 : 1;
+    for (let i = 0; i < drawCount; i++) {
+      const rn = this.runners.at(i);
+      if (!rn.alive) continue;
+      ctx.fillStyle = rn.color; ctx.beginPath(); ctx.arc(rn.x, rn.y, rn.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
 
     Core.updateAndDrawParticles(ctx, this.particles);
-    ctx.restore();
     this.raf = requestAnimationFrame(() => this.loop());
   },
-  destroy() {
-    cancelAnimationFrame(this.raf);
-    this.canvas = null;
-  }
+  destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
