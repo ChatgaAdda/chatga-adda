@@ -290,3 +290,110 @@ window.GameModules.dots = {
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
+    const ctx = this.ctx;
+    const laneX = new Array(95, 170, 245);
+    // চট্টগ্রাম শহরের আকাশ ও পাহাড় ব্যাকগ্রাউন্ড
+    const sky = ctx.createLinearGradient(0, 0, 0, 120);
+    sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 340, 120);
+
+    // দূরের পাহাড় ও চট্টগ্রামের ভবন
+    ctx.fillStyle = '#065f46';
+    ctx.beginPath(); ctx.moveTo(0, 115); ctx.lineTo(65, 68); ctx.lineTo(135, 115); ctx.lineTo(220, 62); ctx.lineTo(340, 115); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(18, 76, 22, 39); ctx.fillRect(285, 72, 26, 43); ctx.fillRect(314, 82, 18, 33);
+
+    // চট্টগ্রাম হাইওয়ে গেট সাইনবোর্ড
+    ctx.fillStyle = '#064e3b'; ctx.fillRect(92, 46, 156, 24);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.strokeRect(92, 46, 156, 24);
+    ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('🇧🇩 CHATTOGRAM • চট্টগ্রাম', 170, 62);
+
+    // সবুজ মাঠ ও ৩-লেন হাইওয়ে ট্র্যাক
+    ctx.fillStyle = '#15803d'; ctx.fillRect(0, 115, 340, 300);
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath(); ctx.moveTo(122, 115); ctx.lineTo(218, 115); ctx.lineTo(325, 415); ctx.lineTo(15, 415); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4; ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+    ctx.setLineDash(new Array(14, 14)); ctx.lineDashOffset = -this.roadOffset;
+    new Array(0.33, 0.67).forEach((r) => {
+      ctx.beginPath(); ctx.moveTo(122 + 96 * r, 115); ctx.lineTo(15 + 310 * r, 415); ctx.stroke();
+    });
+    ctx.setLineDash(new Array());
+
+    const projX = (lane, z) => (138 + lane * 32) + (laneX.at(lane) - (138 + lane * 32)) * z;
+
+    // গোল্ড কয়েন
+    this.coins.forEach((cn) => {
+      const y = 115 + cn.z * 295, x = projX(cn.lane, cn.z), rad = 4 + cn.z * 8;
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5; ctx.stroke();
+    });
+
+    // বাধা ও শত্রু গার্ড
+    this.obstacles.forEach((ob) => {
+      const y = 115 + ob.z * 295, x = projX(ob.lane, ob.z), sc = 0.3 + ob.z * 0.78;
+      ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+      if (ob.kind === 'low') {
+        // নিচু ব্যারিকেড (Jump)
+        ctx.fillStyle = '#f97316'; ctx.fillRect(-26, -14, 52, 18);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(-22, -10, 44, 5);
+      } else if (ob.kind === 'high') {
+        // উঁচু ওভারহেড বোর্ড (Slide)
+        ctx.fillStyle = '#475569'; ctx.fillRect(-28, -54, 5, 58); ctx.fillRect(23, -54, 5, 58);
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(-28, -54, 56, 24);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SLIDE ⬇️', 0, -39);
+      } else {
+        // শত্রু রোবট গার্ড (Shoot)
+        ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.arc(0, -28, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(-14, -16, 28, 24);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(-7, -31, 5, 4); ctx.fillRect(2, -31, 5, 4);
+      }
+      ctx.restore();
+    });
+
+    // বুলেট
+    ctx.fillStyle = '#fde047';
+    this.bullets.forEach((bl) => {
+      ctx.beginPath(); ctx.arc(projX(bl.lane, bl.z), 115 + bl.z * 295, 5, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // বাংলাদেশি পতাকা হাতে ও পিঠে বন্দুক নিয়ে দৌড়ানো অবতার
+    const drawRunner = (r, baseY) => {
+      const y = baseY - r.jumpZ;
+      const isSlide = r.slideT > 0;
+      const runBob = Math.sin(this.tick * 0.35) * 3;
+      ctx.save();
+      ctx.translate(r.x, y + (isSlide ? 12 : runBob));
+      if (isSlide) ctx.scale(1.15, 0.55);
+
+      // পিঠে ঝোলানো বন্দুক (Rifle)
+      ctx.save(); ctx.rotate(-0.45);
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(-22, -26, 8, 34);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(-20, -34, 4, 10);
+      ctx.restore();
+
+      // অবতার শরীর ও মাথা
+      ctx.fillStyle = r.col; ctx.beginPath(); ctx.roundRect(-13, -18, 26, 26, 7); ctx.fill();
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(0, -28, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#064e3b'; ctx.fillRect(-10, -35, 20, 6);
+
+      // ডান হাতে ওড়া বাংলাদেশের পতাকা (🇧🇩)
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(14, -6); ctx.lineTo(24, -46); ctx.stroke();
+      const wave = Math.sin(this.tick * 0.25) * 2.5;
+      ctx.fillStyle = '#006a4e'; ctx.fillRect(24, -46, 26, 16);
+      ctx.fillStyle = '#f42a41'; ctx.beginPath(); ctx.arc(36, -38 + wave * 0.3, 5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+    };
+
+    if (this.is2P) drawRunner(this.runners.at(1), 332);
+    drawRunner(this.runners.at(0), 376);
+
+    Core.updateAndDrawParticles(ctx, this.particles);
+    this.raf = requestAnimationFrame(() => this.loop());
+  },
+  destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
+};
