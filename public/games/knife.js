@@ -7,6 +7,7 @@ window.GameModules.knife = {
     this.is2P = api.mode === 'offline_p2' || this.isOnline;
     this.isBot = api.mode === 'offline_bot';
     this.mySlot = api.mySlot || 0;
+    this.flipView = this.isOnline && this.mySlot === 1;
     this.scores = new Array(0, 0);
     this.lastSync = 0;
     api.stage.innerHTML = `<canvas id="kn2pCanvas" width="340" height="400" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
@@ -18,7 +19,7 @@ window.GameModules.knife = {
         '</div>';
     } else if (this.isOnline) {
       const cls = this.mySlot === 0 ? 'btn-emerald' : 'btn-royal';
-      const lbl = this.mySlot === 0 ? '🔵 P1 (নিচ থেকে) THROW 🗡️' : '🔴 P2 (উপর থেকে) THROW 🗡️';
+      const lbl = this.mySlot === 0 ? '🔵 P1 (You) • THROW KNIFE 🗡️' : '🔴 P2 (You) • THROW KNIFE 🗡️';
       api.controls.innerHTML = `<button class="${cls}" style="width:100%; height:54px; border:none; border-radius:14px; font-size:16px; font-weight:900; color:#fff;" onpointerdown="GameModules.knife.throwKnife(${this.mySlot})">${lbl}</button>`;
     } else {
       api.controls.innerHTML =
@@ -135,6 +136,8 @@ window.GameModules.knife = {
       }
     }
     const ctx = this.ctx;
+    ctx.save();
+    if (this.flipView) { ctx.translate(340, 400); ctx.rotate(Math.PI); }
     ctx.fillStyle = '#04130f'; ctx.fillRect(0, 0, 340, 400);
     this.stuck.forEach((k) => {
       ctx.save(); ctx.translate(170, this.logY); ctx.rotate(k.ang + this.rot);
@@ -160,6 +163,7 @@ window.GameModules.knife = {
     if ((this.is2P || this.isBot) && !this.flying.some((f) => f.owner === 1)) drawKnife(12, true, '#ef4444');
     this.flying.forEach((fk) => drawKnife(fk.y, fk.owner === 1, fk.owner === 1 ? '#ef4444' : '#10b981'));
     Core.updateAndDrawParticles(ctx, this.particles);
+    ctx.restore();
     this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
