@@ -245,7 +245,6 @@ window.GameModules.dots = {
       }
     }
     const ctx = this.ctx;
-    const laneX = new Array(95, 170, 245);
     const sky = ctx.createLinearGradient(0, 0, 0, 120);
     sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 340, 120);
