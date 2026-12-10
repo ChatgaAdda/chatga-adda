@@ -1,5 +1,5 @@
 const APK_DOWNLOAD_URL = "#install-pwa";
-const socket = typeof io !== "undefined" ? io() : { on() {}, emit() {} };
+const socket = typeof io !== "undefined" ? io({ transports: new Array('websocket', 'polling') }) : { on() {}, emit() {} };
 window.isGamePaused = false;
 window.onlineAutoBot = false;
 
@@ -690,6 +690,7 @@ const Core = {
       if (tf) tf.href = cfg.telegramUrl;
       if (tm) tm.href = cfg.telegramUrl;
     }
+    this.renderLobbyGrid();
   },
   updateProfileUI() {
     document.getElementById('coinDisplay').innerText = this.saveData.coins;
@@ -778,7 +779,16 @@ const Core = {
   },
   renderLobbyGrid() {
     const grid = document.getElementById('gamesGrid');
-    grid.innerHTML = GAMES_LIST.map((g) =>
+    const order = Array.isArray(this.config.gameOrder) ? this.config.gameOrder : new Array();
+    const sorted = GAMES_LIST.slice().sort((a, b) => {
+      const ia = order.indexOf(a.id);
+      const ib = order.indexOf(b.id);
+      if (ia === -1 && ib === -1) return 0;
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    });
+    grid.innerHTML = sorted.map((g) =>
       '<div class="game-card" onclick="Core.openGameMode(\'' + g.id + '\')">' +
       '<span class="game-badge">' + g.badge + '</span>' +
       '<span class="game-icon">' + g.icon + '</span>' +
