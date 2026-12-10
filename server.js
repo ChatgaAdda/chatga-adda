@@ -7,7 +7,12 @@ const TelegramBot = require('node-telegram-bot-api');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
+const io = new Server(server, {
+  cors: { origin: '*' },
+  transports: new Array('websocket', 'polling'),
+  pingInterval: 10000,
+  pingTimeout: 5000
+});
 
 app.set('trust proxy', true);
 app.use(express.json());
@@ -28,8 +33,9 @@ const defaultConfig = {
   promo2Url: 'https://diamondshopbd.com',
   whatsappUrl: 'https://wa.me',
   whatsappDisplay: '01871682222',
-  telegramUrl: 'https://t.me/ShykatAllinOneBot',
-  notice: '🇧🇩 স্বাগতম চাটগাঁ আড্ডা (Chatga Adda)-তে! Made in Raozan, Chittagong — ২০টি গেম খেলুন অফলাইন ও অনলাইনে!'
+  telegramUrl: 'https://t.me',
+  notice: '🎮 স্বাগতম Chatga Adda-তে! ৪০টি প্রিমিয়াম গেম খেলুন ফ্রি অফলাইন ও অনলাইনে! 📲 অফলাইন অ্যাপ (APK) ডাউনলোড করতে নিচে Scroll করুন ⬇',
+  gameOrder: new Array()
 };
 
 let siteConfig = { ...defaultConfig };
@@ -230,7 +236,7 @@ io.on('connection', (socket) => {
 
     const cap = gameId === 'ludo' ? Math.min(4, Math.max(2, Number(maxPlayers) || 2)) : 2;
     const isTeam = gameId === 'ludo' && cap === 4 && Boolean(teamMode);
-    const dur = gameId === 'ludo' ? 0 : (new Array(5, 10, 20).includes(Number(durationMin)) ? Number(durationMin) : 5);
+    const dur = Number(durationMin) === 0 ? 0 : (new Array(5, 10, 20).includes(Number(durationMin)) ? Number(durationMin) : 5);
 
     const room = {
       code,
@@ -415,9 +421,23 @@ if (bot) {
     return String(chatId) === ADMIN_ID;
   };
 
+  const ALL_GAME_IDS = new Array(
+    'ludo', 'snake', 'hockey', 'carrom', 'tank', 'pong', 'penalty', 'dots', 'tictactoe', 'sumo',
+    'bounce', 'spaceimpact', 'brick', 'knife', 'colorswitch', 'flappy', 'memory', 'fruit', 'stack', 'tug',
+    'tankbattle', 'brickblast', 'moneygrabber', 'fruitduel', 'pool', 'blockfit', 'basketball', 'archery', 'darts', 'bowling',
+    'flappybird', 'airhockey', 'carrompro', 'knifehit', 'connect4', 'cyberpong', 'towerstack', 'dotboxes', 'memoryflip', 'penaltykick'
+  );
+
+  function getOrderedGameList() {
+    const saved = Array.isArray(siteConfig.gameOrder) ? siteConfig.gameOrder : new Array();
+    const list = saved.filter((id) => ALL_GAME_IDS.includes(id));
+    ALL_GAME_IDS.forEach((id) => { if (!list.includes(id)) list.push(id); });
+    return list;
+  }
+
   bot.onText(/^\/(start|help)$/, (msg) => {
     if (!isAdmin(msg)) {
-      return bot.sendMessage(msg.chat.id, '🇧🇩 স্বাগতম Chatga Adda (চাটগাঁ আড্ডা)-তে! ওয়েবসাইট ভিজিট করে ২০টি মজার গেম খেলুন।');
+      return bot.sendMessage(msg.chat.id, '🇧🇩 স্বাগতম Chatga Adda (চাটগাঁ আড্ডা)-তে! ওয়েবসাইট ভিজিট করে ৪০টি মজার গেম খেলুন।');
     }
     const helpText =
       '👑 Chatga Adda (চাটগাঁ আড্ডা) — অ্যাডমিন কন্ট্রোল\n' +
@@ -427,6 +447,9 @@ if (bot) {
       '• Nagad: ' + siteConfig.nagad + '\n' +
       '• Rocket: ' + siteConfig.rocket + '\n\n' +
       '🛠 অ্যাডমিন কমান্ডসমূহ:\n' +
+      '• /games — ৪০টি গেমের সিরিয়াল লিস্ট দেখুন\n' +
+      '• /move <gameId> <number> — গেম আগে-পরে সাজান\n' +
+      '• /resetorder — গেম সিরিয়াল রিসেট করুন\n' +
       '• /setnumbers <bkash> <nagad> <rocket>\n' +
       '• /setpromo <site1> <url1> <site2> <url2>\n' +
       '• /setsupport <whatsappUrl> <telegramUrl>\n' +
@@ -436,6 +459,36 @@ if (bot) {
       '• /restore — ব্যাকআপ ফাইলে রিপ্লাই দিয়ে ডেটা রিস্টোর করুন\n' +
       '• /stats — লাইভ প্লেয়ার ও অর্ডার স্ট্যাটাস';
     bot.sendMessage(ADMIN_ID, helpText);
+  });
+
+  bot.onText(/^\/games$/, (msg) => {
+    if (!isAdmin(msg)) return;
+    const list = getOrderedGameList();
+    const lines = list.map((id, idx) => (idx + 1) + '. ' + id).join('\n');
+    bot.sendMessage(ADMIN_ID, '🎮 বর্তমান ৪০টি গেমের সিরিয়াল:\n━━━━━━━━━━━━━━━━━━━━\n' + lines + '\n\n💡 পজিশন বদলাতে লিখুন: /move <gameId> <number>\nউদাহরণ: /move fruit 1');
+  });
+
+  bot.onText(/^\/move\s+(\S+)\s+(\d+)$/, (msg, match) => {
+    if (!isAdmin(msg)) return;
+    const gid = match.at(1).trim().toLowerCase();
+    const targetPos = Math.max(1, Math.min(40, Number(match.at(2)))) - 1;
+    if (!ALL_GAME_IDS.includes(gid)) {
+      return bot.sendMessage(ADMIN_ID, '⚠️ ভুল Game ID! সঠিক আইডি দেখতে /games লিখুন।');
+    }
+    const list = getOrderedGameList().filter((id) => id !== gid);
+    list.splice(targetPos, 0, gid);
+    siteConfig.gameOrder = list;
+    saveDataToDisk();
+    io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, '✅ "' + gid + '" গেমটি এখন ' + (targetPos + 1) + ' নম্বরে সেট করা হয়েছে!');
+  });
+
+  bot.onText(/^\/resetorder$/, (msg) => {
+    if (!isAdmin(msg)) return;
+    siteConfig.gameOrder = new Array();
+    saveDataToDisk();
+    io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, '🔄 সব গেমের সিরিয়াল আগের মতো রিসেট করা হয়েছে!');
   });
 
   bot.onText(/^\/backup$/, (msg) => {
@@ -467,7 +520,6 @@ if (bot) {
       bot.sendMessage(ADMIN_ID, '❌ রিস্টোর ব্যর্থ হয়েছে: ' + e.message);
     }
   });
-
   bot.onText(/^\/setnumbers\s+(\S+)\s+(\S+)\s+(\S+)$/, (msg, match) => {
     if (!isAdmin(msg)) return;
     siteConfig.bkash = match.at(1);
@@ -522,7 +574,6 @@ if (bot) {
     }
     bot.sendMessage(ADMIN_ID, '✅ ' + pid + ' এর বর্তমান ব্যালেন্স: ' + p.coins + ' Coins');
   });
-
   bot.onText(/^\/stats$/, (msg) => {
     if (!isAdmin(msg)) return;
     const statsMsg =
