@@ -10,6 +10,7 @@ window.GameModules.hockey = {
     this.flipView = this.isOnline && this.mySlot === 1;
     this.scores = new Array(0, 0);
     this.lastSync = 0;
+    this.lastP2Send = 0;
 
     api.stage.innerHTML = `<canvas id="nhCanvas" width="320" height="430" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800;">🏒 আঙুল দিয়ে স্ট্রাইকার সরিয়ে ১০ গোল করুন!</div>';
@@ -21,6 +22,7 @@ window.GameModules.hockey = {
       { x: 160, y: 365, vx: 0, vy: 0, r: 24, col: '#38bdf8' },
       { x: 160, y: 85, vx: 0, vy: 0, r: 24, col: '#f43f5e' }
     );
+    this.netPuck = { x: 160, y: 215, vx: 0, vy: 0 };
     this.botSideTicks = 0;
     this.botPatrolDir = 1;
     this.resetPuck(0);
@@ -47,9 +49,9 @@ window.GameModules.hockey = {
           const nx = Math.max(32, Math.min(288, tx));
           const ny = slot === 0 ? Math.max(242, Math.min(400, ty)) : Math.max(30, Math.min(188, ty));
           p.vx = nx - p.x; p.vy = ny - p.y; p.x = nx; p.y = ny;
-          if (this.isOnline && this.mySlot === 1 && performance.now() - this.lastSync > 35) {
-            this.lastSync = performance.now();
-            this.api.syncMove({ type: 'p2', x: Math.round(p.x), y: Math.round(p.y) });
+          if (this.isOnline && this.mySlot === 1 && performance.now() - this.lastP2Send > 28) {
+            this.lastP2Send = performance.now();
+            this.api.syncMove({ type: 'p2', x: Math.round(p.x), y: Math.round(p.y), vx: Number(p.vx.toFixed(1)), vy: Number(p.vy.toFixed(1)) });
           }
         }
       });
@@ -65,69 +67,88 @@ window.GameModules.hockey = {
   resetPuck(dir) {
     this.botSideTicks = 0;
     this.puck = { x: 160, y: 215, vx: (Math.random() - 0.5) * 4, vy: dir === 0 ? 4.2 : -4.2, r: 14 };
+    if (this.netPuck) Object.assign(this.netPuck, this.puck);
   },
   updateHUD() {
-    this.api.setTurn(this.isOnline ? 'Online Air Hockey' : 'First to 10 Goals!', '#0284c7');
+    this.api.setTurn(this.isOnline ? (this.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : 'First to 10 Goals!', '#0284c7');
     this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
   },
   onRemoteState(st) {
     if (!st) return;
     if (st.type === 'p2' && this.mySlot === 0) {
       const p2 = this.paddles.at(1);
-      p2.vx = st.x - p2.x; p2.vy = st.y - p2.y; p2.x = st.x; p2.y = st.y;
+      p2.vx = typeof st.vx === 'number' ? st.vx : (st.x - p2.x);
+      p2.vy = typeof st.vy === 'number' ? st.vy : (st.y - p2.y);
+      p2.x = st.x;
+      p2.y = st.y;
     } else if (st.type === 'sync' && this.mySlot === 1) {
-      if (st.puck) Object.assign(this.puck, st.puck);
-      if (st.p0) { this.paddles.at(0).x = st.p0.x; this.paddles.at(0).y = st.p0.y; }
-      if (Array.isArray(st.scores)) this.scores = st.scores;
-      this.updateHUD();
+      if (st.puck) {
+        this.netPuck.x = st.puck.x;
+        this.netPuck.y = st.puck.y;
+        this.puck.vx = st.puck.vx;
+        this.puck.vy = st.puck.vy;
+      }
+      if (st.p0) {
+        this.paddles.at(0).x = st.p0.x;
+        this.paddles.at(0).y = st.p0.y;
+      }
+      if (Array.isArray(st.scores) && (this.scores.at(0) !== st.scores.at(0) || this.scores.at(1) !== st.scores.at(1))) {
+        this.scores = st.scores;
+        this.puck.x = this.netPuck.x;
+        this.puck.y = this.netPuck.y;
+        SFX.goal();
+        this.updateHUD();
+      }
     }
   },
   loop() {
     if (!this.canvas) return;
     const now = performance.now();
     if (!window.isGamePaused) {
-      if (this.isBot) {
-        const bot = this.paddles.at(1), pk = this.puck;
-        let tx = 160, ty = 98;
+      if (this.isBot || (this.isOnline && window.onlineAutoBot)) {
+        const botSlot = this.isBot ? 1 : this.mySlot;
+        const bot = this.paddles.at(botSlot), pk = this.puck;
+        let tx = 160, ty = botSlot === 1 ? 98 : 332;
+        const inBotHalf = botSlot === 1 ? (pk.y < 212) : (pk.y > 218);
 
-        if (pk.y < 212) {
+        if (inBotHalf) {
           this.botSideTicks++;
-          // বল সাইডে বা বটের পেছনে আটকে গেলে বট সরে গিয়ে বলকে মাঝখানে ও নিচে মারবে
-          if (pk.x < 48 || pk.x > 272 || pk.y <= bot.y + 6) {
+          if (pk.x < 48 || pk.x > 272 || (botSlot === 1 && pk.y <= bot.y + 6) || (botSlot === 0 && pk.y >= bot.y - 6)) {
             tx = 160;
-            ty = Math.max(36, pk.y - 34);
+            ty = botSlot === 1 ? Math.max(36, pk.y - 34) : Math.min(394, pk.y + 34);
           } else {
-            // আক্রমণাত্মক শট নেওয়ার জন্য বলের পেছনে গিয়ে নিচে নামবে
             tx = pk.x + (pk.x < 160 ? -6 : 6);
-            ty = Math.min(185, pk.y + 10);
+            ty = botSlot === 1 ? Math.min(185, pk.y + 10) : Math.max(245, pk.y - 10);
           }
-          // ১.৫ সেকেন্ডের বেশি বটের কোর্টে বল থাকলে অটোমেটিক নিচে ক্লিয়ার করবে
-          if (this.botSideTicks > 90) {
+          if (this.botSideTicks > 90 && (!this.isOnline || this.mySlot === 0)) {
             pk.vx = (160 - pk.x) * 0.08;
-            pk.vy = 6.5;
+            pk.vy = botSlot === 1 ? 6.5 : -6.5;
             this.botSideTicks = 0;
           }
         } else {
-          // বল প্লেয়ারের কোর্টে থাকলে বট কখনো গোলপোস্টের মাঝখানে স্থির বসে থাকবে না, ডানে-বামে ঘুরবে
           this.botSideTicks = 0;
           if (bot.x > 235) this.botPatrolDir = -1;
           if (bot.x < 85) this.botPatrolDir = 1;
           tx = bot.x + this.botPatrolDir * 3.2;
-          ty = 96 + Math.sin(now * 0.005) * 14;
+          ty = (botSlot === 1 ? 96 : 334) + Math.sin(now * 0.005) * 14;
         }
 
-        const bx = Math.max(36, Math.min(284, bot.x + Math.sign(tx - bot.x) * Math.min(4.8, Math.abs(tx - bot.x))));
-        const by = Math.max(36, Math.min(186, bot.y + Math.sign(ty - bot.y) * Math.min(4.8, Math.abs(ty - bot.y))));
+        const minY = botSlot === 1 ? 36 : 242;
+        const maxY = botSlot === 1 ? 186 : 394;
+        const bx = Math.max(36, Math.min(284, bot.x + Math.sign(tx - bot.x) * Math.min(5.0, Math.abs(tx - bot.x))));
+        const by = Math.max(minY, Math.min(maxY, bot.y + Math.sign(ty - bot.y) * Math.min(5.0, Math.abs(ty - bot.y))));
         bot.vx = bx - bot.x; bot.vy = by - bot.y; bot.x = bx; bot.y = by;
+        if (this.isOnline && this.mySlot === 1 && now - this.lastP2Send > 35) {
+          this.lastP2Send = now;
+          this.api.syncMove({ type: 'p2', x: Math.round(bot.x), y: Math.round(bot.y), vx: Number(bot.vx.toFixed(1)), vy: Number(bot.vy.toFixed(1)) });
+        }
       }
-
       const canSim = !this.isOnline || this.mySlot === 0;
+      const pk = this.puck;
       if (canSim) {
-        const pk = this.puck;
         pk.x += pk.vx; pk.y += pk.vy;
         pk.vx *= 0.995; pk.vy *= 0.995;
 
-        // বল স্লো হয়ে গেলে বা সাইডে চেপে গেলে মাঝখানে ধাক্কা দেবে
         if (Math.hypot(pk.vx, pk.vy) < 2.2) {
           pk.vx += (160 - pk.x) * 0.04;
           pk.vy += (pk.vy >= 0 ? 1.5 : -1.5);
@@ -164,9 +185,23 @@ window.GameModules.hockey = {
           }
         });
 
-        if (this.isOnline && now - this.lastSync > 35) {
+        if (this.isOnline && now - this.lastSync > 32) {
           this.lastSync = now;
-          this.api.syncMove({ type: 'sync', scores: this.scores, puck: { x: Math.round(pk.x), y: Math.round(pk.y), vx: pk.vx, vy: pk.vy }, p0: { x: Math.round(this.paddles.at(0).x), y: Math.round(this.paddles.at(0).y) } });
+          this.api.syncMove({ type: 'sync', scores: this.scores, puck: { x: Math.round(pk.x), y: Math.round(pk.y), vx: Number(pk.vx.toFixed(2)), vy: Number(pk.vy.toFixed(2)) }, p0: { x: Math.round(this.paddles.at(0).x), y: Math.round(this.paddles.at(0).y) } });
+        }
+      } else {
+        pk.x += pk.vx;
+        pk.y += pk.vy;
+        pk.x += (this.netPuck.x - pk.x) * 0.35;
+        pk.y += (this.netPuck.y - pk.y) * 0.35;
+        const p2 = this.paddles.at(1);
+        const dx = pk.x - p2.x, dy = pk.y - p2.y, dist = Math.hypot(dx, dy), minD = pk.r + p2.r;
+        if (dist < minD && dist > 0) {
+          const nx = dx / dist, ny = dy / dist;
+          pk.x = p2.x + nx * (minD + 2);
+          pk.y = p2.y + ny * (minD + 2);
+          pk.vx = nx * 7.2 + p2.vx * 0.55;
+          pk.vy = ny * 7.2 + p2.vy * 0.55;
         }
       }
     }
