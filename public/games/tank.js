@@ -1,174 +1,258 @@
 window.GameModules = window.GameModules || {};
 window.GameModules.tank = {
   raf: null,
-  botTimer: null,
-  init(ctx) {
-    const isOnline = ctx.mode === 'online';
-    const isBot = ctx.mode === 'offline_bot';
-    let turn = 0, hp1 = 100, hp2 = 100, p1Kills = 0, p2Kills = 0, over = false;
-    let angle = 45, power = 65, shell = null;
-    const t1 = { x: 58, y: 390 }, t2 = { x: 322, y: 390 };
-    const particles = [];
+  init(api) {
+    this.api = api;
+    this.isOnline = api.mode === 'online';
+    this.is2P = api.mode === 'offline_p2' || this.isOnline;
+    this.mySlot = api.mySlot || 0;
+    this.level = Math.min(5, Math.max(1, api.startLevel || 1));
 
-    ctx.stage.innerHTML = `<canvas id="tankCanvas" width="380" height="450" style="border-radius:16px; border:2px solid #f59e0b;"></canvas>`;
-    ctx.controls.innerHTML = `
-      <div style="width:100%; max-width:380px; background:#0f172a; padding:10px; border-radius:14px; border:1px solid #334155;">
-        <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; margin-bottom:4px;">
-          <span>📐 Angle: <b id="tkAngVal">45</b>°</span>
-          <span>💥 Power: <b id="tkPowVal">65</b>%</span>
-        </div>
-        <input type="range" id="tkAng" min="15" max="80" value="45" style="width:100%; margin-bottom:6px;">
-        <input type="range" id="tkPow" min="25" max="100" value="65" style="width:100%; margin-bottom:8px;">
-        <button class="full-btn btn-gold" id="tkFireBtn" style="margin:0;">🚀 FIRE CANNON</button>
-      </div>
-    `;
+    // সব ৫টি লেভেল আনলক রাখা হয়েছে
+    for (let l = 1; l <= 5; l++) {
+      this.api.unlockLevel(l);
+    }
 
-    const canvas = document.getElementById('tankCanvas');
-    const c = canvas.getContext('2d');
-    const angInp = document.getElementById('tkAng');
-    const powInp = document.getElementById('tkPow');
-    const fireBtn = document.getElementById('tkFireBtn');
+    api.stage.innerHTML = `<canvas id="tankCanvas" width="350" height="360" style="width:100%; max-width:375px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
+    if (api.mode === 'offline_p2') {
+      // ২ প্লেয়ার অফলাইনে দুজনের কন্ট্রোল স্ক্রিনের দুই পাশে (বাম পাশে P1 ও ডান পাশে P2)
+      api.controls.innerHTML =
+        '<div style="display:grid; grid-template-columns:1fr 10px 1fr; gap:6px; align-items:center;">' +
+          '<div style="background:rgba(30,58,138,0.45); border:1.5px solid #38bdf8; border-radius:12px; padding:6px;">' +
+            '<div style="font-size:10.5px; font-weight:900; color:#7dd3fc; margin-bottom:4px;">🔵 P1 • <span id="tkAng0">60°</span> / <span id="tkPwr0">65%</span></div>' +
+            '<input type="range" min="15" max="85" value="60" oninput="GameModules.tank.setAim(0,this.value,null)" style="width:100%; margin-bottom:4px;">' +
+            '<input type="range" min="30" max="100" value="65" oninput="GameModules.tank.setAim(0,null,this.value)" style="width:100%; margin-bottom:6px;">' +
+            '<button class="fire-btn" style="width:100%; height:36px; border-radius:10px; font-size:12.5px;" onclick="GameModules.tank.fire(0)">🚀 P1 FIRE</button>' +
+          '</div>' +
+          '<div style="width:2px; height:96px; background:#f59e0b; margin:0 auto;"></div>' +
+          '<div style="background:rgba(127,29,29,0.45); border:1.5px solid #f43f5e; border-radius:12px; padding:6px;">' +
+            '<div style="font-size:10.5px; font-weight:900; color:#fda4af; margin-bottom:4px;">🔴 P2 • <span id="tkAng1">60°</span> / <span id="tkPwr1">65%</span></div>' +
+            '<input type="range" min="15" max="85" value="60" oninput="GameModules.tank.setAim(1,this.value,null)" style="width:100%; margin-bottom:4px;">' +
+            '<input type="range" min="30" max="100" value="65" oninput="GameModules.tank.setAim(1,null,this.value)" style="width:100%; margin-bottom:6px;">' +
+            '<button class="fire-btn" style="width:100%; height:36px; border-radius:10px; font-size:12.5px;" onclick="GameModules.tank.fire(1)">🔥 P2 FIRE</button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      const slot = this.isOnline ? this.mySlot : 0;
+      api.controls.innerHTML =
+        '<div style="padding:2px 4px;">' +
+          '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047; margin-bottom:5px;">' +
+            `<span>📐 Angle: <b id="tkAng${slot}">60°</b></span>` +
+            `<span>💥 Power: <b id="tkPwr${slot}">65%</b></span>` +
+          '</div>' +
+          `<input type="range" min="15" max="85" value="60" oninput="GameModules.tank.setAim(${slot},this.value,null)" style="width:100%; margin-bottom:7px;">` +
+          `<input type="range" min="30" max="100" value="65" oninput="GameModules.tank.setAim(${slot},null,this.value)" style="width:100%; margin-bottom:8px;">` +
+          `<button class="fire-btn" style="width:100%; height:46px; border-radius:14px; font-size:15px;" onclick="GameModules.tank.fire(${slot})">🚀 FIRE CANNON</button>` +
+        '</div>';
+    }
 
-    angInp.oninput = () => { angle = Number(angInp.value); document.getElementById('tkAngVal').innerText = angle; };
-    powInp.oninput = () => { power = Number(powInp.value); document.getElementById('tkPowVal').innerText = power; };
-
-    const updateUI = () => {
-      if (isOnline) {
-        ctx.updateScore(p1Kills, p2Kills, `P1 Wins: ${p1Kills} (HP ${hp1}) | P2 Wins: ${p2Kills} (HP ${hp2})`);
-      } else {
-        ctx.updateScore(hp1, hp2, `P1 HP: ${hp1}% | P2 HP: ${hp2}%`);
-      }
-      ctx.setTurn(turn === 0 ? 'Player 1 Aim & Fire' : 'Player 2 Aim & Fire', turn === 0 ? '#0284c7' : '#e11d48');
-    };
-
-    const fire = (ang, pow, fromRemote = false) => {
-      if (shell || over || window.isGamePaused) return;
-      const shooter = turn === 0 ? t1 : t2;
-      const dir = turn === 0 ? 1 : -1;
-      const rad = (ang * Math.PI) / 180;
-      const spd = pow * 0.135;
-      shell = {
-        x: shooter.x + dir * 20,
-        y: shooter.y - 16,
-        vx: Math.cos(rad) * spd * dir,
-        vy: -Math.sin(rad) * spd
-      };
-      SFX.move();
-      if (isOnline && !fromRemote) ctx.syncMove({ type: 'fire', ang, pow });
-    };
-
-    fireBtn.onclick = () => {
-      if (shell || over || window.isGamePaused) return;
-      if (isOnline && turn !== ctx.mySlot) return Core.toast('⏳ প্রতিপক্ষের ফায়ারের পালা!');
-      if (isBot && turn === 1) return;
-      fire(angle, power, false);
-    };
-
-    this.onRemoteMove = (st) => {
-      if (st.type === 'fire') fire(st.ang, st.pow, true);
-    };
-
-    const nextTurn = () => {
-      shell = null;
-      if (hp1 <= 0 || hp2 <= 0) {
-        if (isOnline) {
-          if (hp2 <= 0) p1Kills++;
-          else p2Kills++;
-          SFX.goal();
-          Core.toast(hp2 <= 0 ? '🔵 P1 ট্যাংক ধ্বংস করেছে! +১ পয়েন্ট (নতুন রাউন্ড)' : '🔴 P2 ট্যাংক ধ্বংস করেছে! +১ পয়েন্ট (নতুন রাউন্ড)');
-          hp1 = 100;
-          hp2 = 100;
-          turn = 1 - turn;
-          updateUI();
-          return;
-        } else {
-          over = true;
-          ctx.onWin(hp1 > 0 ? 'Player 1 Tank' : 'Player 2 Tank');
-          return;
-        }
-      }
-      turn = 1 - turn;
-      updateUI();
-      if (isBot && turn === 1) {
-        clearTimeout(this.botTimer);
-        this.botTimer = setTimeout(() => {
-          if (window.isGamePaused) { nextTurn(); return; }
-          const bAng = 42 + Math.floor(Math.random() * 18);
-          const bPow = 58 + Math.floor(Math.random() * 20);
-          fire(bAng, bPow, true);
-        }, 850);
-      }
-    };
-
-    updateUI();
-
-    const loop = () => {
-      if (over) return;
-      if (window.isGamePaused) {
-        this.raf = requestAnimationFrame(loop);
-        return;
-      }
-
-      if (isOnline && window.onlineAutoBot && !shell && turn === ctx.mySlot) {
-        const bAng = 42 + Math.floor(Math.random() * 18);
-        const bPow = 58 + Math.floor(Math.random() * 20);
-        fire(bAng, bPow, false);
-      }
-
-      if (shell) {
-        shell.x += shell.vx;
-        shell.y += shell.vy;
-        shell.vy += 0.24;
-
-        const target = turn === 0 ? t2 : t1;
-        const dist = Math.hypot(shell.x - target.x, shell.y - (target.y - 10));
-        const hitWall = shell.x > 175 && shell.x < 205 && shell.y > 275;
-
-        if (dist < 28) {
-          SFX.goal();
-          Core.spawnParticles(particles, shell.x, shell.y, '#facc15', 30);
-          if (turn === 0) hp2 = Math.max(0, hp2 - 35);
-          else hp1 = Math.max(0, hp1 - 35);
-          updateUI();
-          nextTurn();
-        } else if (hitWall || shell.y >= 400 || shell.x < 0 || shell.x > 380) {
-          SFX.capture();
-          Core.spawnParticles(particles, shell.x, shell.y, '#f97316', 18);
-          nextTurn();
-        }
-      }
-
-      c.fillStyle = '#0c192c';
-      c.fillRect(0, 0, 380, 450);
-      c.fillStyle = '#14532d';
-      c.fillRect(0, 400, 380, 50);
-
-      c.fillStyle = '#64748b';
-      c.fillRect(176, 275, 28, 125);
-
-      const drawTank = (t, color, dir) => {
-        c.fillStyle = color;
-        c.fillRect(t.x - 22, t.y - 14, 44, 14);
-        c.beginPath(); c.arc(t.x, t.y - 14, 12, Math.PI, 0); c.fill();
-        c.strokeStyle = '#fde047';
-        c.lineWidth = 5;
-        c.beginPath(); c.moveTo(t.x, t.y - 16); c.lineTo(t.x + dir * 24, t.y - 26); c.stroke();
-      };
-      drawTank(t1, '#0284c7', 1);
-      drawTank(t2, '#e11d48', -1);
-
-      if (shell) {
-        c.fillStyle = '#fde047';
-        c.beginPath(); c.arc(shell.x, shell.y, 6, 0, Math.PI * 2); c.fill();
-      }
-
-      Core.updateAndDrawParticles(c, particles);
-      this.raf = requestAnimationFrame(loop);
-    };
-    this.raf = requestAnimationFrame(loop);
+    this.canvas = document.getElementById('tankCanvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.particles = new Array();
+    this.setupLevel(this.level);
+    this.raf = requestAnimationFrame(() => this.loop());
   },
-  destroy() {
-    cancelAnimationFrame(this.raf);
-    clearTimeout(this.botTimer);
-  }
+  setupLevel(lvl) {
+    this.level = Math.min(5, Math.max(1, lvl));
+    this.turn = 0;
+    this.shell = null;
+    this.levelDone = false;
+    this.wind = (this.level - 1) * 0.015 * (Math.random() < 0.5 ? -1 : 1);
+    const wallHeights = new Array(85, 115, 145, 175, 200);
+    this.wall = { x: 166, y: 315 - wallHeights.at(this.level - 1), w: 18, h: wallHeights.at(this.level - 1) };
+    this.tanks = new Array(
+      { x: 54, y: 300, hp: 100, ang: 60, pwr: 65, col: '#38bdf8' },
+      { x: 296, y: 300, hp: 100, ang: 60, pwr: 65, col: '#f43f5e' }
+    );
+    this.updateHUD();
+  },
+  setAim(slot, ang, pwr) {
+    if (window.isGamePaused) return;
+    if (this.isOnline && slot !== this.mySlot) return;
+    const t = this.tanks.at(slot);
+    if (!t) return;
+    if (ang !== null) {
+      t.ang = Number(ang);
+      const el = document.getElementById('tkAng' + slot);
+      if (el) el.innerText = t.ang + '°';
+    }
+    if (pwr !== null) {
+      t.pwr = Number(pwr);
+      const el = document.getElementById('tkPwr' + slot);
+      if (el) el.innerText = t.pwr + '%';
+    }
+  },
+  updateHUD() {
+    const t0 = this.tanks.at(0), t1 = this.tanks.at(1);
+    this.api.updateScore(t0.hp, t1.hp, `P1 HP: ${t0.hp}% | P2 HP: ${t1.hp}%`);
+    if (this.isOnline) {
+      this.api.setTurn(this.turn === this.mySlot ? 'Your Turn (Aim & Fire)' : 'Opponent Turn...', this.turn === 0 ? '#0284c7' : '#dc2626');
+    } else if (this.is2P) {
+      this.api.setTurn(this.turn === 0 ? '🔵 P1 Aim & Fire' : '🔴 P2 Aim & Fire', this.turn === 0 ? '#0284c7' : '#dc2626');
+    } else {
+      this.api.setTurn(`Arena ${this.level}/5 • ${this.turn === 0 ? 'Your Turn' : 'Bot Turn'}`, this.turn === 0 ? '#059669' : '#dc2626');
+    }
+  },
+  fire(slot, fromRemote = false) {
+    if (window.isGamePaused || this.shell || this.levelDone) return;
+    if (slot !== this.turn) {
+      if (!fromRemote) Core.toast(this.turn === 0 ? '⏳ এখন P1-এর চাল!' : '⏳ এখন P2-এর চাল!');
+      return;
+    }
+    if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
+
+    const tk = this.tanks.at(slot);
+    SFX.move();
+    const rad = (tk.ang * Math.PI) / 180;
+    const speed = tk.pwr * 0.145;
+    const dir = slot === 0 ? 1 : -1;
+    this.shell = {
+      x: tk.x + dir * 20,
+      y: tk.y - 10,
+      vx: Math.cos(rad) * speed * dir,
+      vy: -Math.sin(rad) * speed,
+      owner: slot
+    };
+    if (this.isOnline && !fromRemote) {
+      this.api.syncMove({ type: 'fire', slot, ang: tk.ang, pwr: tk.pwr });
+    }
+  },
+  onRemoteState(st) {
+    if (!st) return;
+    if (st.type === 'fire') {
+      const tk = this.tanks.at(st.slot);
+      tk.ang = st.ang;
+      tk.pwr = st.pwr;
+      this.fire(st.slot, true);
+    }
+  },
+  nextTurn() {
+    if (this.levelDone) return;
+    this.turn = 1 - this.turn;
+    this.updateHUD();
+    if (!this.is2P && this.turn === 1) {
+      setTimeout(() => {
+        if (this.levelDone || window.isGamePaused) return;
+        const bot = this.tanks.at(1);
+        bot.ang = 52 + Math.floor(Math.random() * 22);
+        bot.pwr = 58 + Math.floor(Math.random() * 24);
+        this.fire(1, true);
+      }, 650);
+    }
+  },
+
+  loop() {
+    if (!this.canvas) return;
+    if (!window.isGamePaused && this.shell) {
+      const s = this.shell;
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vx += this.wind;
+      s.vy += 0.16;
+
+      const hitWall = s.x > this.wall.x && s.x < this.wall.x + this.wall.w && s.y > this.wall.y && s.y < 315;
+      const hitGround = s.y >= 315 || s.x < 0 || s.x > 350;
+      const targetSlot = 1 - s.owner;
+      const target = this.tanks.at(targetSlot);
+      const hitTank = Math.abs(s.x - target.x) < 24 && Math.abs(s.y - target.y) < 18;
+
+      if (hitTank) {
+        SFX.capture();
+        Core.spawnParticles(this.particles, target.x, target.y, '#fde047', 26);
+        this.shell = null;
+        target.hp = Math.max(0, target.hp - 35);
+        this.updateHUD();
+
+        if (target.hp <= 0) {
+          this.levelDone = true;
+          SFX.goal();
+          if (this.is2P) {
+            cancelAnimationFrame(this.raf);
+            return this.api.onWin(s.owner === 0 ? '🔵 P1 (Tank Commander!)' : '🔴 P2 (Tank Commander!)');
+          }
+          if (s.owner === 0) {
+            if (this.level < 5) {
+              const nextLvl = this.level + 1;
+              this.api.unlockLevel(nextLvl);
+              Core.toast(`🎉 Arena ${this.level} Cleared! শুরু হচ্ছে Arena ${nextLvl}...`);
+              setTimeout(() => { this.setupLevel(nextLvl); }, 900);
+            } else {
+              cancelAnimationFrame(this.raf);
+              return this.api.onWin('🔵 P1 (Tank Battle Champion - 5 Arenas!)');
+            }
+          } else {
+            Core.toast('💥 আপনার ট্যাংক ধ্বংস হয়েছে! আবার চেষ্টা করুন');
+            setTimeout(() => { this.setupLevel(this.level); }, 900);
+          }
+        } else {
+          this.nextTurn();
+        }
+      } else if (hitWall || hitGround) {
+        SFX.click();
+        Core.spawnParticles(this.particles, s.x, Math.min(315, s.y), '#94a3b8', 12);
+        this.shell = null;
+        this.nextTurn();
+      }
+    }
+
+    const ctx = this.ctx;
+    ctx.fillStyle = '#091a14';
+    ctx.fillRect(0, 0, 350, 360);
+
+    // বাতাসের দিক নির্দেশক
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    const windTxt = this.wind === 0 ? '🍃 Wind: Calm' : (this.wind > 0 ? `💨 Wind: ➡️ +${Math.round(this.wind * 100)}` : `💨 Wind: ⬅️ ${Math.round(this.wind * 100)}`);
+    ctx.fillText(windTxt, 175, 22);
+
+    // মাঝখানের দেয়াল ও সবুজ মাটি
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(this.wall.x, this.wall.y, this.wall.w, this.wall.h);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(this.wall.x, this.wall.y, this.wall.w, this.wall.h);
+
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(0, 315, 350, 45);
+
+    // ট্যাংক আঁকা
+    this.tanks.forEach((t, idx) => {
+      const dir = idx === 0 ? 1 : -1;
+      const rad = (t.ang * Math.PI) / 180;
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, -4);
+      ctx.lineTo(Math.cos(rad) * 24 * dir, -4 - Math.sin(rad) * 24);
+      ctx.stroke();
+
+      ctx.fillStyle = t.col;
+      ctx.beginPath();
+      ctx.roundRect(-20, -6, 40, 20, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-20, -20, 40, 5);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(-20, -20, (t.hp / 100) * 40, 5);
+      ctx.restore();
+    });
+
+    if (this.shell) {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(this.shell.x, this.shell.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    Core.updateAndDrawParticles(ctx, this.particles);
+    this.raf = requestAnimationFrame(() => this.loop());
+  },
+  destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
