@@ -4,66 +4,49 @@ window.GameModules.carrom = {
   init(api) {
     this.api = api;
     this.isOnline = api.mode === 'online';
-    this.is2P = api.mode === 'offline_p2' || this.isOnline;
+    this.isPass2P = api.mode === 'offline_p2';
     this.isBot = api.mode === 'offline_bot';
     this.mySlot = api.mySlot || 0;
+    this.p2Turn = 0; // 0 = Saikat, 1 = Bijoy
+    this.p2Names = new Array('Saikat', 'Bijoy');
     this.scores = new Array(0, 0);
     this.lastSync = 0;
 
     api.stage.innerHTML = `<canvas id="chkCanvas" width="355" height="465" style="width:100%; max-width:375px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
-    if (api.mode === 'offline_p2') {
-      api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1fr 12px 1fr 1fr; gap:6px; align-items:center;">' +
-          '<button class="pad-btn" style="height:52px; font-size:20px; border-color:#38bdf8;" onpointerdown="GameModules.carrom.p2Keys.l0=true" onpointerup="GameModules.carrom.p2Keys.l0=false" onpointerleave="GameModules.carrom.p2Keys.l0=false">🐥◀</button>' +
-          '<button class="pad-btn" style="height:52px; font-size:20px; border-color:#38bdf8;" onpointerdown="GameModules.carrom.p2Keys.r0=true" onpointerup="GameModules.carrom.p2Keys.r0=false" onpointerleave="GameModules.carrom.p2Keys.r0=false">▶🐥</button>' +
-          '<div style="height:36px; width:2px; background:#f59e0b; margin:0 auto;"></div>' +
-          '<button class="pad-btn" style="height:52px; font-size:20px; border-color:#f43f5e;" onpointerdown="GameModules.carrom.p2Keys.l1=true" onpointerup="GameModules.carrom.p2Keys.l1=false" onpointerleave="GameModules.carrom.p2Keys.l1=false">🐓◀</button>' +
-          '<button class="pad-btn" style="height:52px; font-size:20px; border-color:#f43f5e;" onpointerdown="GameModules.carrom.p2Keys.r1=true" onpointerup="GameModules.carrom.p2Keys.r1=false" onpointerleave="GameModules.carrom.p2Keys.r1=false">▶🐓</button>' +
-        '</div>';
-    } else {
-      api.controls.innerHTML =
-        '<div style="display:flex; justify-content:space-between; gap:36px; padding:0 8px;">' +
-          '<button class="pad-btn" style="flex:1; height:54px; font-size:22px;" onpointerdown="GameModules.carrom.keys.l=true" onpointerup="GameModules.carrom.keys.l=false" onpointerleave="GameModules.carrom.keys.l=false">◀ LEFT</button>' +
-          '<button class="pad-btn" style="flex:1; height:54px; font-size:22px;" onpointerdown="GameModules.carrom.keys.r=true" onpointerup="GameModules.carrom.keys.r=false" onpointerleave="GameModules.carrom.keys.r=false">RIGHT ▶</button>' +
-        '</div>';
-    }
+    api.controls.innerHTML =
+      '<div style="display:flex; justify-content:space-between; gap:36px; padding:0 8px;">' +
+        '<button class="pad-btn" style="flex:1; height:54px; font-size:22px;" onpointerdown="GameModules.carrom.keys.l=true" onpointerup="GameModules.carrom.keys.l=false" onpointerleave="GameModules.carrom.keys.l=false">◀ LEFT</button>' +
+        '<button class="pad-btn" style="flex:1; height:54px; font-size:22px;" onpointerdown="GameModules.carrom.keys.r=true" onpointerup="GameModules.carrom.keys.r=false" onpointerleave="GameModules.carrom.keys.r=false">RIGHT ▶</button>' +
+      '</div>';
 
     this.canvas = document.getElementById('chkCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.keys = { l: false, r: false };
-    this.p2Keys = { l0: false, r0: false, l1: false, r1: false };
 
     const handleTouch = (e) => {
       e.preventDefault();
       if (window.isGamePaused) return;
       const r = this.canvas.getBoundingClientRect();
-      const touches = e.touches ? Array.from(e.touches) : new Array(e);
-      touches.forEach((t) => {
-        const x = (t.clientX - r.left) * (355 / r.width);
-        if (api.mode === 'offline_p2') {
-          const slot = x < 177.5 ? 0 : 1;
-          this.chicks.at(slot).x = Math.max(20, Math.min(335, x));
-        } else {
-          const slot = this.isOnline ? this.mySlot : 0;
-          this.chicks.at(slot).x = Math.max(20, Math.min(335, x));
-          if (this.isOnline && this.mySlot === 1 && performance.now() - this.lastSync > 35) {
-            this.lastSync = performance.now();
-            this.api.syncMove({ type: 'pos', x: Math.round(this.chicks.at(1).x) });
-          }
-        }
-      });
+      const t = e.touches ? e.touches.item(0) : e;
+      const x = (t.clientX - r.left) * (355 / r.width);
+      const activeIdx = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
+      this.chicks.at(activeIdx).x = Math.max(20, Math.min(335, x));
+      if (this.isOnline && this.mySlot === 1 && performance.now() - this.lastSync > 35) {
+        this.lastSync = performance.now();
+        this.api.syncMove({ type: 'pos', x: Math.round(this.chicks.at(1).x) });
+      }
     };
 
     this.canvas.addEventListener('touchstart', handleTouch, { passive: false });
     this.canvas.addEventListener('touchmove', handleTouch, { passive: false });
     this.canvas.addEventListener('pointermove', (e) => { if (e.buttons === 1) handleTouch(e); });
 
-    this.setupSky();
+    this.setupSky(true);
     this.raf = requestAnimationFrame(() => this.loop());
   },
   getDifficulty() {
-    const topMeters = Math.max(this.scores.at(0) || 0, this.scores.at(1) || 0);
-    return Math.min(10, Math.floor(topMeters / 400));
+    const curScore = this.isPass2P ? this.scores.at(this.p2Turn) : Math.max(this.scores.at(0) || 0, this.scores.at(1) || 0);
+    return Math.min(10, Math.floor(curScore / 400));
   },
   makeRow(py, rowNum) {
     const diff = this.getDifficulty();
@@ -100,14 +83,23 @@ window.GameModules.carrom = {
       });
     }
   },
-  setupSky() {
+  setupSky(resetAll = true) {
     this.rowNum = 0;
     this.lastRowType = 'solid';
-    this.scores = new Array(0, 0);
+    if (resetAll) {
+      this.p2Turn = 0;
+      this.scores = new Array(0, 0);
+    } else {
+      this.scores.splice(this.p2Turn, 1, 0);
+    }
     this.chicks = new Array(
-      { x: 115, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐥' },
-      { x: 240, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐓' }
+      { x: 177.5, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐥' },
+      { x: 177.5, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐓' }
     );
+    if (this.isOnline || this.isBot) {
+      this.chicks.at(0).x = 115;
+      this.chicks.at(1).x = 240;
+    }
     this.plats = new Array({ x: 55, y: 428, w: 245, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false });
     for (let i = 1; i <= 10; i++) {
       this.rowNum++;
@@ -121,9 +113,11 @@ window.GameModules.carrom = {
     if (this.isOnline) {
       this.api.setTurn('Online Endless Race', '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}m | 🐓 ${this.scores.at(1)}m`);
-    } else if (this.is2P) {
-      this.api.setTurn('2P Split Sky Duel', '#d97706');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}m | 🐓 ${this.scores.at(1)}m`);
+    } else if (this.isPass2P) {
+      const icon = this.p2Turn === 0 ? '🐥' : '🐓';
+      const curName = this.p2Names.at(this.p2Turn);
+      this.api.setTurn(`${icon} ${curName}'s Turn`, this.p2Turn === 0 ? '#059669' : '#2563eb');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `Saikat: ${this.scores.at(0)}m | Bijoy: ${this.scores.at(1)}m`);
     } else if (this.isBot) {
       const botTxt = this.chicks.at(1).alive ? `${this.scores.at(1)}m` : 'Out';
       this.api.setTurn(`Danger +${diff}`, '#d97706');
@@ -147,20 +141,13 @@ window.GameModules.carrom = {
     if (!this.canvas) return;
     const now = performance.now();
     if (!window.isGamePaused) {
-      if (this.api.mode === 'offline_p2') {
-        if (this.p2Keys.l0) this.chicks.at(0).x = Math.max(20, this.chicks.at(0).x - 5.2);
-        if (this.p2Keys.r0) this.chicks.at(0).x = Math.min(335, this.chicks.at(0).x + 5.2);
-        if (this.p2Keys.l1) this.chicks.at(1).x = Math.max(20, this.chicks.at(1).x - 5.2);
-        if (this.p2Keys.r1) this.chicks.at(1).x = Math.min(335, this.chicks.at(1).x + 5.2);
-      } else {
-        const slot = this.isOnline ? this.mySlot : 0;
-        const myC = this.chicks.at(slot);
-        if (this.keys.l) myC.x = Math.max(20, myC.x - 5.2);
-        if (this.keys.r) myC.x = Math.min(335, myC.x + 5.2);
-        if (this.isOnline && this.mySlot === 1 && (this.keys.l || this.keys.r) && now - this.lastSync > 35) {
-          this.lastSync = now;
-          this.api.syncMove({ type: 'pos', x: Math.round(myC.x) });
-        }
+      const activeSlot = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
+      const myC = this.chicks.at(activeSlot);
+      if (this.keys.l) myC.x = Math.max(20, myC.x - 5.2);
+      if (this.keys.r) myC.x = Math.min(335, myC.x + 5.2);
+      if (this.isOnline && this.mySlot === 1 && (this.keys.l || this.keys.r) && now - this.lastSync > 35) {
+        this.lastSync = now;
+        this.api.syncMove({ type: 'pos', x: Math.round(myC.x) });
       }
 
       const canSim = !this.isOnline || this.mySlot === 0;
@@ -200,8 +187,8 @@ window.GameModules.carrom = {
           }
         }
 
-        const count = (this.is2P || this.isBot) ? 2 : 1;
-        for (let i = 0; i < count; i++) {
+        const activeIndices = this.isPass2P ? new Array(this.p2Turn) : ((this.isOnline || this.isBot) ? new Array(0, 1) : new Array(0));
+        for (const i of activeIndices) {
           const c = this.chicks.at(i);
           if (!c.alive) continue;
           const prevY = c.y;
@@ -238,7 +225,6 @@ window.GameModules.carrom = {
                 c.y = p.y - 13; c.vy = -14.8; SFX.goal();
               } else if (p.type === 'fragile') {
                 c.y = p.y - 13; c.vy = -10.0;
-                // বট বা অনলাইনে সাদা সিঁড়ি ভাঙবে না, কেবল সোলো প্লেয়ার নিজে পা দিলে ভাঙবে
                 if (!this.isOnline && !(this.isBot && i === 1)) {
                   p.broken = true;
                   SFX.click();
@@ -261,9 +247,9 @@ window.GameModules.carrom = {
         }
 
         const p0 = this.chicks.at(0), p1 = this.chicks.at(1);
-        const focusY = p0.alive ? p0.y : ((this.is2P && p1.alive) ? p1.y : 999);
-        if (focusY < 195) {
-          const shift = 195 - focusY;
+        const focusChick = this.isPass2P ? this.chicks.at(this.p2Turn) : (p0.alive ? p0 : ((this.isOnline && p1.alive) ? p1 : null));
+        if (focusChick && focusChick.alive && focusChick.y < 195) {
+          const shift = 195 - focusChick.y;
           this.chicks.forEach((c) => { if (c.alive) c.y += shift; });
           this.plats.forEach((p) => { p.y += shift; });
           if (this.eagle) {
@@ -282,12 +268,28 @@ window.GameModules.carrom = {
           }
         }
 
-        if (this.isBot) {
+        if (this.isPass2P) {
+          const curChick = this.chicks.at(this.p2Turn);
+          if (!curChick.alive) {
+            if (this.p2Turn === 0) {
+              this.p2Turn = 1;
+              Core.toast(`🐥 Saikat: ${this.scores.at(0)}m! এবার Bijoy 🐓-এর পালা!`);
+              this.setupSky(false);
+            } else {
+              SFX.win(); cancelAnimationFrame(this.raf);
+              const s0 = this.scores.at(0), s1 = this.scores.at(1);
+              const resTxt = `Saikat: ${s0}m | Bijoy: ${s1}m`;
+              if (s0 > s1) return this.api.onWin(`🐥 Saikat জয়ী! (${resTxt})`);
+              if (s1 > s0) return this.api.onWin(`🐓 Bijoy জয়ী! (${resTxt})`);
+              return this.api.onWin(`🤝 ড্র! (${resTxt})`);
+            }
+          }
+        } else if (this.isBot) {
           if (!p0.alive) {
             SFX.capture(); cancelAnimationFrame(this.raf);
             return this.api.onWin(`🐓 Smart Bot (আপনি: ${this.scores.at(0)}m | Bot: ${this.scores.at(1)}m)`);
           }
-        } else if (!this.is2P) {
+        } else if (!this.isOnline) {
           if (!p0.alive) {
             SFX.capture(); cancelAnimationFrame(this.raf);
             return this.api.onWin(`🐥 P1 (মোট দূরত্ব: ${this.scores.at(0)}m!)`);
@@ -295,14 +297,8 @@ window.GameModules.carrom = {
         } else {
           if (!p0.alive || !p1.alive) {
             const resTxt = `🐥 P1: ${this.scores.at(0)}m | 🐓 P2: ${this.scores.at(1)}m`;
-            if (this.isOnline) {
-              Core.toast(`🏁 রাউন্ড শেষ! (${resTxt}) • নতুন রাউন্ড...`);
-              this.setupSky();
-            } else {
-              SFX.win(); cancelAnimationFrame(this.raf);
-              const winName = p0.alive ? `🐥 P1 জয়ী! (${resTxt})` : `🐓 P2 জয়ী! (${resTxt})`;
-              return this.api.onWin(winName);
-            }
+            Core.toast(`🏁 রাউন্ড শেষ! (${resTxt}) • নতুন রাউন্ড...`);
+            this.setupSky(true);
           }
         }
 
@@ -317,14 +313,6 @@ window.GameModules.carrom = {
     const sky = ctx.createLinearGradient(0, 0, 0, 465);
     sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 355, 465);
-
-    // Offline 2P মোডে মাঝখানে হালকা ডিভাইডার লাইন যাতে দুজন নিজ নিজ পাশে খেলতে পারে
-    if (this.api.mode === 'offline_p2') {
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
-      ctx.setLineDash(new Array(6, 6));
-      ctx.beginPath(); ctx.moveTo(177.5, 0); ctx.lineTo(177.5, 465); ctx.stroke();
-      ctx.setLineDash(new Array());
-    }
 
     this.plats.forEach((p) => {
       if (p.broken) return;
@@ -344,8 +332,8 @@ window.GameModules.carrom = {
     }
 
     ctx.font = '28px sans-serif';
-    const drawCount = (this.is2P || this.isBot) ? 2 : 1;
-    for (let i = 0; i < drawCount; i++) {
+    const drawIndices = this.isPass2P ? new Array(this.p2Turn) : ((this.isOnline || this.isBot) ? new Array(0, 1) : new Array(0));
+    for (const i of drawIndices) {
       const c = this.chicks.at(i);
       if (c.alive) ctx.fillText(c.icon, c.x, c.y);
     }
@@ -354,3 +342,4 @@ window.GameModules.carrom = {
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
+
