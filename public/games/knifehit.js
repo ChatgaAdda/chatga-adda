@@ -16,15 +16,15 @@ window.GameModules.knifehit = {
     if (this.isOnline) {
       const cls = this.mySlot === 0 ? 'btn-emerald' : 'btn-royal';
       const lbl = this.mySlot === 0 ? '🔵 P1 (You) • THROW 🗡️' : '🔴 P2 (You) • THROW 🗡️';
-      api.controls.innerHTML = `<button class="${cls}" style="width:100%; height:54px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff;" onpointerdown="GameModules.knifehit.throwKnife(${this.mySlot})">${lbl}</button>`;
+      api.controls.innerHTML = `<button class="${cls}" style="width:100%; height:56px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff;" onpointerdown="GameModules.knifehit.throwKnife(${this.mySlot})">${lbl}</button>`;
     } else if (api.mode === 'offline_p2') {
       api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
-          '<button class="btn-emerald" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.knifehit.throwKnife(0)">🔵 P1 THROW 🗡️</button>' +
-          '<button class="btn-royal" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.knifehit.throwKnife(1)">🔴 P2 THROW 🗡️</button>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">' +
+          '<button class="btn-emerald" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.knifehit.throwKnife(0)">🔵 P1 THROW 🗡️</button>' +
+          '<button class="btn-royal" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.knifehit.throwKnife(1)">🔴 P2 THROW 🗡️</button>' +
         '</div>';
     } else {
-      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:54px; margin:0; font-size:17px;" onpointerdown="GameModules.knifehit.throwKnife(0)">🗡️ TAP TO THROW KNIFE</button>`;
+      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:56px; margin:0; font-size:17px;" onpointerdown="GameModules.knifehit.throwKnife(0)">🗡️ TAP TO THROW KNIFE</button>`;
     }
 
     this.canvas = document.getElementById('khCanvas');
@@ -35,7 +35,7 @@ window.GameModules.knifehit = {
       if (api.mode === 'offline_p2') {
         const r = this.canvas.getBoundingClientRect();
         this.throwKnife(((e.clientX - r.left) * (320 / r.width)) < 160 ? 0 : 1);
-      } else this.throwKnife(this.mySlot);
+      } else this.throwKnife(this.isOnline ? this.mySlot : 0);
     });
     this.setupStage();
     this.raf = requestAnimationFrame(() => this.loop());
@@ -61,7 +61,12 @@ window.GameModules.knifehit = {
     if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'throw', slot });
   },
   updateHUD() {
-    if (this.is2P) {
+    if (this.isOnline) {
+      const isMe = this.turn === this.mySlot;
+      const lbl = isMe ? (this.mySlot === 0 ? 'Your Turn (🔵 P1)' : 'Your Turn (🔴 P2)') : 'Opponent Turn...';
+      this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+    } else if (this.is2P) {
       this.api.setTurn(this.turn === 0 ? '🔵 P1 Turn' : '🔴 P2 Turn', this.turn === 0 ? '#059669' : '#2563eb');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else if (this.isBot) {
@@ -84,59 +89,75 @@ window.GameModules.knifehit = {
     }
   },
   doBotThrow() {
-    if (this.flyingKnife || window.isGamePaused || this.turn !== 1) return;
-    this.throwKnife(1, true);
+    if (this.flyingKnife || window.isGamePaused) return;
+    const slot = this.isOnline ? this.mySlot : 1;
+    if (this.turn !== slot) return;
+    this.throwKnife(slot, !this.isOnline);
   },
   loop() {
     if (!this.canvas) return;
     const now = performance.now();
-    if (!window.isGamePaused && (!this.isOnline || this.mySlot === 0)) {
+    if (!window.isGamePaused) {
       this.log.ang += this.log.spd;
-      if (this.flyingKnife) {
-        this.flyingKnife.y += this.flyingKnife.vy;
-        if (this.flyingKnife.y <= this.log.y + this.log.r + 12) {
-          const owner = this.flyingKnife.owner;
-          this.flyingKnife = null;
-          let hitAng = (Math.PI / 2 - this.log.ang) % (Math.PI * 2);
-          if (hitAng < 0) hitAng += Math.PI * 2;
-          const collided = this.stuckKnives.some((k) => {
-            let diff = Math.abs(((k.ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - hitAng);
-            if (diff > Math.PI) diff = Math.PI * 2 - diff;
-            return diff < 0.22;
-          });
-          if (collided) {
-            SFX.capture();
-            Core.spawnParticles(this.particles, 160, this.log.y + this.log.r + 14, '#ef4444', 22);
-            if (!this.is2P && !this.isBot) { Core.toast('💥 ছুরিতে ধাক্কা লেগেছে!'); this.setupStage(); }
-            else {
-              this.scores.splice(owner, 1, Math.max(0, this.scores.at(owner) - 10));
-              this.turn = 1 - this.turn; this.updateHUD();
-              if (this.isBot && this.turn === 1) setTimeout(() => this.doBotThrow(), 650);
-            }
-          } else {
-            SFX.click();
-            this.stuckKnives.push({ ang: hitAng, owner });
-            this.scores.splice(owner, 1, this.scores.at(owner) + 15);
-            this.knivesLeft--;
-            if (this.knivesLeft <= 0) {
-              SFX.win();
-              if (!this.is2P && !this.isBot && this.level < 12) {
-                this.api.unlockLevel(this.level + 1); Core.toast(`🎉 Stage ${this.level} Cleared!`); this.level++; this.setupStage();
-              } else {
-                cancelAnimationFrame(this.raf);
-                return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? 'You (Knife Master!)' : '🔵 P1 Winner!') : (this.isBot ? 'Bot AI' : '🔴 P2 Winner!'));
+
+      const canSim = !this.isOnline || this.mySlot === 0;
+      if (canSim) {
+        if (this.flyingKnife) {
+          this.flyingKnife.y += this.flyingKnife.vy;
+          if (this.flyingKnife.y <= this.log.y + this.log.r + 12) {
+            const owner = this.flyingKnife.owner;
+            this.flyingKnife = null;
+            let hitAng = (Math.PI / 2 - this.log.ang) % (Math.PI * 2);
+            if (hitAng < 0) hitAng += Math.PI * 2;
+            const collided = this.stuckKnives.some((k) => {
+              let diff = Math.abs(((k.ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - hitAng);
+              if (diff > Math.PI) diff = Math.PI * 2 - diff;
+              return diff < 0.22;
+            });
+            if (collided) {
+              SFX.capture();
+              Core.spawnParticles(this.particles, 160, this.log.y + this.log.r + 14, '#ef4444', 22);
+              if (!this.is2P && !this.isBot) { Core.toast('💥 ছুরিতে ধাক্কা লেগেছে!'); this.setupStage(); }
+              else {
+                this.scores.splice(owner, 1, Math.max(0, this.scores.at(owner) - 10));
+                this.turn = 1 - this.turn; this.updateHUD();
+                if (this.isBot && this.turn === 1) setTimeout(() => this.doBotThrow(), 650);
+                else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) setTimeout(() => this.doBotThrow(), 650);
               }
             } else {
-              if (this.is2P || this.isBot) this.turn = 1 - this.turn;
-              this.updateHUD();
-              if (this.isBot && this.turn === 1) setTimeout(() => this.doBotThrow(), 650);
+              SFX.click();
+              this.stuckKnives.push({ ang: hitAng, owner });
+              this.scores.splice(owner, 1, this.scores.at(owner) + 15);
+              this.knivesLeft--;
+              if (this.knivesLeft <= 0) {
+                SFX.win();
+                if (!this.is2P && !this.isBot && this.level < 12) {
+                  this.api.unlockLevel(this.level + 1); Core.toast(`🎉 Stage ${this.level} Cleared!`); this.level++; this.setupStage();
+                } else if (this.isOnline) {
+                  Core.toast('🗡️ নতুন রাউন্ড শুরু হচ্ছে...');
+                  this.setupStage();
+                } else {
+                  cancelAnimationFrame(this.raf);
+                  return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? 'You (Knife Master!)' : '🔵 P1 Winner!') : (this.isBot ? 'Bot AI' : '🔴 P2 Winner!'));
+                }
+              } else {
+                if (this.is2P || this.isBot) this.turn = 1 - this.turn;
+                this.updateHUD();
+                if (this.isBot && this.turn === 1) setTimeout(() => this.doBotThrow(), 650);
+                else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) setTimeout(() => this.doBotThrow(), 650);
+              }
             }
           }
         }
-      }
-      if (this.isOnline && now - this.lastSync > 55) {
-        this.lastSync = now;
-        this.api.syncMove({ type: 'sync', logAng: Number(this.log.ang.toFixed(3)), turn: this.turn, scores: this.scores, stuckKnives: this.stuckKnives });
+        if (this.isOnline && now - this.lastSync > 45) {
+          this.lastSync = now;
+          this.api.syncMove({ type: 'sync', logAng: Number(this.log.ang.toFixed(3)), turn: this.turn, scores: this.scores, stuckKnives: this.stuckKnives });
+        }
+      } else if (this.flyingKnife) {
+        this.flyingKnife.y += this.flyingKnife.vy;
+        if (this.flyingKnife.y <= this.log.y + this.log.r + 12) {
+          this.flyingKnife = null;
+        }
       }
     }
     const ctx = this.ctx;
