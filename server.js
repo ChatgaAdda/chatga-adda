@@ -77,7 +77,6 @@ function saveDataToDisk() {
 }
 
 loadDataFromDisk();
-
 let bot = null;
 if (BOT_TOKEN) {
   bot = new TelegramBot(BOT_TOKEN, { polling: true });
@@ -414,7 +413,6 @@ io.on('connection', (socket) => {
     }
   });
 });
-
 if (bot) {
   const isAdmin = (msgOrQuery) => {
     const chatId = msgOrQuery.chat ? msgOrQuery.chat.id : msgOrQuery.message.chat.id;
@@ -560,6 +558,7 @@ if (bot) {
       bot.sendMessage(ADMIN_ID, '❌ রিস্টোর ব্যর্থ হয়েছে: ' + e.message);
     }
   });
+
   bot.onText(/^\/setnumbers\s+(\S+)\s+(\S+)\s+(\S+)$/, (msg, match) => {
     if (!isAdmin(msg)) return;
     siteConfig.bkash = match.at(1);
@@ -614,6 +613,7 @@ if (bot) {
     }
     bot.sendMessage(ADMIN_ID, '✅ ' + pid + ' এর বর্তমান ব্যালেন্স: ' + p.coins + ' Coins');
   });
+
   bot.onText(/^\/stats$/, (msg) => {
     if (!isAdmin(msg)) return;
     const statsMsg =
