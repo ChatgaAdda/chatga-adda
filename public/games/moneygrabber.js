@@ -15,15 +15,15 @@ window.GameModules.moneygrabber = {
     if (this.isOnline) {
       const cls = this.mySlot === 0 ? 'btn-emerald' : 'btn-royal';
       const lbl = this.mySlot === 0 ? '🔵 P1 (You) • DROP CLAW 🪝' : '🔴 P2 (You) • DROP CLAW 🪝';
-      api.controls.innerHTML = `<button class="${cls}" style="width:100%; height:54px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff;" onclick="GameModules.moneygrabber.dropClaw(${this.mySlot})">${lbl}</button>`;
+      api.controls.innerHTML = `<button class="${cls}" style="width:100%; height:56px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff;" onpointerdown="GameModules.moneygrabber.dropClaw(${this.mySlot})">${lbl}</button>`;
     } else if (api.mode === 'offline_p2') {
       api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
-          '<button class="btn-emerald" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onclick="GameModules.moneygrabber.dropClaw(0)">🔵 P1 DROP 🪝</button>' +
-          '<button class="btn-royal" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onclick="GameModules.moneygrabber.dropClaw(1)">🔴 P2 DROP 🪝</button>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">' +
+          '<button class="btn-emerald" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.moneygrabber.dropClaw(0)">🔵 P1 DROP 🪝</button>' +
+          '<button class="btn-royal" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.moneygrabber.dropClaw(1)">🔴 P2 DROP 🪝</button>' +
         '</div>';
     } else {
-      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:54px; margin:0; font-size:17px;" onclick="GameModules.moneygrabber.dropClaw(0)">🪝 DROP GOLD CLAW</button>`;
+      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:56px; margin:0; font-size:17px;" onpointerdown="GameModules.moneygrabber.dropClaw(0)">🪝 DROP GOLD CLAW</button>`;
     }
 
     this.canvas = document.getElementById('mgCanvas');
@@ -60,7 +60,7 @@ window.GameModules.moneygrabber = {
   },
   updateHUD() {
     if (this.isOnline) {
-      this.api.setTurn('Online Gold Rush', '#b45309');
+      this.api.setTurn(this.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)', '#b45309');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else if (this.is2P || this.isBot) {
       this.api.setTurn(`⏱ ${this.timeLeft}s`, '#b45309');
@@ -75,17 +75,32 @@ window.GameModules.moneygrabber = {
     if (this.isOnline && !fromRemote && idx !== this.mySlot) return;
     const cl = this.claws.at(idx);
     if (cl && cl.state === 'swing') {
-      SFX.move(); cl.state = 'extend';
-      if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'drop', idx });
+      SFX.move();
+      cl.state = 'extend';
+      if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'drop', idx, ang: Number(cl.ang.toFixed(3)) });
     }
   },
   onRemoteState(st) {
     if (!st) return;
-    if (st.type === 'drop' && this.mySlot === 0) this.dropClaw(st.idx, true);
-    else if (st.type === 'sync' && this.mySlot === 1) {
+    if (st.type === 'drop' && this.mySlot === 0) {
+      if (typeof st.ang === 'number') this.claws.at(st.idx).ang = st.ang;
+      this.dropClaw(st.idx, true);
+    } else if (st.type === 'sync' && this.mySlot === 1) {
       if (Array.isArray(st.scores)) this.scores = st.scores;
       if (Array.isArray(st.items)) this.items = st.items;
-      if (Array.isArray(st.claws)) st.claws.forEach((cd, i) => Object.assign(this.claws.at(i), cd));
+      if (Array.isArray(st.claws)) {
+        st.claws.forEach((cd, i) => {
+          const cl = this.claws.at(i);
+          if (i === 0) Object.assign(cl, cd);
+          else {
+            cl.caught = cd.caught;
+            if (cd.state !== cl.state && cd.state === 'swing') {
+              cl.state = 'swing';
+              cl.len = 28;
+            }
+          }
+        });
+      }
       this.updateHUD();
     }
   },
@@ -93,19 +108,57 @@ window.GameModules.moneygrabber = {
     if (!this.canvas) return;
     const now = performance.now();
     if (!window.isGamePaused) {
-      // Smart Bot Claw AI
-      if (this.isBot) {
-        const botCl = this.claws.at(1);
+      if (this.isBot || (this.isOnline && window.onlineAutoBot)) {
+        const botSlot = this.isBot ? 1 : this.mySlot;
+        const botCl = this.claws.at(botSlot);
         if (botCl.state === 'swing') {
           const hitGood = this.items.some((it) => {
             if (it.pts <= 20) return false;
             const angToIt = Math.atan2(it.x - botCl.x, it.y - botCl.y);
             return Math.abs(angToIt - botCl.ang) < 0.08;
           });
-          if (hitGood) this.dropClaw(1, true);
+          if (hitGood) this.dropClaw(botSlot, !this.isOnline);
         }
       }
 
+      const activeCount = (this.is2P || this.isBot) ? 2 : 1;
+      for (let i = 0; i < activeCount; i++) {
+        const cl = this.claws.at(i);
+        if (cl.state === 'swing') {
+          cl.ang += cl.dir * 0.026;
+          if (cl.ang > 1.25) { cl.ang = 1.25; cl.dir = -1; }
+          if (cl.ang < -1.25) { cl.ang = -1.25; cl.dir = 1; }
+        } else if (cl.state === 'extend') {
+          cl.len += 6.2;
+          const tx = cl.x + Math.sin(cl.ang) * cl.len, ty = cl.y + Math.cos(cl.ang) * cl.len;
+          if (tx < 12 || tx > 338 || ty > 398) cl.state = 'retract';
+          else {
+            for (let j = this.items.length - 1; j >= 0; j--) {
+              const it = this.items.at(j);
+              if (Math.hypot(tx - it.x, ty - it.y) < it.r + 7) {
+                cl.caught = it; cl.state = 'retract';
+                if (!this.isOnline || this.mySlot === 0) this.items.splice(j, 1);
+                SFX.click(); break;
+              }
+            }
+          }
+        } else if (cl.state === 'retract') {
+          const pull = cl.caught ? Math.max(1.8, 6.2 / cl.caught.weight) : 7.5;
+          cl.len -= pull;
+          if (cl.len <= 28) {
+            cl.len = 28; cl.state = 'swing';
+            if (cl.caught) {
+              if (!this.isOnline || this.mySlot === 0) {
+                this.scores.splice(i, 1, Math.max(0, this.scores.at(i) + cl.caught.pts));
+                this.updateHUD();
+              }
+              if (cl.caught.pts > 0) { SFX.coin(); Core.spawnParticles(this.particles, cl.x, cl.y + 20, '#fde047', 16); }
+              else { SFX.capture(); Core.spawnParticles(this.particles, cl.x, cl.y + 20, '#ef4444', 20); }
+              cl.caught = null;
+            }
+          }
+        }
+      }
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
         this.frameTick++;
@@ -119,51 +172,19 @@ window.GameModules.moneygrabber = {
             SFX.capture(); Core.toast('⏰ সময় শেষ!'); this.scores.splice(0, 1, 0); this.setupMine();
           }
         }
-        const activeCount = (this.is2P || this.isBot) ? 2 : 1;
-        for (let i = 0; i < activeCount; i++) {
-          const cl = this.claws.at(i);
-          if (cl.state === 'swing') {
-            cl.ang += cl.dir * 0.026;
-            if (cl.ang > 1.25) { cl.ang = 1.25; cl.dir = -1; }
-            if (cl.ang < -1.25) { cl.ang = -1.25; cl.dir = 1; }
-          } else if (cl.state === 'extend') {
-            cl.len += 6.2;
-            const tx = cl.x + Math.sin(cl.ang) * cl.len, ty = cl.y + Math.cos(cl.ang) * cl.len;
-            if (tx < 12 || tx > 338 || ty > 398) cl.state = 'retract';
-            else {
-              for (let j = this.items.length - 1; j >= 0; j--) {
-                const it = this.items.at(j);
-                if (Math.hypot(tx - it.x, ty - it.y) < it.r + 7) {
-                  cl.caught = it; cl.state = 'retract'; this.items.splice(j, 1); SFX.click(); break;
-                }
-              }
-            }
-          } else if (cl.state === 'retract') {
-            const pull = cl.caught ? Math.max(1.8, 6.2 / cl.caught.weight) : 7.5;
-            cl.len -= pull;
-            if (cl.len <= 28) {
-              cl.len = 28; cl.state = 'swing';
-              if (cl.caught) {
-                this.scores.splice(i, 1, Math.max(0, this.scores.at(i) + cl.caught.pts));
-                if (cl.caught.pts > 0) { SFX.coin(); Core.spawnParticles(this.particles, cl.x, cl.y + 20, '#fde047', 16); }
-                else { SFX.capture(); Core.spawnParticles(this.particles, cl.x, cl.y + 20, '#ef4444', 20); }
-                cl.caught = null; this.updateHUD();
-              }
-            }
-          }
-        }
         if (this.items.length === 0) this.spawnItems();
         if (!this.is2P && !this.isBot && this.scores.at(0) >= this.targetScore) {
           SFX.win();
           if (this.level < 12) { this.api.unlockLevel(this.level + 1); Core.toast(`🎉 Mine ${this.level} Cleared!`); this.level++; this.setupMine(); }
           else { cancelAnimationFrame(this.raf); return this.api.onWin('P1 (Gold Tycoon!)'); }
         }
-        if (this.isOnline && now - this.lastSync > 55) {
+        if (this.isOnline && now - this.lastSync > 45) {
           this.lastSync = now;
-          this.api.syncMove({ type: 'sync', scores: this.scores, items: this.items, claws: this.claws.map((c) => ({ ang: Number(c.ang.toFixed(2)), len: Math.round(c.len), state: c.state, caught: c.caught })) });
+          this.api.syncMove({ type: 'sync', scores: this.scores, items: this.items, claws: this.claws.map((c) => ({ ang: Number(c.ang.toFixed(2)), dir: c.dir, len: Math.round(c.len), state: c.state, caught: c.caught })) });
         }
       }
     }
+
     const ctx = this.ctx;
     ctx.fillStyle = '#1c1917'; ctx.fillRect(0, 0, 350, 410);
     ctx.fillStyle = '#064e3b'; ctx.fillRect(0, 0, 350, 46);
