@@ -62,7 +62,7 @@ const GAMES_LIST = new Array(
   { id: 'ludo', name: 'Ludo Star Royal', sub: '3D Glossy Board & 4 Modes', icon: '🎲', badge: 'Royal 3D', maxLvl: 0 },
   { id: 'snake', name: 'Nokia Classic Snake', sub: 'Pro D-Pad & 15 Levels', icon: '🐍', badge: '15 Levels', maxLvl: 15 },
   { id: 'hockey', name: 'Neon Air Hockey', sub: '10-Goal Multi-Touch', icon: '🏒', badge: '2 Player', maxLvl: 0 },
-  { id: 'carrom', name: 'Chicken Jump', sub: '2P Cloud Leap & Smart Bot', icon: '🐥', badge: 'NEW • 15 Lvl', maxLvl: 15 },
+  { id: 'carrom', name: 'Chicken Jump', sub: 'Endless Sky Leap & 1v1', icon: '🐥', badge: 'Endless 1v1', maxLvl: 0 },
   { id: 'tank', name: 'Tank Battle', sub: '5 Arenas & Dual Controls', icon: '🚜', badge: 'Action 2P', maxLvl: 5 },
   { id: 'pong', name: 'Ping Pong Battle', sub: '20 Progressive Missions', icon: '🏓', badge: '20 Missions', maxLvl: 20 },
   { id: 'penalty', name: 'Penalty Shootout Pro', sub: 'Live Goalkeeper & Curve Shot', icon: '⚽', badge: 'Pro 3D', maxLvl: 0 },
