@@ -7,6 +7,7 @@ window.GameModules.carrompro = {
     this.is2P = api.mode === 'offline_p2' || this.isOnline;
     this.isBot = !this.is2P && api.mode !== 'solo';
     this.mySlot = api.mySlot || 0;
+    this.flipView = this.isOnline && this.mySlot === 1;
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.turn = 0;
     this.scores = new Array(0, 0);
@@ -14,6 +15,7 @@ window.GameModules.carrompro = {
     this.dragging = false;
     this.dragEnd = null;
     this.lastSync = 0;
+    this.lastSlideSend = 0;
 
     api.stage.innerHTML = `<canvas id="cmCanvas" width="330" height="330" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     api.controls.innerHTML =
@@ -22,7 +24,7 @@ window.GameModules.carrompro = {
           '<div><div style="font-size:10.5px; color:#94a3b8; font-weight:800;">◀ পজিশন (Position) ▶</div><input id="cmSlider" type="range" min="66" max="264" value="165" style="width:100%; accent-color:#10b981;" oninput="GameModules.carrompro.slideStriker(this.value)"></div>' +
           '<div><div style="font-size:10.5px; color:#94a3b8; font-weight:800;">🎯 নিশানা (Angle)</div><input id="cmAngSlider" type="range" min="-70" max="70" value="0" style="width:100%; accent-color:#fde047;" oninput="GameModules.carrompro.setAimAngle(this.value)"></div>' +
         '</div>' +
-        '<button class="full-btn btn-gold" style="margin:0; padding:8px; font-size:14px;" onclick="GameModules.carrompro.fireBySlider()">🎯 STRIKE SHOT (অথবা স্ট্রাইকার টেনে মারুন)</button>' +
+        '<button class="full-btn btn-gold" style="margin:0; padding:9px; font-size:14px;" onclick="GameModules.carrompro.fireBySlider()">🎯 STRIKE SHOT (অথবা স্ট্রাইকার টেনে মারুন)</button>' +
       '</div>';
 
     this.canvas = document.getElementById('cmCanvas');
@@ -39,7 +41,7 @@ window.GameModules.carrompro = {
       const t = e.touches ? e.touches.at(0) : e;
       let x = (t.clientX - r.left) * (330 / r.width);
       let y = (t.clientY - r.top) * (330 / r.height);
-      if (this.isOnline && this.mySlot === 1) { x = 330 - x; y = 330 - y; }
+      if (this.flipView) { x = 330 - x; y = 330 - y; }
       return { x, y };
     };
 
@@ -54,7 +56,7 @@ window.GameModules.carrompro = {
       if (Math.hypot(p.x - st.x, p.y - st.y) < 42) { this.dragging = true; this.dragEnd = p; }
     });
     this.canvas.addEventListener('pointermove', (e) => { e.preventDefault(); if (this.dragging) this.dragEnd = getPos(e); });
-    window.addEventListener('pointerup', () => {
+    this.upHandler = () => {
       if (!this.dragging) return;
       this.dragging = false;
       const st = this.pieces.at(0);
@@ -65,7 +67,8 @@ window.GameModules.carrompro = {
         this.shootStriker(st.x, Math.cos(ang) * power, Math.sin(ang) * power, false);
       }
       this.dragEnd = null;
-    });
+    };
+    window.addEventListener('pointerup', this.upHandler);
 
     this.raf = requestAnimationFrame(() => this.loop());
   },
@@ -102,12 +105,22 @@ window.GameModules.carrompro = {
     const st = this.pieces.at(0);
     if (!st) return;
     const num = Number(val);
-    st.x = (this.isOnline && this.mySlot === 1) ? (330 - num) : num;
+    st.x = this.flipView ? (330 - num) : num;
+    if (this.isOnline && performance.now() - this.lastSlideSend > 40) {
+      this.lastSlideSend = performance.now();
+      this.api.syncMove({ type: 'slide', x: Math.round(st.x) });
+    }
   },
   setAimAngle(val) {
     if (window.isGamePaused || this.isMoving()) return;
+    if (this.isBot && this.turn === 1) return;
+    if (this.isOnline && this.turn !== this.mySlot) return;
     const num = Number(val);
-    this.aimAngle = (this.isOnline && this.mySlot === 1) ? -num : num;
+    this.aimAngle = num;
+    if (this.isOnline && performance.now() - this.lastSlideSend > 40) {
+      this.lastSlideSend = performance.now();
+      this.api.syncMove({ type: 'aim', ang: this.aimAngle });
+    }
   },
   fireBySlider() {
     if (window.isGamePaused || this.isMoving()) return;
@@ -116,8 +129,10 @@ window.GameModules.carrompro = {
     const st = this.pieces.at(0);
     if (!st || st.potted) return;
     const rad = (this.aimAngle * Math.PI) / 180;
-    const dirY = (this.is2P && this.turn === 1) ? 1 : -1;
-    this.shootStriker(st.x, Math.sin(rad) * 14, dirY * Math.cos(rad) * 14, false);
+    const isTopSide = this.is2P && this.turn === 1;
+    const dirY = isTopSide ? 1 : -1;
+    const dirX = isTopSide ? -1 : 1;
+    this.shootStriker(st.x, dirX * Math.sin(rad) * 14, dirY * Math.cos(rad) * 14, false);
   },
   isMoving() {
     return this.pieces.some((p) => !p.potted && (Math.abs(p.vx) > 0.04 || Math.abs(p.vy) > 0.04));
@@ -132,7 +147,12 @@ window.GameModules.carrompro = {
     }
   },
   updateHUD() {
-    if (this.is2P) {
+    if (this.isOnline) {
+      const isMe = this.turn === this.mySlot;
+      const lbl = isMe ? (this.mySlot === 0 ? 'Your Turn (⚪ P1)' : 'Your Turn (⚫ P2)') : 'Opponent Aiming...';
+      this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `⚪ P1: ${this.scores.at(0)} | ⚫ P2: ${this.scores.at(1)}`);
+    } else if (this.is2P) {
       const lbl = this.turn === 0 ? 'P1 Turn (White)' : 'P2 Turn (Black)';
       this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `⚪ P1: ${this.scores.at(0)} | ⚫ P2: ${this.scores.at(1)}`);
@@ -147,10 +167,27 @@ window.GameModules.carrompro = {
   },
   onRemoteState(st) {
     if (!st) return;
-    if (st.type === 'shoot') this.shootStriker(st.sx, st.vx, st.vy, true);
-    else if (st.type === 'sync' && this.mySlot === 1) {
-      if (Array.isArray(st.pieces)) st.pieces.forEach((pd, i) => { const p = this.pieces.at(i); if (p) Object.assign(p, pd); });
-      if (typeof st.turn === 'number') this.turn = st.turn;
+    if (st.type === 'slide') {
+      const striker = this.pieces.at(0);
+      if (striker) striker.x = st.x;
+    } else if (st.type === 'aim') {
+      this.aimAngle = st.ang;
+    } else if (st.type === 'shoot') {
+      this.shootStriker(st.sx, st.vx, st.vy, true);
+    } else if (st.type === 'sync' && this.mySlot === 1) {
+      if (Array.isArray(st.pieces)) {
+        st.pieces.forEach((pd, i) => {
+          const p = this.pieces.at(i);
+          if (p) {
+            if (i === 0 && this.turn === 1 && !this.isMoving()) return;
+            Object.assign(p, pd);
+          }
+        });
+      }
+      if (typeof st.turn === 'number' && this.turn !== st.turn) {
+        this.turn = st.turn;
+        this.placeStrikerForTurn();
+      }
       if (Array.isArray(st.scores)) this.scores = st.scores;
       this.updateHUD();
     }
@@ -161,12 +198,12 @@ window.GameModules.carrompro = {
     const pool = this.pieces.filter((p) => p.id > 0 && !p.potted);
     if (!st || pool.length === 0) return;
     const target = pool.at(Math.floor(Math.random() * pool.length));
-    const sx = Math.max(70, Math.min(260, target.x + (Math.random() - 0.5) * 35));
+    const sx = Math.max(70, Math.min(260, target.x + (Math.random() - 0.5) * 30));
     const pk = this.pockets.at(Math.floor(Math.random() * 4));
     const toPk = Math.atan2(pk.y - target.y, pk.x - target.x);
     const gx = target.x - Math.cos(toPk) * 20, gy = target.y - Math.sin(toPk) * 20;
-    const shotAng = Math.atan2(gy - st.y, gx - sx) + (Math.random() - 0.5) * 0.08;
-    const pwr = 12 + Math.random() * 3;
+    const shotAng = Math.atan2(gy - st.y, gx - sx) + (Math.random() - 0.5) * 0.06;
+    const pwr = 12.5 + Math.random() * 2.5;
     this.shootStriker(sx, Math.cos(shotAng) * pwr, Math.sin(shotAng) * pwr, false);
   },
   handleTurnEnd() {
@@ -188,6 +225,7 @@ window.GameModules.carrompro = {
       if (!this.pottedThisTurn || this.foulStriker) this.turn = 1 - this.turn;
       this.placeStrikerForTurn(); this.updateHUD();
       if (this.isBot && this.turn === 1) setTimeout(() => this.doBotShot(), 700);
+      else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) setTimeout(() => this.doBotShot(), 700);
     } else { this.placeStrikerForTurn(); this.updateHUD(); }
   },
   loop() {
@@ -234,14 +272,14 @@ window.GameModules.carrompro = {
       }
       const movingNow = this.isMoving();
       if (this.wasMoving && !movingNow) { this.wasMoving = false; this.handleTurnEnd(); }
-      if (this.isOnline && now - this.lastSync > 55) {
+      if (this.isOnline && now - this.lastSync > 45) {
         this.lastSync = now;
         this.api.syncMove({ type: 'sync', turn: this.turn, scores: this.scores, pieces: this.pieces.map((p) => ({ x: Number(p.x.toFixed(1)), y: Number(p.y.toFixed(1)), vx: Number(p.vx.toFixed(2)), vy: Number(p.vy.toFixed(2)), potted: p.potted })) });
       }
     }
     const ctx = this.ctx;
     ctx.save();
-    if (this.isOnline && this.mySlot === 1) { ctx.translate(330, 330); ctx.rotate(Math.PI); }
+    if (this.flipView) { ctx.translate(330, 330); ctx.rotate(Math.PI); }
     ctx.fillStyle = '#78350f'; ctx.fillRect(0, 0, 330, 330);
     ctx.fillStyle = '#fef3c7'; ctx.fillRect(14, 14, 302, 302);
     ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1.5; ctx.strokeRect(56, 56, 218, 218);
@@ -250,7 +288,9 @@ window.GameModules.carrompro = {
     this.pockets.forEach((pk) => { ctx.beginPath(); ctx.arc(pk.x, pk.y, 15, 0, Math.PI * 2); ctx.fill(); });
     const st = this.pieces.at(0);
     if (!this.isMoving() && st && !st.potted) {
-      const ang = this.dragging && this.dragEnd ? Math.atan2(st.y - this.dragEnd.y, st.x - this.dragEnd.x) : ((this.aimAngle * Math.PI) / 180 - Math.PI / 2);
+      const isTopSide = this.is2P && this.turn === 1;
+      const sliderAng = isTopSide ? (Math.PI / 2 - (this.aimAngle * Math.PI) / 180) : ((this.aimAngle * Math.PI) / 180 - Math.PI / 2);
+      const ang = this.dragging && this.dragEnd ? Math.atan2(st.y - this.dragEnd.y, st.x - this.dragEnd.x) : sliderAng;
       ctx.strokeStyle = 'rgba(220, 38, 38, 0.75)'; ctx.setLineDash(new Array(5, 5));
       ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(st.x + Math.cos(ang) * 140, st.y + Math.sin(ang) * 140); ctx.stroke();
       ctx.setLineDash(new Array());
@@ -265,5 +305,9 @@ window.GameModules.carrompro = {
     ctx.restore();
     this.raf = requestAnimationFrame(() => this.loop());
   },
-  destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    if (this.upHandler) window.removeEventListener('pointerup', this.upHandler);
+    this.canvas = null;
+  }
 };
