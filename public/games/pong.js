@@ -34,7 +34,7 @@ window.GameModules.pong = {
     };
 
     resetBall(1);
-    ctx.setTurn(isOnline ? 'Live Online Match' : `Mission ${mission}/20`, '#0284c7');
+    ctx.setTurn(isOnline ? (ctx.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : `Mission ${mission}/20`, '#0284c7');
     ctx.updateScore(0, 0, isOnline ? 'P1: 0 | P2: 0' : `P1: 0/${winTarget} | P2: 0`);
 
     const movePaddle = (clientX, clientY) => {
@@ -47,13 +47,13 @@ window.GameModules.pong = {
       if (isOnline) {
         if (ctx.mySlot === 0) {
           p1.x = Math.max(0, Math.min(W - p1.w, nx - p1.w / 2));
-          if (now - lastPaddleSend > 40) {
+          if (now - lastPaddleSend > 28) {
             lastPaddleSend = now;
             ctx.syncMove({ type: 'paddle', slot: 0, x: Math.round(p1.x) });
           }
         } else {
           p2.x = Math.max(0, Math.min(W - p2.w, nx - p2.w / 2));
-          if (now - lastPaddleSend > 40) {
+          if (now - lastPaddleSend > 28) {
             lastPaddleSend = now;
             ctx.syncMove({ type: 'paddle', slot: 1, x: Math.round(p2.x) });
           }
@@ -67,6 +67,13 @@ window.GameModules.pong = {
       }
     };
 
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      for (let i = 0; i < e.touches.length; i++) {
+        movePaddle(e.touches.item(i).clientX, e.touches.item(i).clientY);
+      }
+    }, { passive: false });
+
     canvas.addEventListener('touchmove', (e) => {
       e.preventDefault();
       for (let i = 0; i < e.touches.length; i++) {
@@ -77,7 +84,6 @@ window.GameModules.pong = {
     canvas.addEventListener('mousemove', (e) => {
       if (e.buttons === 1 || isBot || isOnline) movePaddle(e.clientX, e.clientY);
     });
-
     this.onRemoteMove = (st) => {
       if (!st) return;
       if (st.type === 'paddle') {
@@ -91,6 +97,8 @@ window.GameModules.pong = {
         if (s1 !== st.s1 || s2 !== st.s2) {
           s1 = st.s1;
           s2 = st.s2;
+          ball.x = netBall.x;
+          ball.y = netBall.y;
           ctx.updateScore(s1, s2);
           SFX.goal();
         }
@@ -105,16 +113,16 @@ window.GameModules.pong = {
       }
 
       if (isBot) {
-        const botSpd = Math.min(5.2, 2.8 + mission * 0.11);
+        const botSpd = Math.min(5.6, 3.0 + mission * 0.12);
         const target = ball.x - p2.w / 2;
         p2.x += Math.sign(target - p2.x) * Math.min(Math.abs(target - p2.x), botSpd);
         p2.x = Math.max(0, Math.min(W - p2.w, p2.x));
       } else if (isOnline && window.onlineAutoBot) {
         const myPad = ctx.mySlot === 0 ? p1 : p2;
         const target = ball.x - myPad.w / 2;
-        myPad.x += Math.sign(target - myPad.x) * Math.min(Math.abs(target - myPad.x), 4.2);
+        myPad.x += Math.sign(target - myPad.x) * Math.min(Math.abs(target - myPad.x), 4.5);
         myPad.x = Math.max(0, Math.min(W - myPad.w, myPad.x));
-        if (now - lastPaddleSend > 50) {
+        if (now - lastPaddleSend > 40) {
           lastPaddleSend = now;
           ctx.syncMove({ type: 'paddle', slot: ctx.mySlot, x: Math.round(myPad.x) });
         }
@@ -154,7 +162,6 @@ window.GameModules.pong = {
           SFX.move();
           Core.spawnParticles(particles, ball.x, p2.y + p2.h, '#f43f5e', 12);
         }
-
         let scored = false;
         if (ball.y > H) {
           s2++;
@@ -171,7 +178,7 @@ window.GameModules.pong = {
         }
 
         ctx.updateScore(s1, s2, isOnline ? `P1: ${s1} | P2: ${s2}` : `P1: ${s1}/${winTarget} | P2: ${s2}`);
-        if (isOnline && (scored || now - lastNetSend > 50)) {
+        if (isOnline && (scored || now - lastNetSend > 35)) {
           lastNetSend = now;
           ctx.syncMove({
             type: 'ball',
@@ -188,6 +195,10 @@ window.GameModules.pong = {
         ball.y += ball.vy;
         ball.x += (netBall.x - ball.x) * 0.35;
         ball.y += (netBall.y - ball.y) * 0.35;
+        if (ball.vy < 0 && ball.y - ball.r <= p2.y + p2.h && ball.y + ball.r >= p2.y && ball.x + ball.r >= p2.x && ball.x - ball.r <= p2.x + p2.w) {
+          ball.y = p2.y + p2.h + ball.r + 1;
+          ball.vy = Math.abs(ball.vy);
+        }
       }
 
       if (!isOnline && (s1 >= winTarget || s2 >= winTarget)) {
