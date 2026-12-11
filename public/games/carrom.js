@@ -7,24 +7,31 @@ window.GameModules.carrom = {
     this.is2P = api.mode === 'offline_p2' || this.isOnline;
     this.isBot = api.mode === 'offline_bot';
     this.mySlot = api.mySlot || 0;
-    this.level = Math.min(15, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
     this.lastSync = 0;
 
     api.stage.innerHTML = `<canvas id="chkCanvas" width="355" height="465" style="width:100%; max-width:375px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     if (api.mode === 'offline_p2') {
-      api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800;">🐥 বাম পাশে আঙুল ছুঁয়ে P1 • ডান পাশে আঙুল ছুঁয়ে P2 🐓 (শেষ পর্যন্ত টিকে থাকুন!)</div>';
+      api.controls.innerHTML =
+        '<div style="display:grid; grid-template-columns:1fr 1fr 12px 1fr 1fr; gap:6px; align-items:center;">' +
+          '<button class="pad-btn" style="height:52px; font-size:20px; border-color:#38bdf8;" onpointerdown="GameModules.carrom.p2Keys.l0=true" onpointerup="GameModules.carrom.p2Keys.l0=false" onpointerleave="GameModules.carrom.p2Keys.l0=false">🐥◀</button>' +
+          '<button class="pad-btn" style="height:52px; font-size:20px; border-color:#38bdf8;" onpointerdown="GameModules.carrom.p2Keys.r0=true" onpointerup="GameModules.carrom.p2Keys.r0=false" onpointerleave="GameModules.carrom.p2Keys.r0=false">▶🐥</button>' +
+          '<div style="height:36px; width:2px; background:#f59e0b; margin:0 auto;"></div>' +
+          '<button class="pad-btn" style="height:52px; font-size:20px; border-color:#f43f5e;" onpointerdown="GameModules.carrom.p2Keys.l1=true" onpointerup="GameModules.carrom.p2Keys.l1=false" onpointerleave="GameModules.carrom.p2Keys.l1=false">🐓◀</button>' +
+          '<button class="pad-btn" style="height:52px; font-size:20px; border-color:#f43f5e;" onpointerdown="GameModules.carrom.p2Keys.r1=true" onpointerup="GameModules.carrom.p2Keys.r1=false" onpointerleave="GameModules.carrom.p2Keys.r1=false">▶🐓</button>' +
+        '</div>';
     } else {
       api.controls.innerHTML =
-        '<div style="display:flex; justify-content:center; gap:8px; max-width:260px; margin:0 auto;">' +
-          '<button class="pad-btn" style="flex:1; height:52px; font-size:20px;" onpointerdown="GameModules.carrom.keys.l=true" onpointerup="GameModules.carrom.keys.l=false" onpointerleave="GameModules.carrom.keys.l=false">◀ LEFT</button>' +
-          '<button class="pad-btn" style="flex:1; height:52px; font-size:20px;" onpointerdown="GameModules.carrom.keys.r=true" onpointerup="GameModules.carrom.keys.r=false" onpointerleave="GameModules.carrom.keys.r=false">RIGHT ▶</button>' +
+        '<div style="display:flex; justify-content:space-between; gap:36px; padding:0 8px;">' +
+          '<button class="pad-btn" style="flex:1; height:54px; font-size:22px;" onpointerdown="GameModules.carrom.keys.l=true" onpointerup="GameModules.carrom.keys.l=false" onpointerleave="GameModules.carrom.keys.l=false">◀ LEFT</button>' +
+          '<button class="pad-btn" style="flex:1; height:54px; font-size:22px;" onpointerdown="GameModules.carrom.keys.r=true" onpointerup="GameModules.carrom.keys.r=false" onpointerleave="GameModules.carrom.keys.r=false">RIGHT ▶</button>' +
         '</div>';
     }
 
     this.canvas = document.getElementById('chkCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.keys = { l: false, r: false };
+    this.p2Keys = { l0: false, r0: false, l1: false, r1: false };
 
     const handleTouch = (e) => {
       e.preventDefault();
@@ -51,72 +58,79 @@ window.GameModules.carrom = {
     this.canvas.addEventListener('touchmove', handleTouch, { passive: false });
     this.canvas.addEventListener('pointermove', (e) => { if (e.buttons === 1) handleTouch(e); });
 
-    this.setupLevel(this.level);
+    this.setupSky();
     this.raf = requestAnimationFrame(() => this.loop());
   },
+  getDifficulty() {
+    const topMeters = Math.max(this.scores.at(0) || 0, this.scores.at(1) || 0);
+    return Math.min(10, Math.floor(topMeters / 400));
+  },
   makeRow(py, rowNum) {
+    const diff = this.getDifficulty();
     const rnd = Math.random();
     let tp = 'solid';
     if (rowNum > 3 && this.lastRowType !== 'blocker') {
-      if (rnd < 0.12) tp = 'blocker';
-      else if (rnd < 0.32) tp = 'fragile';
-      else if (rnd < 0.52) tp = 'spring';
-      else if (rnd < 0.72) tp = 'move';
+      const redChance = Math.min(0.24, 0.10 + diff * 0.015);
+      if (rnd < redChance) tp = 'blocker';
+      else if (rnd < redChance + 0.22) tp = 'fragile';
+      else if (rnd < redChance + 0.42) tp = 'spring';
+      else if (rnd < redChance + 0.66) tp = 'move';
     } else if (rowNum > 1) {
       if (rnd < 0.25) tp = 'spring';
-      else if (rnd < 0.50) tp = 'move';
+      else if (rnd < 0.52) tp = 'move';
     }
     this.lastRowType = tp;
 
+    const platW = Math.max(62, 80 - diff * 1.5);
+    const moveSpd = 1.4 + diff * 0.22;
+
     if (tp === 'blocker') {
       const redLeft = Math.random() < 0.5;
-      const redX = redLeft ? 20 : 258;
-      const greenX = redLeft ? (160 + Math.random() * 90) : (25 + Math.random() * 90);
-      this.plats.push({ x: redX, y: py, w: 76, h: 14, vx: 0, type: 'blocker', broken: false, hasEgg: false });
-      this.plats.push({ x: greenX, y: py - 4, w: 78, h: 14, vx: 0, type: 'solid', broken: false, hasEgg: Math.random() < 0.4 });
+      const redX = redLeft ? 20 : (335 - platW);
+      const greenX = redLeft ? (165 + Math.random() * 85) : (25 + Math.random() * 85);
+      this.plats.push({ x: redX, y: py, w: platW, h: 14, vx: 0, type: 'blocker', broken: false, hasEgg: false });
+      this.plats.push({ x: greenX, y: py - 4, w: platW, h: 14, vx: 0, type: 'solid', broken: false, hasEgg: Math.random() < 0.4 });
     } else {
-      const px = 22 + Math.random() * 235;
+      const px = 22 + Math.random() * (310 - platW);
       this.plats.push({
-        x: px, y: py, w: 78, h: 14,
-        vx: tp === 'move' ? (1.4 + this.level * 0.08) : 0,
+        x: px, y: py, w: platW, h: 14,
+        vx: tp === 'move' ? moveSpd : 0,
         type: tp, broken: false,
         hasEgg: (tp === 'solid' || tp === 'move') && Math.random() < 0.35
       });
     }
   },
-  setupLevel(lvl) {
-    this.level = Math.min(15, Math.max(1, lvl));
+  setupSky() {
     this.rowNum = 0;
     this.lastRowType = 'solid';
-    // Level 1 = 1000m, Level 2 = 1400m, Level 3 = 1800m ...
-    this.targetHeight = 600 + this.level * 400;
     this.scores = new Array(0, 0);
     this.chicks = new Array(
-      { x: 125, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐥' },
-      { x: 230, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐓' }
+      { x: 115, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐥' },
+      { x: 240, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐓' }
     );
-    this.plats = new Array({ x: 65, y: 428, w: 225, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false });
+    this.plats = new Array({ x: 55, y: 428, w: 245, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false });
     for (let i = 1; i <= 10; i++) {
       this.rowNum++;
       this.makeRow(428 - i * 56, this.rowNum);
     }
-    this.eagle = (this.level >= 5 || this.is2P) ? { x: 45, y: -180, vx: 1.8 } : null;
+    this.eagle = { x: 45, y: -260, vx: 1.9 };
     this.updateHUD();
   },
   updateHUD() {
+    const diff = this.getDifficulty();
     if (this.isOnline) {
-      this.api.setTurn('Online Survival Race', '#d97706');
+      this.api.setTurn('Online Endless Race', '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}m | 🐓 ${this.scores.at(1)}m`);
     } else if (this.is2P) {
-      this.api.setTurn('Survival 1v1', '#d97706');
+      this.api.setTurn('2P Split Sky Duel', '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}m | 🐓 ${this.scores.at(1)}m`);
     } else if (this.isBot) {
       const botTxt = this.chicks.at(1).alive ? `${this.scores.at(1)}m` : 'Out';
-      this.api.setTurn(`Lvl ${this.level}/15 • Goal ${this.targetHeight}m`, '#d97706');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}/${this.targetHeight}m • 🤖 ${botTxt}`);
+      this.api.setTurn(`Danger +${diff}`, '#d97706');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}m • 🤖 ${botTxt}`);
     } else {
-      this.api.setTurn(`Lvl ${this.level}/15 • Goal ${this.targetHeight}m`, '#d97706');
-      this.api.updateScore(this.scores.at(0), 0, `Height: ${this.scores.at(0)}/${this.targetHeight}m`);
+      this.api.setTurn(`Endless • Risk +${diff}`, '#d97706');
+      this.api.updateScore(this.scores.at(0), 0, `Distance: ${this.scores.at(0)}m`);
     }
   },
   onRemoteState(st) {
@@ -129,43 +143,40 @@ window.GameModules.carrom = {
       this.updateHUD();
     }
   },
-  advanceLevel() {
-    SFX.win();
-    if (this.level < 15) {
-      this.api.unlockLevel(this.level + 1);
-      Core.toast(`🎉 Level ${this.level} (${this.targetHeight}m) সম্পন্ন! শুরু হচ্ছে Level ${this.level + 1}...`);
-      this.setupLevel(this.level + 1);
-    } else {
-      cancelAnimationFrame(this.raf);
-      this.api.onWin(`🐥 P1 (${this.scores.at(0)}m - Chicken Sky Master!)`);
-    }
-  },
   loop() {
     if (!this.canvas) return;
     const now = performance.now();
     if (!window.isGamePaused) {
-      const slot = this.isOnline ? this.mySlot : 0;
-      const myC = this.chicks.at(slot);
-      if (this.keys.l) myC.x = Math.max(20, myC.x - 5.2);
-      if (this.keys.r) myC.x = Math.min(335, myC.x + 5.2);
-      if (this.isOnline && this.mySlot === 1 && (this.keys.l || this.keys.r) && now - this.lastSync > 35) {
-        this.lastSync = now;
-        this.api.syncMove({ type: 'pos', x: Math.round(myC.x) });
+      if (this.api.mode === 'offline_p2') {
+        if (this.p2Keys.l0) this.chicks.at(0).x = Math.max(20, this.chicks.at(0).x - 5.2);
+        if (this.p2Keys.r0) this.chicks.at(0).x = Math.min(335, this.chicks.at(0).x + 5.2);
+        if (this.p2Keys.l1) this.chicks.at(1).x = Math.max(20, this.chicks.at(1).x - 5.2);
+        if (this.p2Keys.r1) this.chicks.at(1).x = Math.min(335, this.chicks.at(1).x + 5.2);
+      } else {
+        const slot = this.isOnline ? this.mySlot : 0;
+        const myC = this.chicks.at(slot);
+        if (this.keys.l) myC.x = Math.max(20, myC.x - 5.2);
+        if (this.keys.r) myC.x = Math.min(335, myC.x + 5.2);
+        if (this.isOnline && this.mySlot === 1 && (this.keys.l || this.keys.r) && now - this.lastSync > 35) {
+          this.lastSync = now;
+          this.api.syncMove({ type: 'pos', x: Math.round(myC.x) });
+        }
       }
 
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
+        const diff = this.getDifficulty();
         this.plats.forEach((p) => {
           if (p.vx) { p.x += p.vx; if (p.x < 10 || p.x + p.w > 345) p.vx *= -1; }
         });
-        if (this.eagle) {
+        if (this.eagle && diff >= 1) {
           this.eagle.x += this.eagle.vx;
           if (this.eagle.x < 24 || this.eagle.x > 331) this.eagle.vx *= -1;
         }
 
         if (this.isBot) {
           const bot = this.chicks.at(1);
-          const botSafe = this.scores.at(1) < 900;
+          const botSafe = this.scores.at(1) < 1200;
           if (bot.alive) {
             const safePlats = this.plats.filter((p) => !p.broken && p.type !== 'blocker');
             let targetPl = null;
@@ -179,7 +190,7 @@ window.GameModules.carrom = {
             }
             if (targetPl) {
               const tx = targetPl.x + targetPl.w / 2;
-              const botSpd = botSafe ? 5.4 : 2.8;
+              const botSpd = botSafe ? 5.4 : 2.9;
               bot.x += Math.sign(tx - bot.x) * Math.min(botSpd, Math.abs(tx - bot.x));
             }
             if (botSafe && bot.y > 440) {
@@ -198,9 +209,9 @@ window.GameModules.carrom = {
           c.y += c.vy;
           c.worldY += c.vy;
           if (c.worldY < c.minWorldY) c.minWorldY = c.worldY;
-          const botProtected = this.isBot && i === 1 && this.scores.at(1) < 900;
+          const botProtected = this.isBot && i === 1 && this.scores.at(1) < 1200;
 
-          if (this.eagle && Math.hypot(c.x - this.eagle.x, c.y - this.eagle.y) < 20) {
+          if (this.eagle && diff >= 1 && Math.hypot(c.x - this.eagle.x, c.y - this.eagle.y) < 20) {
             if (c.vy > 0 && prevY < this.eagle.y) {
               c.vy = -12.8; c.bonus += 100; SFX.goal();
               this.eagle.y = -340;
@@ -223,9 +234,20 @@ window.GameModules.carrom = {
             if (c.vy > 0 && prevY + 13 <= p.y + 5 && c.y + 13 >= p.y) {
               if (p.type === 'blocker') {
                 if (!botProtected) { c.alive = false; SFX.capture(); }
-              } else if (p.type === 'spring') { c.y = p.y - 13; c.vy = -14.8; SFX.goal(); }
-              else if (p.type === 'fragile') { c.y = p.y - 13; c.vy = -10.0; p.broken = true; SFX.click(); }
-              else { c.y = p.y - 13; c.vy = -10.2; SFX.move(); }
+              } else if (p.type === 'spring') {
+                c.y = p.y - 13; c.vy = -14.8; SFX.goal();
+              } else if (p.type === 'fragile') {
+                c.y = p.y - 13; c.vy = -10.0;
+                // বট বা অনলাইনে সাদা সিঁড়ি ভাঙবে না, কেবল সোলো প্লেয়ার নিজে পা দিলে ভাঙবে
+                if (!this.isOnline && !(this.isBot && i === 1)) {
+                  p.broken = true;
+                  SFX.click();
+                } else {
+                  SFX.move();
+                }
+              } else {
+                c.y = p.y - 13; c.vy = -10.2; SFX.move();
+              }
               break;
             }
           }
@@ -234,7 +256,7 @@ window.GameModules.carrom = {
           if (c.y > 475) {
             c.alive = false;
             SFX.capture();
-            if (this.isBot && i === 1) Core.toast('🤖 বট নিচে পড়ে গেছে! আপনি লেভেল শেষ করতে খেলতে থাকুন');
+            if (this.isBot && i === 1) Core.toast('🤖 বট পড়ে গেছে! আপনি নিজের রেকর্ড বাড়াতে খেলতে থাকুন');
           }
         }
 
@@ -246,7 +268,7 @@ window.GameModules.carrom = {
           this.plats.forEach((p) => { p.y += shift; });
           if (this.eagle) {
             this.eagle.y += shift;
-            if (this.eagle.y > 490) this.eagle.y = -340 - Math.random() * 180;
+            if (this.eagle.y > 490) this.eagle.y = -320 - Math.random() * 180;
           }
         }
         this.updateHUD();
@@ -260,25 +282,22 @@ window.GameModules.carrom = {
           }
         }
 
-        // বট, সোলো ও Friendly Offline/Online 2P এর ফাইনাল রুল
         if (this.isBot) {
           if (!p0.alive) {
             SFX.capture(); cancelAnimationFrame(this.raf);
-            return this.api.onWin(`🐓 Smart Bot (You: ${this.scores.at(0)}m | Bot: ${this.scores.at(1)}m)`);
+            return this.api.onWin(`🐓 Smart Bot (আপনি: ${this.scores.at(0)}m | Bot: ${this.scores.at(1)}m)`);
           }
-          if (this.scores.at(0) >= this.targetHeight) return this.advanceLevel();
         } else if (!this.is2P) {
           if (!p0.alive) {
-            Core.toast(`💥 ${this.scores.at(0)}m-এ আউট হয়েছেন! আবার চেষ্টা করুন`);
-            this.setupLevel(this.level);
-          } else if (this.scores.at(0) >= this.targetHeight) return this.advanceLevel();
+            SFX.capture(); cancelAnimationFrame(this.raf);
+            return this.api.onWin(`🐥 P1 (মোট দূরত্ব: ${this.scores.at(0)}m!)`);
+          }
         } else {
-          // Friendly Offline 2P & Online 1v1: যতক্ষণ না একজন নিচে পড়ে, ততক্ষণ খেলা চলতেই থাকবে
           if (!p0.alive || !p1.alive) {
             const resTxt = `🐥 P1: ${this.scores.at(0)}m | 🐓 P2: ${this.scores.at(1)}m`;
             if (this.isOnline) {
               Core.toast(`🏁 রাউন্ড শেষ! (${resTxt}) • নতুন রাউন্ড...`);
-              this.setupLevel(this.level);
+              this.setupSky();
             } else {
               SFX.win(); cancelAnimationFrame(this.raf);
               const winName = p0.alive ? `🐥 P1 জয়ী! (${resTxt})` : `🐓 P2 জয়ী! (${resTxt})`;
@@ -299,6 +318,14 @@ window.GameModules.carrom = {
     sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 355, 465);
 
+    // Offline 2P মোডে মাঝখানে হালকা ডিভাইডার লাইন যাতে দুজন নিজ নিজ পাশে খেলতে পারে
+    if (this.api.mode === 'offline_p2') {
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+      ctx.setLineDash(new Array(6, 6));
+      ctx.beginPath(); ctx.moveTo(177.5, 0); ctx.lineTo(177.5, 465); ctx.stroke();
+      ctx.setLineDash(new Array());
+    }
+
     this.plats.forEach((p) => {
       if (p.broken) return;
       ctx.fillStyle = p.type === 'blocker' ? '#dc2626' : (p.type === 'spring' ? '#fde047' : (p.type === 'fragile' ? '#f8fafc' : (p.type === 'move' ? '#38bdf8' : '#10b981')));
@@ -311,7 +338,7 @@ window.GameModules.carrom = {
     });
 
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (this.eagle && this.eagle.y > -30) {
+    if (this.eagle && this.eagle.y > -30 && this.getDifficulty() >= 1) {
       ctx.font = '24px sans-serif';
       ctx.fillText('🦅', this.eagle.x, this.eagle.y);
     }
