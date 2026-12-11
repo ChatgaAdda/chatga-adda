@@ -46,7 +46,7 @@ window.GameModules.pool = {
       const cue = this.balls.at(0);
       if (!cue || cue.potted) return;
       const p = getPos(e);
-      if (Math.hypot(p.x - cue.x, p.y - cue.y) < 38) {
+      if (Math.hypot(p.x - cue.x, p.y - cue.y) < 42) {
         this.dragging = true;
         this.dragEnd = p;
       }
@@ -142,7 +142,6 @@ window.GameModules.pool = {
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `Balls Left: ${rem}`);
     }
   },
-
   onRemoteState(st) {
     if (!st) return;
     if (st.type === 'shoot') {
@@ -175,9 +174,9 @@ window.GameModules.pool = {
     const toPocketAng = Math.atan2(pocket.y - target.y, pocket.x - target.x);
     const ghostX = target.x - Math.cos(toPocketAng) * (target.r * 1.9);
     const ghostY = target.y - Math.sin(toPocketAng) * (target.r * 1.9);
-    const err = this.api.mode === 'bot_hard' ? 0.03 : (this.api.mode === 'bot_mid' ? 0.08 : 0.16);
+    const err = this.api.mode === 'bot_hard' ? 0.03 : (this.api.mode === 'bot_mid' ? 0.07 : 0.12);
     const shotAng = Math.atan2(ghostY - cue.y, ghostX - cue.x) + (Math.random() - 0.5) * err;
-    const power = 9.5 + Math.random() * 3.5;
+    const power = 10.5 + Math.random() * 3.0;
     this.shootCue(Math.cos(shotAng) * power, Math.sin(shotAng) * power, false);
   },
   handleTurnEnd() {
@@ -321,7 +320,7 @@ window.GameModules.pool = {
           this.handleTurnEnd();
         }
 
-        if (this.isOnline && now - this.lastSync > 60) {
+        if (this.isOnline && now - this.lastSync > 45) {
           this.lastSync = now;
           this.api.syncMove({
             type: 'sync',
@@ -336,9 +335,16 @@ window.GameModules.pool = {
             }))
           });
         }
+      } else {
+        this.balls.forEach((b) => {
+          if (b.potted) return;
+          b.x += b.vx;
+          b.y += b.vy;
+          b.vx *= 0.988;
+          b.vy *= 0.988;
+        });
       }
     }
-
     const ctx = this.ctx;
     ctx.fillStyle = '#78350f';
     ctx.fillRect(0, 0, 320, 440);
