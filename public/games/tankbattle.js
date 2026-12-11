@@ -6,32 +6,34 @@ window.GameModules.tankbattle = {
     this.isOnline = api.mode === 'online';
     this.is2P = api.mode === 'offline_p2' || this.isOnline;
     this.mySlot = api.mySlot || 0;
+    this.flipView = this.isOnline && this.mySlot === 1;
     this.level = Math.min(15, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
     this.lastSync = 0;
+    this.lastP2Send = 0;
 
     api.stage.innerHTML = `<canvas id="tb3dCanvas" width="340" height="420" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     if (api.mode === 'offline_p2') {
       api.controls.innerHTML =
         '<div style="display:flex; flex-direction:column; gap:6px;">' +
           '<div style="display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:8px; transform:rotate(180deg);">' +
-            '<button class="pad-btn" style="height:42px;" onpointerdown="GameModules.tankbattle.keys.p2L=true" onpointerup="GameModules.tankbattle.keys.p2L=false" onpointerleave="GameModules.tankbattle.keys.p2L=false">◀</button>' +
-            '<button class="pad-btn" style="height:42px;" onpointerdown="GameModules.tankbattle.keys.p2R=true" onpointerup="GameModules.tankbattle.keys.p2R=false" onpointerleave="GameModules.tankbattle.keys.p2R=false">▶</button>' +
-            '<button class="fire-btn" style="height:42px; border-radius:12px; font-size:14px;" onpointerdown="GameModules.tankbattle.fire(1)">🔥 P2 FIRE</button>' +
+            '<button class="pad-btn" style="height:44px;" onpointerdown="GameModules.tankbattle.keys.p2L=true" onpointerup="GameModules.tankbattle.keys.p2L=false" onpointerleave="GameModules.tankbattle.keys.p2L=false" onpointercancel="GameModules.tankbattle.keys.p2L=false">◀</button>' +
+            '<button class="pad-btn" style="height:44px;" onpointerdown="GameModules.tankbattle.keys.p2R=true" onpointerup="GameModules.tankbattle.keys.p2R=false" onpointerleave="GameModules.tankbattle.keys.p2R=false" onpointercancel="GameModules.tankbattle.keys.p2R=false">▶</button>' +
+            '<button class="fire-btn" style="height:44px; border-radius:12px; font-size:14px;" onpointerdown="GameModules.tankbattle.fire(1)">🔥 P2 FIRE</button>' +
           '</div>' +
           '<div style="display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:8px;">' +
-            '<button class="pad-btn" style="height:44px;" onpointerdown="GameModules.tankbattle.keys.p1L=true" onpointerup="GameModules.tankbattle.keys.p1L=false" onpointerleave="GameModules.tankbattle.keys.p1L=false">◀</button>' +
-            '<button class="pad-btn" style="height:44px;" onpointerdown="GameModules.tankbattle.keys.p1R=true" onpointerup="GameModules.tankbattle.keys.p1R=false" onpointerleave="GameModules.tankbattle.keys.p1R=false">▶</button>' +
-            '<button class="fire-btn" style="height:44px; border-radius:12px; font-size:14px;" onpointerdown="GameModules.tankbattle.fire(0)">🚀 P1 FIRE</button>' +
+            '<button class="pad-btn" style="height:46px;" onpointerdown="GameModules.tankbattle.keys.p1L=true" onpointerup="GameModules.tankbattle.keys.p1L=false" onpointerleave="GameModules.tankbattle.keys.p1L=false" onpointercancel="GameModules.tankbattle.keys.p1L=false">◀</button>' +
+            '<button class="pad-btn" style="height:46px;" onpointerdown="GameModules.tankbattle.keys.p1R=true" onpointerup="GameModules.tankbattle.keys.p1R=false" onpointerleave="GameModules.tankbattle.keys.p1R=false" onpointercancel="GameModules.tankbattle.keys.p1R=false">▶</button>' +
+            '<button class="fire-btn" style="height:46px; border-radius:12px; font-size:14px;" onpointerdown="GameModules.tankbattle.fire(0)">🚀 P1 FIRE</button>' +
           '</div>' +
         '</div>';
     } else {
       const slot = this.isOnline ? this.mySlot : 0;
       api.controls.innerHTML =
         '<div style="display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:10px;">' +
-          '<button class="pad-btn" style="height:52px; font-size:22px;" onpointerdown="GameModules.tankbattle.keys.p1L=true" onpointerup="GameModules.tankbattle.keys.p1L=false" onpointerleave="GameModules.tankbattle.keys.p1L=false">◀</button>' +
-          '<button class="pad-btn" style="height:52px; font-size:22px;" onpointerdown="GameModules.tankbattle.keys.p1R=true" onpointerup="GameModules.tankbattle.keys.p1R=false" onpointerleave="GameModules.tankbattle.keys.p1R=false">▶</button>' +
-          `<button class="fire-btn" style="height:52px; border-radius:14px; font-size:16px;" onpointerdown="GameModules.tankbattle.fire(${slot})">🔥 CANNON FIRE</button>` +
+          '<button class="pad-btn" style="height:54px; font-size:22px;" onpointerdown="GameModules.tankbattle.keys.p1L=true" onpointerup="GameModules.tankbattle.keys.p1L=false" onpointerleave="GameModules.tankbattle.keys.p1L=false" onpointercancel="GameModules.tankbattle.keys.p1L=false">◀</button>' +
+          '<button class="pad-btn" style="height:54px; font-size:22px;" onpointerdown="GameModules.tankbattle.keys.p1R=true" onpointerup="GameModules.tankbattle.keys.p1R=false" onpointerleave="GameModules.tankbattle.keys.p1R=false" onpointercancel="GameModules.tankbattle.keys.p1R=false">▶</button>' +
+          `<button class="fire-btn" style="height:54px; border-radius:14px; font-size:16px;" onpointerdown="GameModules.tankbattle.fire(${slot})">🔥 CANNON FIRE</button>` +
         '</div>';
     }
 
@@ -63,7 +65,7 @@ window.GameModules.tankbattle = {
     const t0 = this.tanks.at(0);
     const t1 = this.tanks.at(1);
     if (this.isOnline) {
-      this.api.setTurn('Online Tank War 3D', '#b45309');
+      this.api.setTurn(this.mySlot === 0 ? 'Online (🟢 P1)' : 'Online (🔴 P2)', '#b45309');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `P1: ${this.scores.at(0)} (${t0.hp}%) | P2: ${this.scores.at(1)} (${t1.hp}%)`);
     } else if (this.is2P) {
       this.api.setTurn('3D Tank Duel 2P', '#b45309');
@@ -106,6 +108,7 @@ window.GameModules.tankbattle = {
       }
       if (Array.isArray(st.scores)) this.scores = st.scores;
       if (Array.isArray(st.shells)) this.shells = st.shells;
+      if (Array.isArray(st.bunkers)) this.bunkers = st.bunkers;
       this.updateHUD();
     }
   },
@@ -118,10 +121,10 @@ window.GameModules.tankbattle = {
       if (this.isOnline && this.mySlot === 1) {
         const myT = this.tanks.at(1);
         let moved = false;
-        if (this.keys.p1L) { myT.x = Math.max(42, myT.x - 4.2); moved = true; }
-        if (this.keys.p1R) { myT.x = Math.min(298, myT.x + 4.2); moved = true; }
-        if (moved && now - this.lastSync > 45) {
-          this.lastSync = now;
+        if (this.keys.p1L) { myT.x = Math.min(298, myT.x + 4.4); moved = true; }
+        if (this.keys.p1R) { myT.x = Math.max(42, myT.x - 4.4); moved = true; }
+        if (moved && now - this.lastP2Send > 30) {
+          this.lastP2Send = now;
           this.api.syncMove({ type: 'move', x: Math.round(myT.x) });
         }
       } else {
@@ -132,18 +135,23 @@ window.GameModules.tankbattle = {
 
       if (this.api.mode === 'offline_p2') {
         const t1 = this.tanks.at(1);
-        if (this.keys.p2L) t1.x = Math.max(46, t1.x - 4.2);
-        if (this.keys.p2R) t1.x = Math.min(294, t1.x + 4.2);
+        if (this.keys.p2L) t1.x = Math.max(46, t1.x - 4.4);
+        if (this.keys.p2R) t1.x = Math.min(294, t1.x + 4.4);
       } else if (!this.isOnline) {
         const botT = this.tanks.at(1);
         const playerT = this.tanks.at(0);
         this.botTick++;
-        const spd = 1.8 + this.level * 0.16;
+        const spd = 2.0 + this.level * 0.16;
         botT.x += this.botDir * spd;
         if (botT.x < 56 || botT.x > 284) this.botDir *= -1;
-        if (this.botTick % Math.max(32, 68 - this.level * 2) === 0) {
-          if (Math.abs(botT.x - playerT.x) < 110) this.fire(1, true);
+        if (this.botTick % Math.max(30, 64 - this.level * 2) === 0) {
+          if (Math.abs(botT.x - playerT.x) < 115) this.fire(1, true);
         }
+      } else if (this.isOnline && window.onlineAutoBot) {
+        const myT = this.tanks.at(this.mySlot);
+        const oppT = this.tanks.at(1 - this.mySlot);
+        myT.x += Math.sign(oppT.x - myT.x) * 2.5;
+        if (Math.abs(myT.x - oppT.x) < 40) this.fire(this.mySlot, false);
       }
 
       const canSim = !this.isOnline || this.mySlot === 0;
@@ -210,20 +218,28 @@ window.GameModules.tankbattle = {
           }
         }
 
-        if (this.isOnline && now - this.lastSync > 55) {
+        if (this.isOnline && now - this.lastSync > 38) {
           this.lastSync = now;
           this.api.syncMove({
             type: 'sync',
             t0x: Math.round(this.tanks.at(0).x),
             hps: new Array(this.tanks.at(0).hp, this.tanks.at(1).hp),
             scores: this.scores,
+            bunkers: this.bunkers,
             shells: this.shells.map((s) => ({ x: Math.round(s.x), y: Math.round(s.y), vy: s.vy, owner: s.owner }))
           });
         }
+      } else {
+        this.shells.forEach((s) => { s.y += s.vy; });
       }
     }
-
     const ctx = this.ctx;
+    ctx.save();
+    if (this.flipView) {
+      ctx.translate(340, 420);
+      ctx.rotate(Math.PI);
+    }
+
     const sky = ctx.createLinearGradient(0, 0, 0, 420);
     sky.addColorStop(0, '#091a14');
     sky.addColorStop(0.2, '#064e3b');
@@ -298,6 +314,7 @@ window.GameModules.tankbattle = {
     });
 
     Core.updateAndDrawParticles(ctx, this.particles);
+    ctx.restore();
     this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() {
