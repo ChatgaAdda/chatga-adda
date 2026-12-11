@@ -4,9 +4,11 @@ window.GameModules.dots = {
   init(api) {
     this.api = api;
     this.isOnline = api.mode === 'online';
-    this.is2P = api.mode === 'offline_p2' || this.isOnline;
+    this.isPass2P = api.mode === 'offline_p2';
     this.isBot = api.mode === 'offline_bot';
     this.mySlot = api.mySlot || 0;
+    this.p2Turn = 0; // 0 = সৈকত (Bangladesh), 1 = বিজয়
+    this.p2Names = new Array('সৈকত', 'বিজয়');
     this.scores = new Array(0, 0);
     this.lastSync = 0;
 
@@ -17,7 +19,6 @@ window.GameModules.dots = {
     this.ctx = this.canvas.getContext('2d');
     this.particles = new Array();
 
-    const slot = this.isOnline ? this.mySlot : 0;
     let sx = 0, sy = 0;
     this.canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -26,6 +27,7 @@ window.GameModules.dots = {
     });
     this.canvas.addEventListener('pointerup', (e) => {
       e.preventDefault();
+      const slot = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
       const dx = e.clientX - sx, dy = e.clientY - sy;
       if (Math.hypot(dx, dy) < 16) {
         this.shoot(slot);
@@ -36,20 +38,30 @@ window.GameModules.dots = {
       else this.slide(slot);
     });
 
-    this.setupMission();
+    this.setupMission(true);
     this.raf = requestAnimationFrame(() => this.loop());
   },
-  setupMission() {
+  setupMission(resetAll = true) {
     this.roadOffset = 0;
     this.speed = 6.0;
     this.targetCoins = 60;
     this.timeLeft = 120;
     this.bearDist = 45;
     this.bearAlertT = 0;
+    if (resetAll) {
+      this.p2Turn = 0;
+      this.scores = new Array(0, 0);
+    } else {
+      this.scores.splice(this.p2Turn, 1, 0);
+    }
     this.runners = new Array(
       { lane: 1, x: 177.5, jumpZ: 0, vz: 0, slideT: 0, ropeT: 0, coins: 0, dist: 0, col: '#10b981', flag: 'BD' },
-      { lane: 2, x: 258, jumpZ: 0, vz: 0, slideT: 0, ropeT: 0, coins: 0, dist: 0, col: '#38bdf8', flag: 'IN' }
+      { lane: 1, x: 177.5, jumpZ: 0, vz: 0, slideT: 0, ropeT: 0, coins: 0, dist: 0, col: '#38bdf8', flag: 'IN' }
     );
+    if (this.isOnline || this.isBot) {
+      this.runners.at(1).lane = 2;
+      this.runners.at(1).x = 258;
+    }
     this.obstacles = new Array();
     this.coins = new Array();
     this.bullets = new Array();
@@ -104,9 +116,14 @@ window.GameModules.dots = {
     if (this.isOnline) {
       this.api.setTurn('🇧🇩 vs 🇮🇳 Online Run', '#991b1b');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🇧🇩 P1: ${this.scores.at(0)} | 🇮🇳 P2: ${this.scores.at(1)}`);
-    } else if (this.is2P || this.isBot) {
+    } else if (this.isPass2P) {
+      const flag = this.p2Turn === 0 ? '🇧🇩' : '🇮🇳';
+      const curName = this.p2Names.at(this.p2Turn);
+      this.api.setTurn(`${flag} ${curName} • ⏱${mm}:${ss}`, this.p2Turn === 0 ? '#059669' : '#2563eb');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `সৈকত: ${this.scores.at(0)} | বিজয়: ${this.scores.at(1)}`);
+    } else if (this.isBot) {
       this.api.setTurn(`⏱ ${mm}:${ss}`, '#991b1b');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🇧🇩 ${this.scores.at(0)} | 🇮🇳 ${this.isBot ? 'Bot' : 'P2'}: ${this.scores.at(1)}`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🇧🇩 ${this.scores.at(0)} | 🇮🇳 Bot: ${this.scores.at(1)}`);
     } else {
       this.api.setTurn(`⏱ ${mm}:${ss} • 🐻${Math.max(0, Math.round(this.bearDist))}m`, this.bearDist <= 18 ? '#dc2626' : '#065f46');
       this.api.updateScore(r0.coins, 0, `🪙 ${r0.coins}/${this.targetCoins} • স্কোর: ${this.scores.at(0)}`);
@@ -126,6 +143,22 @@ window.GameModules.dots = {
       this.updateHUD();
     }
   },
+  finishPass2PTurn() {
+    if (this.p2Turn === 0) {
+      const s0 = this.scores.at(0);
+      this.p2Turn = 1;
+      Core.toast(`🇧🇩 সৈকত-এর স্কোর: ${s0}! এবার বিজয় 🇮🇳-এর পালা!`);
+      this.setupMission(false);
+    } else {
+      SFX.win();
+      cancelAnimationFrame(this.raf);
+      const s0 = this.scores.at(0), s1 = this.scores.at(1);
+      const resTxt = `সৈকত: ${s0} | বিজয়: ${s1}`;
+      if (s0 > s1) return this.api.onWin(`🇧🇩 সৈকত বিজয়ী! (${resTxt})`);
+      if (s1 > s0) return this.api.onWin(`🇮🇳 বিজয় জয়ী! (${resTxt})`);
+      return this.api.onWin(`🤝 ড্র! (${resTxt})`);
+    }
+  },
   loop() {
     if (!this.canvas) return;
     const now = performance.now();
@@ -140,9 +173,10 @@ window.GameModules.dots = {
         this.timeLeft--;
         if (this.bearDist < 45) this.bearDist += 0.6;
         if (this.timeLeft <= 0) {
-          if (this.is2P || this.isBot) {
+          if (this.isPass2P) return this.finishPass2PTurn();
+          if (this.isBot) {
             cancelAnimationFrame(this.raf);
-            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? '🇧🇩 আপনি বিজয়ী!' : '🇧🇩 P1 বিজয়ী!') : (this.isBot ? '🇮🇳 Bot AI' : '🇮🇳 P2 বিজয়ী!'));
+            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? '🇧🇩 আপনি বিজয়ী!' : '🇮🇳 Bot AI');
           }
           SFX.win(); cancelAnimationFrame(this.raf);
           return this.api.onWin('🇧🇩 ২ মিনিটের মিশন জয়ী!');
@@ -164,8 +198,10 @@ window.GameModules.dots = {
           if (r.jumpZ <= 0) { r.jumpZ = 0; r.vz = 0; }
         }
         if (r.slideT > 0) r.slideT--;
-        r.dist += dynSpeed * 0.22;
-        this.scores.splice(idx, 1, Math.floor(r.dist + r.coins * 25));
+        if (!this.isPass2P || idx === this.p2Turn) {
+          r.dist += dynSpeed * 0.22;
+          this.scores.splice(idx, 1, Math.floor(r.dist + r.coins * 25));
+        }
       });
 
       const canSim = !this.isOnline || this.mySlot === 0;
@@ -207,13 +243,21 @@ window.GameModules.dots = {
           }
         }
 
-        const runnerCount = (this.is2P || this.isBot) ? 2 : 1;
+        const activeIndices = new Array();
+        if (this.isPass2P) {
+          activeIndices.push(this.p2Turn);
+        } else if (this.isOnline || this.isBot) {
+          activeIndices.push(0, 1);
+        } else {
+          activeIndices.push(0);
+        }
+
         for (let i = this.coins.length - 1; i >= 0; i--) {
           const cn = this.coins.at(i);
           cn.z += 0.017;
           if (cn.z > 1.1) { this.coins.splice(i, 1); continue; }
           if (cn.z > 0.84 && cn.z < 0.96) {
-            for (let idx = 0; idx < runnerCount; idx++) {
+            for (const idx of activeIndices) {
               const r = this.runners.at(idx);
               if (r.lane === cn.lane) {
                 SFX.coin(); r.coins++;
@@ -229,16 +273,15 @@ window.GameModules.dots = {
           ob.z += 0.017;
           if (ob.z > 1.12) { this.obstacles.splice(i, 1); continue; }
           if (ob.z > 0.80 && ob.z < 0.96) {
-            for (let idx = 0; idx < runnerCount; idx++) {
+            for (const idx of activeIndices) {
               const r = this.runners.at(idx);
               if (ob.kind === 'rope_river') {
-                // দড়ি ধরার সূক্ষ্ম ও দীর্ঘ জোন (Jump বা Slide না করে লাফ দিলে সহজেই দড়ি ধরবে!)
                 if (r.lane === ob.lane && (r.jumpZ > 8 || r.vz > 0) && r.ropeT === 0) {
                   r.ropeT = 55;
                   r.coins += 3;
                   SFX.goal();
                   Core.spawnParticles(this.particles, r.x, 355, '#38bdf8', 16);
-                  if (idx === 0 && !this.isOnline) Core.toast('🪢 দড়ি ধরে দীর্ঘ পথ ঝুলে নদী পার হচ্ছেন! +3 কয়েন');
+                  if (!this.isOnline) Core.toast('🪢 দড়ি ধরে দীর্ঘ পথ ঝুলে নদী পার হচ্ছেন! +3 কয়েন');
                   continue;
                 }
                 if (r.ropeT > 0) continue;
@@ -250,12 +293,15 @@ window.GameModules.dots = {
                 Core.spawnParticles(this.particles, r.x, 425, '#ef4444', 22);
                 r.coins = Math.max(0, r.coins - 2);
                 this.obstacles.splice(i, 1);
-                if (idx === 0 && !this.isOnline) {
+                if (!this.isOnline && (this.isPass2P || idx === 0)) {
                   this.bearDist -= 15;
                   this.bearAlertT = 130;
-                  if (!this.is2P && !this.isBot && this.bearDist <= 0) {
-                    Core.toast('🐻 ভাল্লুক আপনাকে ধরে ফেলেছে! আবার চেষ্টা করুন');
-                    this.setupMission(); return;
+                  if (this.bearDist <= 0) {
+                    if (this.isPass2P) return this.finishPass2PTurn();
+                    if (!this.isBot) {
+                      Core.toast('🐻 ভাল্লুক আপনাকে ধরে ফেলেছে! আবার চেষ্টা করুন');
+                      this.setupMission(true); return;
+                    }
                   }
                   Core.toast('⚠️ সতর্কতা! ভাল্লুক একদম কাছাকাছি চলে এসেছে!');
                 }
@@ -265,7 +311,7 @@ window.GameModules.dots = {
           }
         }
 
-        if (!this.isOnline && !this.is2P && !this.isBot && this.runners.at(0).coins >= this.targetCoins) {
+        if (!this.isOnline && !this.isPass2P && !this.isBot && this.runners.at(0).coins >= this.targetCoins) {
           SFX.win(); cancelAnimationFrame(this.raf);
           return this.api.onWin('🇧🇩 চট্টগ্রাম মিশন সম্পন্ন!');
         }
@@ -276,7 +322,6 @@ window.GameModules.dots = {
         }
       }
     }
-
     const ctx = this.ctx;
     const sky = ctx.createLinearGradient(0, 0, 0, 130);
     sky.addColorStop(0, '#064e3b'); sky.addColorStop(1, '#fcd34d');
@@ -304,10 +349,13 @@ window.GameModules.dots = {
       ctx.fillStyle = '#fde047'; ctx.font = 'bold 11.5px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(`⚠️ সতর্কতা: ভাল্লুক মাত্র ${Math.max(1, Math.round(this.bearDist))} মিটার দূরে!`, 177.5, 26);
     } else {
-      ctx.fillStyle = 'rgba(4,19,15,0.85)'; ctx.fillRect(62, 10, 231, 25);
-      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5; ctx.strokeRect(62, 10, 231, 25);
+      ctx.fillStyle = 'rgba(4,19,15,0.85)'; ctx.fillRect(55, 10, 245, 25);
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5; ctx.strokeRect(55, 10, 245, 25);
       ctx.fillStyle = '#fde047'; ctx.font = 'bold 11.5px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('🇧🇩 চট্টগ্রাম টেম্পল রান (সোয়াইপ ও ট্যাপ)', 177.5, 26);
+      const bannerTxt = this.isPass2P
+        ? `${this.p2Turn === 0 ? '🇧🇩 সৈকত-এর পালা' : '🇮🇳 বিজয়-এর পালা'} (সোয়াইপ ও ট্যাপ)`
+        : '🇧🇩 চট্টগ্রাম টেম্পল রান (সোয়াইপ ও ট্যাপ)';
+      ctx.fillText(bannerTxt, 177.5, 26);
     }
 
     ctx.fillStyle = '#14532d'; ctx.fillRect(0, 124, 355, 371);
@@ -396,14 +444,12 @@ window.GameModules.dots = {
       ctx.beginPath(); ctx.moveTo(14, -6); ctx.lineTo(24, -48); ctx.stroke();
       const wave = Math.sin(this.tick * 0.25) * 2;
       if (r.flag === 'IN') {
-        // ভারতের তেরঙ্গা পতাকা (গেরুয়া-সাদা-সবুজ ও অশোক চক্র)
         ctx.fillStyle = '#ff9933'; ctx.fillRect(24, -48, 27, 6);
         ctx.fillStyle = '#ffffff'; ctx.fillRect(24, -42, 27, 6);
         ctx.fillStyle = '#138808'; ctx.fillRect(24, -36, 27, 6);
         ctx.strokeStyle = '#000080'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.arc(37.5, -39 + wave * 0.2, 2.5, 0, Math.PI * 2); ctx.stroke();
       } else {
-        // বাংলাদেশের লাল-সবুজ পতাকা
         ctx.fillStyle = '#006a4e'; ctx.fillRect(24, -48, 27, 18);
         ctx.fillStyle = '#f42a41'; ctx.beginPath(); ctx.arc(36.5, -39 + wave * 0.25, 5.2, 0, Math.PI * 2); ctx.fill();
       }
@@ -411,8 +457,12 @@ window.GameModules.dots = {
       ctx.restore();
     };
 
-    if (this.is2P || this.isBot) drawRunner(this.runners.at(1), 410);
-    drawRunner(this.runners.at(0), 462);
+    if (this.isPass2P) {
+      drawRunner(this.runners.at(this.p2Turn), 462);
+    } else {
+      if (this.isOnline || this.isBot) drawRunner(this.runners.at(1), 410);
+      drawRunner(this.runners.at(0), 462);
+    }
 
     Core.updateAndDrawParticles(ctx, this.particles);
     this.raf = requestAnimationFrame(() => this.loop());
