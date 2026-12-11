@@ -13,7 +13,7 @@ window.GameModules.snake = {
 
     api.controls.innerHTML = '';
     api.stage.innerHTML =
-      '<div style="width:100%; max-width:356px; margin:0 auto; text-align:center;">' +
+      '<div style="width:100%; max-width:368px; margin:0 auto; text-align:center;">' +
         '<select id="snRuleMode" onchange="GameModules.snake.setupLevel(1)" style="display:' + (this.isOnline ? 'none' : 'block') + '; width:100%; margin-bottom:6px; background:#0f172a; color:#fde047; border:1.5px solid #f59e0b; padding:6px; border-radius:10px; font-size:11.5px; font-weight:800;">' +
           '<option value="campaign" ' + (!isOffline2P ? 'selected' : '') + '>🏆 Nokia 1100 Campaign (15 Levels)</option>' +
           '<option value="endless">♾️ Classic Endless Mode</option>' +
@@ -21,28 +21,28 @@ window.GameModules.snake = {
           '<option value="poison">☠️ Poison & Bonus Fruit Mode</option>' +
           '<option value="duel" ' + (isOffline2P ? 'selected' : '') + '>⚔️ 2-Player Tabletop Duel</option>' +
         '</select>' +
-        '<div id="snTopPad" style="display:' + (showTopPad ? 'block' : 'none') + '; transform:' + topRot + '; margin-bottom:8px; background:rgba(15,23,42,0.9); padding:8px; border-radius:14px; border:1.5px solid #ef4444;">' +
-          '<div style="font-size:11px; font-weight:900; color:#fca5a5; margin-bottom:6px;">🔴 P2 Score: <span id="snS1">0</span></div>' +
-          '<div style="display:grid; grid-template-columns:repeat(3, 62px); gap:10px; justify-content:center;">' +
-            '<div></div><button class="pad-btn" style="height:48px;" ontouchstart="GameModules.snake.dir(1,0,-1)" onclick="GameModules.snake.dir(1,0,-1)">▲</button><div></div>' +
-            '<button class="pad-btn" style="height:48px;" ontouchstart="GameModules.snake.dir(1,-1,0)" onclick="GameModules.snake.dir(1,-1,0)">◀</button>' +
-            '<button class="pad-btn" style="height:48px;" ontouchstart="GameModules.snake.dir(1,0,1)" onclick="GameModules.snake.dir(1,0,1)">▼</button>' +
-            '<button class="pad-btn" style="height:48px;" ontouchstart="GameModules.snake.dir(1,1,0)" onclick="GameModules.snake.dir(1,1,0)">▶</button>' +
+        '<div id="snTopPad" style="display:' + (showTopPad ? 'block' : 'none') + '; transform:' + topRot + '; margin-bottom:6px; background:rgba(15,23,42,0.9); padding:6px; border-radius:14px; border:1.5px solid #ef4444;">' +
+          '<div style="font-size:11px; font-weight:900; color:#fca5a5; margin-bottom:4px;">🔴 P2 Score: <span id="snS1">0</span></div>' +
+          '<div style="display:grid; grid-template-columns:repeat(3, 68px); gap:18px; justify-content:center;">' +
+            '<div></div><button class="pad-btn" style="height:46px;" ontouchstart="GameModules.snake.dir(1,0,-1)" onclick="GameModules.snake.dir(1,0,-1)">▲</button><div></div>' +
+            '<button class="pad-btn" style="height:46px;" ontouchstart="GameModules.snake.dir(1,-1,0)" onclick="GameModules.snake.dir(1,-1,0)">◀</button>' +
+            '<button class="pad-btn" style="height:46px;" ontouchstart="GameModules.snake.dir(1,0,1)" onclick="GameModules.snake.dir(1,0,1)">▼</button>' +
+            '<button class="pad-btn" style="height:46px;" ontouchstart="GameModules.snake.dir(1,1,0)" onclick="GameModules.snake.dir(1,1,0)">▶</button>' +
           '</div>' +
         '</div>' +
-        '<div style="background:linear-gradient(145deg,#334155,#1e293b); padding:7px; border-radius:14px; border:2.5px solid #94a3b8; box-shadow:0 8px 20px rgba(0,0,0,0.6);">' +
-          '<canvas id="nokiaCanvas" width="260" height="240" style="background:#9BBC0F; border:3px solid #0f380f; border-radius:6px; display:block; margin:0 auto;"></canvas>' +
+        '<div style="background:linear-gradient(145deg,#334155,#1e293b); padding:6px; border-radius:14px; border:2.5px solid #94a3b8; box-shadow:0 8px 20px rgba(0,0,0,0.6);">' +
+          '<canvas id="nokiaCanvas" width="320" height="270" style="width:100%; background:#9BBC0F; border:3px solid #0f380f; border-radius:8px; display:block; margin:0 auto;"></canvas>' +
         '</div>' +
-        '<div id="snBotPad" style="display:' + (showBotPad ? 'block' : 'none') + '; margin-top:8px; background:rgba(15,23,42,0.92); padding:8px 10px; border-radius:16px; border:1.5px solid #10b981;">' +
-          '<div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:900; color:#86efac; margin-bottom:6px;">' +
+        '<div id="snBotPad" style="display:' + (showBotPad ? 'block' : 'none') + '; margin-top:8px; background:rgba(15,23,42,0.92); padding:10px; border-radius:16px; border:1.5px solid #10b981;">' +
+          '<div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:900; color:#86efac; margin-bottom:8px;">' +
             '<span>' + (this.isOnline ? (this.mySlot === 0 ? '🟢 P1 (You): ' : '🔴 P2 (You): ') : '🟢 P1 Score: ') + '<span id="snS0" style="color:#fde047;">0</span></span>' +
             '<span id="snLvlTxt" style="color:#fde047;">Level 1/15</span>' +
           '</div>' +
-          '<div style="display:grid; grid-template-columns:repeat(3, 68px); gap:12px; justify-content:center;">' +
-            '<div></div><button class="pad-btn" style="height:52px;" ontouchstart="GameModules.snake.dir(' + mySlotNum + ',0,-1)" onclick="GameModules.snake.dir(' + mySlotNum + ',0,-1)">▲</button><div></div>' +
-            '<button class="pad-btn" style="height:52px;" ontouchstart="GameModules.snake.dir(' + mySlotNum + ',-1,0)" onclick="GameModules.snake.dir(' + mySlotNum + ',-1,0)">◀</button>' +
-            '<button class="pad-btn" style="height:52px;" ontouchstart="GameModules.snake.dir(' + mySlotNum + ',0,1)" onclick="GameModules.snake.dir(' + mySlotNum + ',0,1)">▼</button>' +
-            '<button class="pad-btn" style="height:52px;" ontouchstart="GameModules.snake.dir(' + mySlotNum + ',1,0)" onclick="GameModules.snake.dir(' + mySlotNum + ',1,0)">▶</button>' +
+          '<div style="display:grid; grid-template-columns:repeat(3, 76px); gap:24px; justify-content:center;">' +
+            '<div></div><button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.snake.dir(' + mySlotNum + ',0,-1)" onclick="GameModules.snake.dir(' + mySlotNum + ',0,-1)">▲</button><div></div>' +
+            '<button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.snake.dir(' + mySlotNum + ',-1,0)" onclick="GameModules.snake.dir(' + mySlotNum + ',-1,0)">◀</button>' +
+            '<button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.snake.dir(' + mySlotNum + ',0,1)" onclick="GameModules.snake.dir(' + mySlotNum + ',0,1)">▼</button>' +
+            '<button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.snake.dir(' + mySlotNum + ',1,0)" onclick="GameModules.snake.dir(' + mySlotNum + ',1,0)">▶</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -50,8 +50,8 @@ window.GameModules.snake = {
     this.ctx = this.canvas.getContext('2d');
     this.cols = 20;
     this.rows = 18;
-    this.tileW = 260 / this.cols;
-    this.tileH = 240 / this.rows;
+    this.tileW = 320 / this.cols;
+    this.tileH = 270 / this.rows;
     this.setupLevel(api.startLevel || 1);
   },
   respawnSnake(idx) {
@@ -235,18 +235,18 @@ window.GameModules.snake = {
     const ctx = this.ctx, tw = this.tileW, th = this.tileH;
     ctx.save();
     if (this.flipView) {
-      ctx.translate(260, 240);
+      ctx.translate(320, 270);
       ctx.rotate(Math.PI);
     }
     ctx.fillStyle = '#9BBC0F';
-    ctx.fillRect(0, 0, 260, 240);
+    ctx.fillRect(0, 0, 320, 270);
     ctx.strokeStyle = 'rgba(15, 56, 15, 0.1)';
     ctx.lineWidth = 0.5;
     for (let x = 0; x <= this.cols; x++) {
-      ctx.beginPath(); ctx.moveTo(x * tw, 0); ctx.lineTo(x * tw, 240); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x * tw, 0); ctx.lineTo(x * tw, 270); ctx.stroke();
     }
     for (let y = 0; y <= this.rows; y++) {
-      ctx.beginPath(); ctx.moveTo(0, y * th); ctx.lineTo(260, y * th); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, y * th); ctx.lineTo(320, y * th); ctx.stroke();
     }
     ctx.fillStyle = '#0f380f';
     this.walls.forEach((w) => {
