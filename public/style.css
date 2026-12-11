@@ -41,6 +41,7 @@ body.in-arena {
 
 .hidden { display: none !important; }
 
+/* Notice Ticker */
 .notice-bar {
   background: linear-gradient(90deg, #991b1b, #b45309, #065f46);
   color: #fff;
@@ -60,7 +61,7 @@ body.in-arena {
   0% { transform: translateX(0); }
   100% { transform: translateX(-100%); }
 }
-
+/* Top Header */
 .top-header {
   background: rgba(4, 19, 15, 0.95);
   backdrop-filter: blur(10px);
@@ -123,6 +124,7 @@ body.in-arena {
   margin-left: 3px;
 }
 
+/* Profile Card */
 .profile-card {
   background: var(--card-bg);
   border: 1px solid var(--border);
@@ -151,6 +153,7 @@ body.in-arena {
 .prof-meta { font-size: 11px; color: #a7f3d0; margin-top: 2px; }
 .prof-right { display: flex; flex-direction: column; gap: 5px; }
 
+/* Buttons */
 .btn-gold-sm, .btn-dark-sm {
   padding: 6px 10px;
   border-radius: 10px;
@@ -179,6 +182,7 @@ body.in-arena {
 .btn-royal { background: linear-gradient(135deg, #dc2626, #7f1d1d); color: #fff; }
 .btn-gold { background: linear-gradient(135deg, #fde047, #d97706); color: #000; }
 .btn-dark { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+/* 3D Glassmorphism Partner Banners */
 .promo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 12px; }
 .promo-card-3d {
   position: relative;
@@ -214,6 +218,7 @@ body.in-arena {
   text-align: center;
 }
 
+/* Games Grid */
 .section-heading { padding: 4px 14px; font-size: 13.5px; font-weight: 800; color: #fde047; }
 .games-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 12px; }
 .game-card {
@@ -243,6 +248,7 @@ body.in-arena {
 .game-name { font-size: 14px; font-weight: 800; color: #fff; }
 .game-sub { font-size: 11px; color: #a7f3d0; margin-top: 2px; }
 
+/* Active Arena View — Fixed Full Screen */
 .arena-view {
   position: fixed;
   inset: 0;
@@ -356,6 +362,8 @@ body.in-arena {
   flex-shrink: 0;
 }
 .arena-controls:empty { display: none; }
+
+/* Premium Tactile Gamepad Buttons */
 .pad-btn {
   background: linear-gradient(145deg, #1e293b, #0f172a);
   border: 2px solid #f59e0b;
@@ -382,9 +390,10 @@ body.in-arena {
   border-radius: 50%;
   font-weight: 900;
   box-shadow: 0 6px 18px rgba(239, 68, 68, 0.5);
-  touch-action: none;
 }
 .fire-btn:active { transform: scale(0.9); background: #fde047; color: #991b1b; }
+
+/* CSS 3D Tumbling Dice */
 .dice-scene { width: 56px; height: 56px; perspective: 400px; display: inline-block; }
 .dice-cube {
   width: 100%;
@@ -406,6 +415,8 @@ body.in-arena {
   50% { transform: rotateX(360deg) rotateY(180deg) scale(1.2); }
   100% { transform: rotateX(720deg) rotateY(360deg) scale(1); }
 }
+
+/* Modals & Store */
 .modal {
   position: fixed;
   inset: 0;
@@ -429,6 +440,7 @@ body.in-arena {
 }
 .modal-title { font-size: 17px; font-weight: 900; color: #fde047; margin-bottom: 6px; text-align: center; }
 .modal-sub { font-size: 12px; color: #cbd5e1; margin-bottom: 12px; text-align: center; }
+
 .lvl-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -456,6 +468,7 @@ body.in-arena {
   color: #64748b;
   cursor: not-allowed;
 }
+
 .pkg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
 .pkg-card {
   background: rgba(255, 255, 255, 0.06);
@@ -468,6 +481,7 @@ body.in-arena {
 .pkg-card.active { border-color: #fde047; background: rgba(245, 158, 11, 0.18); }
 .pkg-coins { font-size: 13.5px; font-weight: 800; color: #fff; }
 .pkg-price { font-size: 12px; font-weight: 800; color: #fde047; margin-top: 2px; }
+
 .pay-numbers-box {
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid var(--border);
@@ -494,6 +508,7 @@ body.in-arena {
   font-size: 11px;
   cursor: pointer;
 }
+
 .form-inp, .code-input {
   width: 100%;
   padding: 11px 12px;
@@ -506,6 +521,8 @@ body.in-arena {
   outline: none;
 }
 .code-input { text-align: center; font-size: 20px; letter-spacing: 5px; font-weight: 900; }
+
+/* Extra Cards & Footer */
 .amarkhata-card, .app-download-card, .hub-footer {
   margin: 12px 12px 0;
   background: var(--card-bg);
@@ -522,13 +539,15 @@ body.in-arena {
 .app-download-card { background: linear-gradient(135deg, #065f46, #022c22); border-color: #fde047; }
 .app-dl-head { margin-bottom: 10px; }
 .ios-hint { margin-top: 8px; padding: 8px; background: rgba(0,0,0,0.45); border-radius: 10px; font-size: 11.5px; color: #fde047; }
-.hub-footer { text-align: center; }
+
+.hub-footer { text-align: center; margin-bottom: 24px; }
 .footer-title { font-size: 13px; font-weight: 800; color: #fde047; margin-bottom: 8px; }
 .support-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .sup-btn { padding: 9px 6px; border-radius: 10px; font-size: 11.5px; font-weight: 800; text-decoration: none; color: #fff; }
 .sup-wa { background: #15803d; }
 .sup-tg { background: #0284c7; }
 .footer-copy { font-size: 11px; color: #94a3b8; }
+
 .floating-support {
   position: fixed;
   bottom: 16px;
@@ -546,6 +565,7 @@ body.in-arena {
   cursor: pointer;
   z-index: 60;
 }
+
 .toast {
   position: fixed;
   top: 60px;
