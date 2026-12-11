@@ -15,10 +15,10 @@ window.GameModules.carrom = {
     if (api.mode === 'offline_p2') {
       api.controls.innerHTML =
         '<div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:6px;">' +
-          '<button class="pad-btn" style="height:52px;" onpointerdown="GameModules.carrom.nudge(0,-1)">🐥 ◀</button>' +
-          '<button class="pad-btn" style="height:52px;" onpointerdown="GameModules.carrom.nudge(0,1)">🐥 ▶</button>' +
-          '<button class="pad-btn" style="height:52px;" onpointerdown="GameModules.carrom.nudge(1,-1)">🐓 ◀</button>' +
-          '<button class="pad-btn" style="height:52px;" onpointerdown="GameModules.carrom.nudge(1,1)">🐓 ▶</button>' +
+          '<button class="pad-btn" style="height:52px;" onpointerdown="GameModules.carrom.nudge(0,-1)">🟡 ◀</button>' +
+          '<button class="pad-btn" style="height:52px;" onpointerdown="GameModules.carrom.nudge(0,1)">🟡 ▶</button>' +
+          '<button class="pad-btn" style="height:52px;" onpointerdown="GameModules.carrom.nudge(1,-1)">🔵 ◀</button>' +
+          '<button class="pad-btn" style="height:52px;" onpointerdown="GameModules.carrom.nudge(1,1)">🔵 ▶</button>' +
         '</div>';
     } else {
       api.controls.innerHTML =
@@ -44,55 +44,61 @@ window.GameModules.carrom = {
     this.setupLevel(this.level);
     this.raf = requestAnimationFrame(() => this.loop());
   },
-  makePlatform(py, stepIdx) {
-    // প্রতি ২টি ধাপে অন্তত ১টি নিরাপদ সবুজ/স্প্রিং প্ল্যাটফর্ম বাধ্যতামূলক (কখনোই রাস্তা আটকাবে না)
+  addRowPlatforms(py, rowIdx) {
+    const rnd = Math.random();
     let tp = 'solid';
-    if (stepIdx % 2 === 1) {
-      tp = Math.random() < 0.25 ? 'spring' : (this.level >= 2 && Math.random() < 0.35 ? 'move' : 'solid');
-    } else if (stepIdx > 2) {
-      const rnd = Math.random();
-      if (rnd < 0.22 && this.level >= 2) tp = 'blocker';
-      else if (rnd < 0.45) tp = 'fragile';
-      else if (rnd < 0.65) tp = 'spring';
-      else if (rnd < 0.82 && this.level >= 2) tp = 'move';
+    if (rowIdx > 2) {
+      if (rnd < 0.24) tp = 'blocker';      // লাল বিপদ সিঁড়ি (পাশে অবশ্যই নিরাপদ সিঁড়ি থাকবে)
+      else if (rnd < 0.44) tp = 'fragile'; // সাদা মেঘ
+      else if (rnd < 0.62) tp = 'spring';  // হলুদ স্প্রিং
+      else if (rnd < 0.80) tp = 'move';    // নীল চলমান সিঁড়ি
     }
-    const px = 22 + Math.random() * 204;
-    return {
-      x: px, y: py, w: 84, h: 14,
-      vx: tp === 'move' ? (1.4 + this.level * 0.08) : 0,
+    const px = 20 + Math.random() * 214;
+    this.plats.push({
+      x: px, y: py, w: 74, h: 13,
+      vx: tp === 'move' ? (1.6 + this.level * 0.08) : 0,
       type: tp,
       broken: false,
-      hasEgg: (tp === 'solid' || tp === 'move') && Math.random() < 0.42
-    };
+      hasEgg: (tp === 'solid' || tp === 'move') && Math.random() < 0.35
+    });
+
+    // যদি লাল সিঁড়ি আসে, তবে পাশে পার হওয়ার জন্য একটি নিরাপদ সবুজ সিঁড়ি যোগ হবে
+    if (tp === 'blocker') {
+      const safeX = px > 145 ? (18 + Math.random() * 65) : (175 + Math.random() * 65);
+      this.plats.push({
+        x: safeX, y: py - 14, w: 72, h: 13,
+        vx: 0, type: 'solid', broken: false, hasEgg: false
+      });
+    }
   },
   setupLevel(lvl) {
     this.level = Math.min(15, Math.max(1, lvl));
-    this.platStep = 0;
-    this.targetHeight = 165 + this.level * 55;
+    this.rowCount = 0;
+    this.targetHeight = 320 + this.level * 95;
     this.chicks = new Array(
-      { x: 115, y: 340, vy: -10.4, alive: true, maxH: 0, bonus: 0, icon: '🐥' },
-      { x: 215, y: 340, vy: -10.4, alive: true, maxH: 0, bonus: 0, icon: '🐓' }
+      { x: 115, y: 340, vy: -9.8, alive: true, worldY: 340, minWorldY: 340, bonus: 0, bodyCol: '#fde047', wingCol: '#f59e0b' },
+      { x: 215, y: 340, vy: -9.8, alive: true, worldY: 340, minWorldY: 340, bonus: 0, bodyCol: '#38bdf8', wingCol: '#0284c7' }
     );
-    this.plats = new Array({ x: 55, y: 382, w: 220, h: 14, vx: 0, type: 'solid', broken: false, hasEgg: false });
-    for (let i = 1; i <= 14; i++) {
-      this.platStep++;
-      this.plats.push(this.makePlatform(382 - i * 44, this.platStep));
+    this.plats = new Array({ x: 65, y: 382, w: 200, h: 14, vx: 0, type: 'solid', broken: false, hasEgg: false });
+    for (let i = 1; i <= 11; i++) {
+      this.rowCount++;
+      this.addRowPlatforms(382 - i * 52, this.rowCount);
     }
     this.eagles = new Array();
-    if (this.level >= 3 || this.is2P) {
-      this.eagles.push({ x: 45, y: 110, vx: 1.7 + this.level * 0.08 });
+    if (this.level >= 2 || this.is2P || this.isBot) {
+      this.eagles.push({ x: 45, y: 110, vx: 1.9 + this.level * 0.1 });
     }
     this.updateHUD();
   },
   nudge(slot, dir) {
     if (window.isGamePaused) return;
     const c = this.chicks.at(slot);
-    if (c) c.x = Math.max(20, Math.min(310, c.x + dir * 26));
+    if (c) c.x = Math.max(20, Math.min(310, c.x + dir * 25));
   },
   updateHUD() {
     if (this.is2P || this.isBot) {
       this.api.setTurn(this.isOnline ? 'Online Chicken Jump' : (this.isBot ? 'You vs Smart Bot' : 'Chicken Jump 1v1'), '#d97706');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}m | 🐓 ${this.isBot ? 'Bot' : 'P2'}: ${this.scores.at(1)}m`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🟡 ${this.scores.at(0)}m | 🔵 ${this.isBot ? 'Bot' : 'P2'}: ${this.scores.at(1)}m`);
     } else {
       this.api.setTurn(`Sky ${this.level}/15`, '#d97706');
       this.api.updateScore(this.scores.at(0), 0, `Height: ${this.scores.at(0)}/${this.targetHeight}m`);
@@ -115,8 +121,8 @@ window.GameModules.carrom = {
     if (!window.isGamePaused) {
       const slot = this.isOnline ? this.mySlot : 0;
       const myC = this.chicks.at(slot);
-      if (this.keys.l) myC.x = Math.max(20, myC.x - 5.2);
-      if (this.keys.r) myC.x = Math.min(310, myC.x + 5.2);
+      if (this.keys.l) myC.x = Math.max(20, myC.x - 5.0);
+      if (this.keys.r) myC.x = Math.min(310, myC.x + 5.0);
       if (this.isOnline && this.mySlot === 1 && (this.keys.l || this.keys.r) && now - this.lastSync > 35) {
         this.lastSync = now;
         this.api.syncMove({ type: 'pos', x: Math.round(myC.x) });
@@ -132,14 +138,16 @@ window.GameModules.carrom = {
           if (eg.x < 24 || eg.x > 306) eg.vx *= -1;
         });
 
+        // Smart Competitive Bot (প্লেয়ারের কাছাকাছি থেকে সমান তালে লড়াই করবে)
         if (this.isBot) {
-          const bot = this.chicks.at(1);
+          const p0 = this.chicks.at(0), bot = this.chicks.at(1);
           if (bot.alive) {
-            const targetPl = this.plats.find((p) => !p.broken && p.type !== 'blocker' && p.y > bot.y && p.y < bot.y + 95)
+            const bestPl = this.plats.find((p) => !p.broken && p.type !== 'blocker' && p.y >= bot.y - 12 && p.y <= bot.y + 110)
               || this.plats.find((p) => !p.broken && p.type !== 'blocker' && p.y < bot.y);
-            if (targetPl) {
-              const tx = targetPl.x + targetPl.w / 2;
-              bot.x += Math.sign(tx - bot.x) * Math.min(4.2, Math.abs(tx - bot.x));
+            if (bestPl) {
+              const tx = bestPl.x + bestPl.w / 2;
+              const spd = (bot.y > p0.y + 35) ? 4.4 : 2.9;
+              bot.x += Math.sign(tx - bot.x) * Math.min(spd, Math.abs(tx - bot.x));
             }
           }
         }
@@ -149,22 +157,23 @@ window.GameModules.carrom = {
           const c = this.chicks.at(i);
           if (!c.alive) continue;
           const prevY = c.y;
-          c.vy += 0.33;
+          c.vy += 0.34;
           c.y += c.vy;
+          c.worldY += c.vy;
+          if (c.worldY < c.minWorldY) c.minWorldY = c.worldY;
 
           for (let eIdx = this.eagles.length - 1; eIdx >= 0; eIdx--) {
             const eg = this.eagles.at(eIdx);
             if (Math.hypot(c.x - eg.x, c.y - eg.y) < 20) {
               if (c.vy > 0 && prevY < eg.y) {
-                c.vy = -13.0;
-                c.bonus += 100;
+                c.vy = -12.4;
+                c.bonus += 80;
                 SFX.goal();
-                Core.spawnParticles(this.particles, eg.x, eg.y, '#fde047', 16);
-                eg.y = -200; eg.x = 40 + Math.random() * 240;
+                Core.spawnParticles(this.particles, eg.x, eg.y, '#fde047', 10);
+                eg.y = -190; eg.x = 40 + Math.random() * 240;
               } else {
                 c.alive = false;
                 SFX.capture();
-                Core.spawnParticles(this.particles, c.x, c.y, '#ef4444', 18);
               }
             }
           }
@@ -172,21 +181,19 @@ window.GameModules.carrom = {
           for (const p of this.plats) {
             if (p.broken) continue;
 
-            if (p.hasEgg && Math.hypot(c.x - (p.x + p.w / 2), c.y - (p.y - 12)) < 22) {
+            if (p.hasEgg && Math.hypot(c.x - (p.x + p.w / 2), c.y - (p.y - 12)) < 20) {
               p.hasEgg = false;
-              c.bonus += 80;
+              c.bonus += 60;
               SFX.coin();
-              Core.spawnParticles(this.particles, p.x + p.w / 2, p.y - 12, '#fde047', 12);
             }
 
-            const overlapX = (c.x + 13 > p.x) && (c.x - 13 < p.x + p.w);
+            const overlapX = (c.x + 12 > p.x) && (c.x - 12 < p.x + p.w);
             if (!overlapX) continue;
 
             if (p.type === 'blocker' && c.vy < 0 && prevY - 12 >= p.y + p.h && c.y - 12 <= p.y + p.h) {
               c.y = p.y + p.h + 12;
               c.vy = 2.2;
               SFX.capture();
-              Core.spawnParticles(this.particles, c.x, p.y + p.h, '#ef4444', 8);
               break;
             }
 
@@ -194,38 +201,35 @@ window.GameModules.carrom = {
               if (p.type === 'blocker') {
                 c.alive = false;
                 SFX.capture();
-                Core.spawnParticles(this.particles, c.x, p.y, '#ef4444', 18);
               } else if (p.type === 'spring') {
                 c.y = p.y - 13;
-                c.vy = -15.4;
+                c.vy = -14.2;
                 SFX.goal();
-                Core.spawnParticles(this.particles, c.x, p.y, '#fde047', 14);
               } else if (p.type === 'fragile') {
                 c.y = p.y - 13;
-                c.vy = -10.2;
+                c.vy = -9.6;
                 p.broken = true;
                 SFX.click();
-                Core.spawnParticles(this.particles, p.x + p.w / 2, p.y, '#e2e8f0', 12);
               } else {
                 c.y = p.y - 13;
-                c.vy = -10.4;
+                c.vy = -9.8;
                 SFX.move();
               }
               break;
             }
           }
 
-          this.scores.splice(i, 1, Math.floor((c.maxH + c.bonus) / 4));
+          const realHeight = Math.max(0, Math.floor((340 - c.minWorldY + c.bonus) / 4));
+          this.scores.splice(i, 1, realHeight);
           if (c.y > 425) { c.alive = false; SFX.capture(); }
         }
 
-        const leadY = Math.min(
-          this.chicks.at(0).alive ? this.chicks.at(0).y : 999,
-          ((this.is2P || this.isBot) && this.chicks.at(1).alive) ? this.chicks.at(1).y : 999
-        );
-        if (leadY < 165) {
-          const shift = 165 - leadY;
-          this.chicks.forEach((c) => { if (c.alive) { c.y += shift; c.maxH += shift; } });
+        // ক্যামেরা সবসময় প্লেয়ার ১ (অথবা জীবিত প্লেয়ার)-কে ফলো করবে যাতে বট স্ক্রিনের বাইরে হারিয়ে না যায়
+        const p0 = this.chicks.at(0), p1 = this.chicks.at(1);
+        const focusY = p0.alive ? p0.y : (((this.is2P || this.isBot) && p1.alive) ? p1.y : 999);
+        if (focusY < 175) {
+          const shift = 175 - focusY;
+          this.chicks.forEach((c) => { if (c.alive) c.y += shift; });
           this.plats.forEach((p) => { p.y += shift; });
           this.eagles.forEach((eg) => {
             eg.y += shift;
@@ -236,13 +240,15 @@ window.GameModules.carrom = {
 
         while (this.plats.length > 0 && this.plats.at(0).y > 425) {
           this.plats.shift();
-          const topPl = this.plats.at(this.plats.length - 1);
-          this.platStep++;
-          this.plats.push(this.makePlatform(topPl.y - 44, this.platStep));
+          if (this.plats.length > 0) {
+            const topPl = this.plats.at(this.plats.length - 1);
+            this.rowCount++;
+            this.addRowPlatforms(topPl.y - 52, this.rowCount);
+          }
         }
 
         if (!this.is2P && !this.isBot) {
-          if (!this.chicks.at(0).alive) {
+          if (!p0.alive) {
             Core.toast('💥 আউট হয়েছেন! আবার চেষ্টা করুন');
             this.scores.splice(0, 1, 0);
             this.setupLevel(this.level);
@@ -257,17 +263,17 @@ window.GameModules.carrom = {
               return this.api.onWin('P1 (Chicken Sky Master - 15 Levels!)');
             }
           }
-        } else if (!this.chicks.at(0).alive && !this.chicks.at(1).alive) {
+        } else if (!p0.alive && !p1.alive) {
           if (this.isOnline) { Core.toast('🐥 নতুন রাউন্ড শুরু হচ্ছে...'); this.setupLevel(this.level); }
           else {
             SFX.win(); cancelAnimationFrame(this.raf);
-            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? 'You (Chicken King!)' : '🔵 P1 (Chicken King!)') : (this.isBot ? 'Bot AI' : '🔴 P2 (Chicken King!)'));
+            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? '🟡 You (Chicken King!)' : '🟡 P1 (Chicken King!)') : (this.isBot ? '🔵 Smart Bot' : '🔵 P2 (Chicken King!)'));
           }
         }
 
-        if (this.isOnline && now - this.lastSync > 35) {
+        if (this.isOnline && now - this.lastSync > 45) {
           this.lastSync = now;
-          this.api.syncMove({ type: 'sync', scores: this.scores, plats: this.plats, eagles: this.eagles, c0: this.chicks.at(0) });
+          this.api.syncMove({ type: 'sync', scores: this.scores, plats: this.plats, eagles: this.eagles, c0: p0 });
         }
       }
     }
@@ -280,22 +286,45 @@ window.GameModules.carrom = {
     this.plats.forEach((p) => {
       if (p.broken) return;
       ctx.fillStyle = p.type === 'blocker' ? '#dc2626' : (p.type === 'spring' ? '#fde047' : (p.type === 'fragile' ? '#f8fafc' : (p.type === 'move' ? '#38bdf8' : '#10b981')));
-      ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, p.h, 5); ctx.fill();
-      ctx.strokeStyle = p.type === 'blocker' ? '#fde047' : '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeStyle = p.type === 'blocker' ? '#fde047' : '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
       if (p.hasEgg) {
-        ctx.font = '16px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('🥚', p.x + p.w / 2, p.y - 10);
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath(); ctx.ellipse(p.x + p.w / 2, p.y - 8, 6, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#d97706'; ctx.stroke();
       }
     });
 
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '26px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '24px sans-serif';
     this.eagles.forEach((eg) => ctx.fillText('🦅', eg.x, eg.y));
 
-    const drawCount = (this.is2P || this.isBot) ? 2 : 1;
-    for (let i = 0; i < drawCount; i++) {
-      const c = this.chicks.at(i);
-      if (c.alive) ctx.fillText(c.icon, c.x, c.y);
-    }
+    // সুন্দর কার্টুন চিকেন আঁকা (দুজনের জন্যই কিউট কাস্টম গ্রাফিক্স)
+    const drawCuteChick = (c) => {
+      if (!c.alive) return;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      // লাল ঝুঁটি
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(0, -15, 5, 0, Math.PI * 2); ctx.fill();
+      // শরীর
+      ctx.fillStyle = c.bodyCol;
+      ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+      // ডানা
+      ctx.fillStyle = c.wingCol;
+      ctx.beginPath(); ctx.ellipse(-3, 2, 6, 4, -0.3, 0, Math.PI * 2); ctx.fill();
+      // চোখ ও ঠোঁট
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(5, -3, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath(); ctx.moveTo(11, -2); ctx.lineTo(18, 1); ctx.lineTo(11, 4); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    };
+
+    if (this.is2P || this.isBot) drawCuteChick(this.chicks.at(1));
+    drawCuteChick(this.chicks.at(0));
 
     Core.updateAndDrawParticles(ctx, this.particles);
     this.raf = requestAnimationFrame(() => this.loop());
