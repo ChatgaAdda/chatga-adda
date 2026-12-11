@@ -94,11 +94,12 @@ window.GameModules.carrom = {
     }
     this.chicks = new Array(
       { x: 177.5, y: 360, vy: -10.5, alive: true, worldY: 360, minWorldY: 360, bonus: 0, icon: '🐥' },
-      { x: 177.5, y: 360, vy: -10.5, alive: true, worldY: 360, minWorldY: 360, bonus: 0, icon: '🐓' }
+      { x: 177.5, y: 360, vy: -10.5, alive: true, worldY: 360, minWorldY: 360, bonus: 0, icon: '🐥' }
     );
     if (this.isOnline || this.isBot) {
       this.chicks.at(0).x = 115;
       this.chicks.at(1).x = 240;
+      this.chicks.at(1).icon = '🐓';
     }
     this.plats = new Array({ x: 35, y: 415, w: 285, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false });
     for (let i = 1; i <= 10; i++) {
@@ -187,9 +188,14 @@ window.GameModules.carrom = {
           }
         }
 
-        const activeIndices = this.isPass2P ? new Array(this.p2Turn) : ((this.isOnline || this.isBot) ? new Array(0, 1) : new Array(0));
-        if (this.isPass2P && this.p2Turn === 0) activeIndices.splice(0, activeIndices.length, 0);
-        if (!this.isPass2P && !this.isOnline && !this.isBot) activeIndices.splice(0, activeIndices.length, 0);
+        const activeIndices = new Array();
+        if (this.isPass2P) {
+          activeIndices.push(this.p2Turn);
+        } else if (this.isOnline || this.isBot) {
+          activeIndices.push(0, 1);
+        } else {
+          activeIndices.push(0);
+        }
 
         for (const i of activeIndices) {
           const c = this.chicks.at(i);
@@ -334,15 +340,24 @@ window.GameModules.carrom = {
       ctx.fillText('🦅', this.eagle.x, this.eagle.y);
     }
 
+    ctx.save();
+    ctx.fillStyle = '#000000';
     ctx.font = '28px sans-serif';
-    const drawIndices = this.isPass2P ? new Array(this.p2Turn) : ((this.isOnline || this.isBot) ? new Array(0, 1) : new Array(0));
-    if (this.isPass2P && this.p2Turn === 0) drawIndices.splice(0, drawIndices.length, 0);
-    if (!this.isPass2P && !this.isOnline && !this.isBot) drawIndices.splice(0, drawIndices.length, 0);
-
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const drawIndices = new Array();
+    if (this.isPass2P) {
+      drawIndices.push(this.p2Turn);
+    } else if (this.isOnline || this.isBot) {
+      drawIndices.push(0, 1);
+    } else {
+      drawIndices.push(0);
+    }
     for (const i of drawIndices) {
       const c = this.chicks.at(i);
-      if (c.alive) ctx.fillText(c.icon, c.x, c.y);
+      if (c && c.alive) ctx.fillText(c.icon, c.x, c.y);
     }
+    ctx.restore();
 
     this.raf = requestAnimationFrame(() => this.loop());
   },
