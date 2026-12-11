@@ -4,12 +4,14 @@ window.GameModules.fruitduel = {
   init(api) {
     this.api = api;
     this.isOnline = api.mode === 'online';
+    this.isBot = api.mode === 'offline_bot';
     this.is2P = api.mode === 'offline_p2' || this.isOnline;
     this.mySlot = api.mySlot || 0;
     this.level = Math.min(10, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
     this.lives = 3;
     this.lastSync = 0;
+    this.lastSliceSend = 0;
 
     api.stage.innerHTML = `<canvas id="fdCanvas" width="350" height="420" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:13px; font-weight:800;">🔪 স্ক্রিনে আঙুল বা মাউস ঘষে ফল কাটুন! 💣 বোমা এড়িয়ে চলুন!</div>';
@@ -21,6 +23,7 @@ window.GameModules.fruitduel = {
     this.particles = new Array();
     this.slicing = false;
     this.spawnTick = 0;
+    this.botTick = 0;
     this.setupBoard();
 
     const getPos = (e) => {
@@ -67,51 +70,59 @@ window.GameModules.fruitduel = {
   },
   updateHUD() {
     if (this.isOnline) {
-      this.api.setTurn('Online Fruit Duel', '#059669');
+      this.api.setTurn(this.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)', '#059669');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else if (this.api.mode === 'offline_p2') {
       this.api.setTurn('1v1 Fruit Duel', '#059669');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+    } else if (this.isBot) {
+      this.api.setTurn('vs Smart Bot', '#059669');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 You: ${this.scores.at(0)} | 🤖 Bot: ${this.scores.at(1)}`);
     } else {
       this.api.setTurn(`Stage ${this.level}/10`, '#059669');
       this.api.updateScore(this.scores.at(0), 0, `Score: ${this.scores.at(0)}/${this.targetScore} • ❤️${this.lives}`);
     }
   },
   handleSliceMove(x, y) {
+    if (this.isBot && x > 175) return;
     const slot = (this.api.mode === 'offline_p2' && x > 175) ? 1 : this.mySlot;
     const tr = this.trails.at(slot);
     tr.push({ x, y, life: 12 });
     if (tr.length > 10) tr.shift();
 
-    if (this.isOnline && this.mySlot === 1) {
+    this.checkSliceHit(x, y, slot, this.isOnline && this.mySlot === 1);
+    if (this.isOnline && this.mySlot === 1 && performance.now() - this.lastSliceSend > 28) {
+      this.lastSliceSend = performance.now();
       this.api.syncMove({ type: 'slice', x: Math.round(x), y: Math.round(y) });
-      return;
     }
-    this.checkSliceHit(x, y, slot);
   },
-  checkSliceHit(x, y, slot) {
+  checkSliceHit(x, y, slot, isVisualOnly = false) {
     for (let i = this.fruits.length - 1; i >= 0; i--) {
       const f = this.fruits.at(i);
-      if (Math.hypot(x - f.x, y - f.y) < f.r + 14) {
+      if (Math.hypot(x - f.x, y - f.y) < f.r + 16) {
         this.fruits.splice(i, 1);
         if (f.isBomb) {
           SFX.capture();
           Core.spawnParticles(this.particles, f.x, f.y, '#ef4444', 24);
-          if (this.is2P) {
-            this.scores.splice(slot, 1, Math.max(0, this.scores.at(slot) - 50));
-          } else {
-            this.lives--;
-            if (this.lives <= 0) {
-              Core.toast('💥 বোমা লেগেছে! আবার শুরু হচ্ছে...');
-              this.scores.splice(0, 1, 0);
-              this.setupBoard();
-              return;
+          if (!isVisualOnly) {
+            if (this.is2P || this.isBot) {
+              this.scores.splice(slot, 1, Math.max(0, this.scores.at(slot) - 50));
+            } else {
+              this.lives--;
+              if (this.lives <= 0) {
+                Core.toast('💥 বোমা লেগেছে! আবার শুরু হচ্ছে...');
+                this.scores.splice(0, 1, 0);
+                this.setupBoard();
+                return;
+              }
             }
           }
         } else {
           SFX.coin();
           Core.spawnParticles(this.particles, f.x, f.y, f.color, 14);
-          this.scores.splice(slot, 1, this.scores.at(slot) + f.pts);
+          if (!isVisualOnly) {
+            this.scores.splice(slot, 1, this.scores.at(slot) + f.pts);
+          }
         }
         this.updateHUD();
       }
@@ -123,7 +134,7 @@ window.GameModules.fruitduel = {
       const tr = this.trails.at(1);
       tr.push({ x: st.x, y: st.y, life: 12 });
       if (tr.length > 10) tr.shift();
-      this.checkSliceHit(st.x, st.y, 1);
+      this.checkSliceHit(st.x, st.y, 1, false);
     } else if (st.type === 'sync' && this.mySlot === 1) {
       if (Array.isArray(st.scores)) this.scores = st.scores;
       if (Array.isArray(st.fruits)) this.fruits = st.fruits;
@@ -166,6 +177,19 @@ window.GameModules.fruitduel = {
         }
       }
 
+      if (this.isBot) {
+        this.botTick++;
+        if (this.botTick % 16 === 0) {
+          const botFruit = this.fruits.find((f) => !f.isBomb && f.x > 175 && f.y < 310);
+          if (botFruit) {
+            const tr = this.trails.at(1);
+            tr.push({ x: botFruit.x, y: botFruit.y, life: 12 });
+            if (tr.length > 10) tr.shift();
+            this.checkSliceHit(botFruit.x, botFruit.y, 1, false);
+          }
+        }
+      }
+
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
         this.spawnTick++;
@@ -185,7 +209,7 @@ window.GameModules.fruitduel = {
           }
         }
 
-        if (!this.isOnline && this.api.mode !== 'offline_p2' && this.scores.at(0) >= this.targetScore) {
+        if (!this.isOnline && !this.is2P && !this.isBot && this.scores.at(0) >= this.targetScore) {
           SFX.win();
           if (this.level < 10) {
             this.api.unlockLevel(this.level + 1);
@@ -198,7 +222,7 @@ window.GameModules.fruitduel = {
           }
         }
 
-        if (this.isOnline && now - this.lastSync > 55) {
+        if (this.isOnline && now - this.lastSync > 40) {
           this.lastSync = now;
           this.api.syncMove({
             type: 'sync',
@@ -206,6 +230,8 @@ window.GameModules.fruitduel = {
             fruits: this.fruits.map((f) => ({
               x: Math.round(f.x),
               y: Math.round(f.y),
+              vx: Number(f.vx.toFixed(2)),
+              vy: Number(f.vy.toFixed(2)),
               r: f.r,
               icon: f.icon,
               color: f.color,
@@ -214,6 +240,14 @@ window.GameModules.fruitduel = {
             }))
           });
         }
+      } else {
+        this.fruits.forEach((f) => {
+          if (typeof f.vx === 'number') {
+            f.x += f.vx;
+            f.y += f.vy;
+            f.vy += 0.24;
+          }
+        });
       }
     }
 
@@ -221,7 +255,7 @@ window.GameModules.fruitduel = {
     ctx.fillStyle = '#062c22';
     ctx.fillRect(0, 0, 350, 420);
 
-    if (this.api.mode === 'offline_p2') {
+    if (this.api.mode === 'offline_p2' || this.isBot) {
       ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
       ctx.setLineDash(new Array(6, 6));
       ctx.beginPath();
