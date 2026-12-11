@@ -294,7 +294,41 @@ window.GameModules.ludo = {
     this.draw();
     this.api.syncMove(this.state);
     if (isAutoBot || (this.api.mode === 'offline_bot' && this.state.turn !== 0)) {
-      setTimeout(() => this.moveToken(this.state.turn, movable.at(0)), 650);
+      setTimeout(() => {
+        const pNow = this.state.turn;
+        const pToks = this.state.tokens.at(pNow);
+        let bestIdx = movable.at(0);
+        let bestScore = -999;
+
+        movable.forEach((idx) => {
+          const cur = pToks.at(idx);
+          const nxt = cur === -1 ? 0 : cur + val;
+          let score = 0;
+
+          if (cur === -1 && val === 6) score += 130;
+          if (nxt === 56) score += 115;
+          if (nxt >= 0 && nxt < 50) {
+            const myGlob = (this.starts.at(pNow) + nxt) % 52;
+            if (!this.safes.includes(myGlob)) {
+              for (const opp of this.activeSlots) {
+                if (opp === pNow) continue;
+                const hits = this.state.tokens.at(opp).some((os) => os >= 0 && os < 50 && ((this.starts.at(opp) + os) % 52) === myGlob);
+                if (hits) score += 155;
+              }
+            }
+            if (this.safes.includes(myGlob)) score += 75;
+          }
+          if (cur < 50 && nxt >= 50) score += 85;
+          score += Math.random() * 28;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestIdx = idx;
+          }
+        });
+
+        this.moveToken(pNow, bestIdx);
+      }, 650);
     }
   },
   getCoord(pIdx, step) {
