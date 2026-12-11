@@ -924,6 +924,10 @@ const Core = {
     clearInterval(this.roomTimerIv);
     if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
     document.getElementById('lobbyView').classList.add('hidden');
+        document.getElementById('noticeBar').classList.add('hidden');
+    document.querySelector('.top-header').classList.add('hidden');
+    const supBtn = document.querySelector('.floating-support');
+    if (supBtn) supBtn.classList.add('hidden');
     document.getElementById('arenaView').classList.remove('hidden');
     const gMeta = GAMES_LIST.find((x) => x.id === gameId);
     document.getElementById('arenaGameTitle').innerText = gMeta.icon + ' ' + gMeta.name;
@@ -989,6 +993,12 @@ const Core = {
     this.activeGame = null;
     document.getElementById('arenaView').classList.add('hidden');
     document.getElementById('lobbyView').classList.remove('hidden');
+        if (this.config && this.config.notice) document.getElementById('noticeBar').classList.remove('hidden');
+    document.querySelector('.top-header').classList.remove('hidden');
+    const supBtn = document.querySelector('.floating-support');
+    if (supBtn && Date.now() >= Number(localStorage.getItem('ca_sup_hide_until') || 0)) {
+      supBtn.classList.remove('hidden');
+    }
   },
   spawnParticles(list, x, y, color, count = 22) {
     for (let i = 0; i < count; i++) {
