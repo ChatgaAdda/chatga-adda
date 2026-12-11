@@ -7,9 +7,9 @@ window.GameModules.carrom = {
     this.isPass2P = api.mode === 'offline_p2';
     this.isBot = api.mode === 'offline_bot';
     this.mySlot = api.mySlot || 0;
-    this.p2Turn = 0; // 0 = Saikat, 1 = Bijoy
-    this.p2Names = ['Saikat', 'Bijoy'];
-    this.scores =;
+    this.p2Turn = 0;
+    this.p2Names = new Array('Saikat', 'Bijoy');
+    this.scores = new Array(0, 0);
     this.lastSync = 0;
 
     api.stage.innerHTML = `<canvas id="chkCanvas" width="355" height="465" style="width:100%; max-width:375px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
@@ -88,19 +88,19 @@ window.GameModules.carrom = {
     this.lastRowType = 'solid';
     if (resetAll) {
       this.p2Turn = 0;
-      this.scores =;
+      this.scores = new Array(0, 0);
     } else {
       this.scores.splice(this.p2Turn, 1, 0);
     }
-    this.chicks = [
+    this.chicks = new Array(
       { x: 177.5, y: 360, vy: -10.5, alive: true, worldY: 360, minWorldY: 360, bonus: 0, icon: '🐥' },
       { x: 177.5, y: 360, vy: -10.5, alive: true, worldY: 360, minWorldY: 360, bonus: 0, icon: '🐓' }
-    ];
+    );
     if (this.isOnline || this.isBot) {
       this.chicks.at(0).x = 115;
       this.chicks.at(1).x = 240;
     }
-    this.plats = [{ x: 35, y: 415, w: 285, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false }];
+    this.plats = new Array({ x: 35, y: 415, w: 285, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false });
     for (let i = 1; i <= 10; i++) {
       this.rowNum++;
       this.makeRow(415 - i * 54, this.rowNum);
@@ -187,7 +187,10 @@ window.GameModules.carrom = {
           }
         }
 
-        const activeIndices = this.isPass2P ? [this.p2Turn] : ((this.isOnline || this.isBot) ? [0, 1] : [0]);
+        const activeIndices = this.isPass2P ? new Array(this.p2Turn) : ((this.isOnline || this.isBot) ? new Array(0, 1) : new Array(0));
+        if (this.isPass2P && this.p2Turn === 0) activeIndices.splice(0, activeIndices.length, 0);
+        if (!this.isPass2P && !this.isOnline && !this.isBot) activeIndices.splice(0, activeIndices.length, 0);
+
         for (const i of activeIndices) {
           const c = this.chicks.at(i);
           if (!c.alive) continue;
@@ -332,7 +335,10 @@ window.GameModules.carrom = {
     }
 
     ctx.font = '28px sans-serif';
-    const drawIndices = this.isPass2P ? [this.p2Turn] : ((this.isOnline || this.isBot) ? [0, 1] : [0]);
+    const drawIndices = this.isPass2P ? new Array(this.p2Turn) : ((this.isOnline || this.isBot) ? new Array(0, 1) : new Array(0));
+    if (this.isPass2P && this.p2Turn === 0) drawIndices.splice(0, drawIndices.length, 0);
+    if (!this.isPass2P && !this.isOnline && !this.isBot) drawIndices.splice(0, drawIndices.length, 0);
+
     for (const i of drawIndices) {
       const c = this.chicks.at(i);
       if (c.alive) ctx.fillText(c.icon, c.x, c.y);
