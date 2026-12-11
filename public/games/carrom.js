@@ -14,9 +14,9 @@ window.GameModules.carrom = {
 
     api.stage.innerHTML = `<canvas id="chkCanvas" width="355" height="465" style="width:100%; max-width:375px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     api.controls.innerHTML =
-      '<div style="display:flex; justify-content:space-between; gap:36px; padding:0 8px;">' +
-        '<button class="pad-btn" style="flex:1; height:54px; font-size:22px;" onpointerdown="GameModules.carrom.keys.l=true" onpointerup="GameModules.carrom.keys.l=false" onpointerleave="GameModules.carrom.keys.l=false">◀ LEFT</button>' +
-        '<button class="pad-btn" style="flex:1; height:54px; font-size:22px;" onpointerdown="GameModules.carrom.keys.r=true" onpointerup="GameModules.carrom.keys.r=false" onpointerleave="GameModules.carrom.keys.r=false">RIGHT ▶</button>' +
+      '<div style="display:flex; justify-content:space-between; gap:24px; padding:0 6px;">' +
+        '<button class="pad-btn" style="flex:1; height:58px; font-size:22px;" onpointerdown="GameModules.carrom.keys.l=true" onpointerup="GameModules.carrom.keys.l=false" onpointerleave="GameModules.carrom.keys.l=false" onpointercancel="GameModules.carrom.keys.l=false">◀ LEFT</button>' +
+        '<button class="pad-btn" style="flex:1; height:58px; font-size:22px;" onpointerdown="GameModules.carrom.keys.r=true" onpointerup="GameModules.carrom.keys.r=false" onpointerleave="GameModules.carrom.keys.r=false" onpointercancel="GameModules.carrom.keys.r=false">RIGHT ▶</button>' +
       '</div>';
 
     this.canvas = document.getElementById('chkCanvas');
@@ -31,7 +31,7 @@ window.GameModules.carrom = {
       const x = (t.clientX - r.left) * (355 / r.width);
       const activeIdx = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
       this.chicks.at(activeIdx).x = Math.max(20, Math.min(335, x));
-      if (this.isOnline && this.mySlot === 1 && performance.now() - this.lastSync > 35) {
+      if (this.isOnline && this.mySlot === 1 && performance.now() - this.lastSync > 30) {
         this.lastSync = performance.now();
         this.api.syncMove({ type: 'pos', x: Math.round(this.chicks.at(1).x) });
       }
@@ -112,7 +112,7 @@ window.GameModules.carrom = {
   updateHUD() {
     const diff = this.getDifficulty();
     if (this.isOnline) {
-      this.api.setTurn('Online Endless Race', '#d97706');
+      this.api.setTurn(this.mySlot === 0 ? 'Online Race (🐥 P1)' : 'Online Race (🐓 P2)', '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}m | 🐓 ${this.scores.at(1)}m`);
     } else if (this.isPass2P) {
       const icon = this.p2Turn === 0 ? '🐥' : '🐓';
@@ -130,11 +130,18 @@ window.GameModules.carrom = {
   },
   onRemoteState(st) {
     if (!st) return;
-    if (st.type === 'pos' && this.mySlot === 0) this.chicks.at(1).x = st.x;
-    else if (st.type === 'sync' && this.mySlot === 1) {
+    if (st.type === 'pos' && this.mySlot === 0) {
+      this.chicks.at(1).x = st.x;
+    } else if (st.type === 'sync' && this.mySlot === 1) {
       if (Array.isArray(st.scores)) this.scores = st.scores;
       if (Array.isArray(st.plats)) this.plats = st.plats;
       if (st.c0) Object.assign(this.chicks.at(0), st.c0);
+      if (st.c1) {
+        const myX = this.chicks.at(1).x;
+        Object.assign(this.chicks.at(1), st.c1);
+        if (this.keys.l || this.keys.r) this.chicks.at(1).x = myX;
+      }
+      if (st.eagle) Object.assign(this.eagle, st.eagle);
       this.updateHUD();
     }
   },
@@ -144,11 +151,26 @@ window.GameModules.carrom = {
     if (!window.isGamePaused) {
       const activeSlot = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
       const myC = this.chicks.at(activeSlot);
-      if (this.keys.l) myC.x = Math.max(20, myC.x - 5.2);
-      if (this.keys.r) myC.x = Math.min(335, myC.x + 5.2);
-      if (this.isOnline && this.mySlot === 1 && (this.keys.l || this.keys.r) && now - this.lastSync > 35) {
+      if (this.keys.l) myC.x = Math.max(20, myC.x - 5.4);
+      if (this.keys.r) myC.x = Math.min(335, myC.x + 5.4);
+      if (this.isOnline && this.mySlot === 1 && (this.keys.l || this.keys.r) && now - this.lastSync > 30) {
         this.lastSync = now;
         this.api.syncMove({ type: 'pos', x: Math.round(myC.x) });
+      }
+
+      if (this.isOnline && window.onlineAutoBot && this.mySlot === 1) {
+        const bot = this.chicks.at(1);
+        const safePlats = this.plats.filter((p) => !p.broken && p.type !== 'blocker');
+        const targetPl = safePlats.filter((p) => p.y >= bot.y - 40 && p.y <= bot.y + 130)
+          .sort((a, b) => Math.abs((a.x + a.w / 2) - bot.x) - Math.abs((b.x + b.w / 2) - bot.x)).at(0);
+        if (targetPl) {
+          const tx = targetPl.x + targetPl.w / 2;
+          bot.x += Math.sign(tx - bot.x) * Math.min(4.8, Math.abs(tx - bot.x));
+          if (now - this.lastSync > 40) {
+            this.lastSync = now;
+            this.api.syncMove({ type: 'pos', x: Math.round(bot.x) });
+          }
+        }
       }
 
       const canSim = !this.isOnline || this.mySlot === 0;
@@ -162,9 +184,10 @@ window.GameModules.carrom = {
           if (this.eagle.x < 24 || this.eagle.x > 331) this.eagle.vx *= -1;
         }
 
-        if (this.isBot) {
-          const bot = this.chicks.at(1);
-          const botSafe = this.scores.at(1) < 1200;
+        if (this.isBot || (this.isOnline && window.onlineAutoBot && this.mySlot === 0)) {
+          const botIdx = this.isBot ? 1 : 0;
+          const bot = this.chicks.at(botIdx);
+          const botSafe = this.isBot && this.scores.at(1) < 1200;
           if (bot.alive) {
             const safePlats = this.plats.filter((p) => !p.broken && p.type !== 'blocker');
             let targetPl = null;
@@ -178,7 +201,7 @@ window.GameModules.carrom = {
             }
             if (targetPl) {
               const tx = targetPl.x + targetPl.w / 2;
-              const botSpd = botSafe ? 5.4 : 2.9;
+              const botSpd = botSafe ? 5.4 : 3.2;
               bot.x += Math.sign(tx - bot.x) * Math.min(botSpd, Math.abs(tx - bot.x));
             }
             if (botSafe && bot.y > 440) {
@@ -187,7 +210,6 @@ window.GameModules.carrom = {
             }
           }
         }
-
         const activeIndices = new Array();
         if (this.isPass2P) {
           activeIndices.push(this.p2Turn);
@@ -304,16 +326,16 @@ window.GameModules.carrom = {
             return this.api.onWin(`🐥 P1 (মোট দূরত্ব: ${this.scores.at(0)}m!)`);
           }
         } else {
-          if (!p0.alive || !p1.alive) {
+          if (!p0.alive && !p1.alive) {
             const resTxt = `🐥 P1: ${this.scores.at(0)}m | 🐓 P2: ${this.scores.at(1)}m`;
             Core.toast(`🏁 রাউন্ড শেষ! (${resTxt}) • নতুন রাউন্ড...`);
             this.setupSky(true);
           }
         }
 
-        if (this.isOnline && now - this.lastSync > 45) {
+        if (this.isOnline && now - this.lastSync > 35) {
           this.lastSync = now;
-          this.api.syncMove({ type: 'sync', scores: this.scores, plats: this.plats, c0: p0 });
+          this.api.syncMove({ type: 'sync', scores: this.scores, plats: this.plats, c0: p0, c1: p1, eagle: this.eagle });
         }
       }
     }
