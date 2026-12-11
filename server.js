@@ -10,7 +10,7 @@ const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*' },
   transports: new Array('websocket', 'polling'),
-  pingInterval: 10000,
+  pingInterval: 8000,
   pingTimeout: 5000
 });
 
