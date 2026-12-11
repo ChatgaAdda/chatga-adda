@@ -10,26 +10,29 @@ window.GameModules.towerstack = {
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.turn = 0;
     this.scores = new Array(0, 0);
+    this.lastSync = 0;
+
     api.stage.innerHTML = `<canvas id="tsCanvas" width="320" height="420" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     if (this.isOnline) {
       const cls = this.mySlot === 0 ? 'btn-emerald' : 'btn-royal';
       const lbl = this.mySlot === 0 ? '🔵 P1 (You) • DROP 🏗️' : '🔴 P2 (You) • DROP 🏗️';
-      api.controls.innerHTML = `<button class="${cls}" style="width:100%; height:54px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff;" onpointerdown="GameModules.towerstack.dropBlock(${this.mySlot})">${lbl}</button>`;
+      api.controls.innerHTML = `<button class="${cls}" style="width:100%; height:56px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff;" onpointerdown="GameModules.towerstack.dropBlock(${this.mySlot})">${lbl}</button>`;
     } else if (api.mode === 'offline_p2') {
       api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
-          '<button class="btn-emerald" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.towerstack.dropBlock(0)">🔵 P1 DROP 🏗️</button>' +
-          '<button class="btn-royal" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.towerstack.dropBlock(1)">🔴 P2 DROP 🏗️</button>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">' +
+          '<button class="btn-emerald" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.towerstack.dropBlock(0)">🔵 P1 DROP 🏗️</button>' +
+          '<button class="btn-royal" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.towerstack.dropBlock(1)">🔴 P2 DROP 🏗️</button>' +
         '</div>';
     } else {
-      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:54px; margin:0; font-size:17px;" onpointerdown="GameModules.towerstack.dropBlock(0)">🏗️ TAP TO DROP BLOCK</button>`;
+      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:56px; margin:0; font-size:17px;" onpointerdown="GameModules.towerstack.dropBlock(0)">🏗️ TAP TO DROP BLOCK</button>`;
     }
+
     this.canvas = document.getElementById('tsCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.particles = new Array();
     this.canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      this.dropBlock(api.mode === 'offline_p2' ? this.turn : this.mySlot);
+      this.dropBlock(api.mode === 'offline_p2' ? this.turn : (this.isOnline ? this.mySlot : 0));
     });
     this.setupTower();
     this.raf = requestAnimationFrame(() => this.loop());
@@ -63,8 +66,14 @@ window.GameModules.towerstack = {
     if (ovW <= 3) {
       SFX.capture();
       if (!this.is2P && !this.isBot) { Core.toast('💥 ব্লক পড়ে গেছে! রিস্টার্ট...'); this.scores.splice(0, 1, 0); this.setupTower(); }
-      else if (this.isOnline) { Core.toast('💥 নতুন টাওয়ার শুরু...'); this.setupTower(); if (!fromRemote) this.api.syncMove({ type: 'reset' }); }
-      else { cancelAnimationFrame(this.raf); return this.api.onWin(slot === 0 ? (this.isBot ? 'Bot AI' : '🔴 P2 Champion!') : (this.isBot ? 'You (Tower Master!)' : '🔵 P1 Champion!')); }
+      else if (this.isOnline) {
+        Core.toast('💥 নতুন টাওয়ার শুরু...');
+        this.setupTower();
+        if (!fromRemote) this.api.syncMove({ type: 'reset' });
+      } else {
+        cancelAnimationFrame(this.raf);
+        return this.api.onWin(slot === 0 ? (this.isBot ? 'Bot AI' : '🔴 P2 Champion!') : (this.isBot ? 'You (Tower Master!)' : '🔵 P1 Champion!'));
+      }
       return;
     }
     const diff = Math.abs(m.x - top.x);
@@ -87,11 +96,25 @@ window.GameModules.towerstack = {
   },
   onRemoteState(st) {
     if (!st) return;
-    if (st.type === 'drop' && typeof st.x === 'number') { if (this.mover) this.mover.x = st.x; this.dropBlock(st.slot, true); }
-    else if (st.type === 'reset') this.setupTower();
+    if (st.type === 'drop' && typeof st.x === 'number') {
+      if (this.mover) this.mover.x = st.x;
+      this.dropBlock(st.slot, true);
+    } else if (st.type === 'reset') {
+      this.setupTower();
+    } else if (st.type === 'sync' && this.mySlot === 1 && this.mover) {
+      if (Math.abs(this.mover.x - st.mx) > 12) {
+        this.mover.x = st.mx;
+        this.mover.vx = st.mvx;
+      }
+    }
   },
   updateHUD() {
-    if (this.is2P) {
+    if (this.isOnline) {
+      const isMe = this.turn === this.mySlot;
+      const lbl = isMe ? (this.mySlot === 0 ? 'Your Turn (🔵 P1)' : 'Your Turn (🔴 P2)') : 'Opponent Turn...';
+      this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+    } else if (this.is2P) {
       this.api.setTurn(this.turn === 0 ? '🔵 P1 Turn' : '🔴 P2 Turn', this.turn === 0 ? '#059669' : '#2563eb');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else if (this.isBot) {
@@ -104,16 +127,25 @@ window.GameModules.towerstack = {
   },
   loop() {
     if (!this.canvas) return;
+    const now = performance.now();
     if (!window.isGamePaused) {
       this.cameraY += (this.targetCameraY - this.cameraY) * 0.12;
       if (this.mover) {
         this.mover.x += this.mover.vx;
         if (this.mover.x < 10) { this.mover.x = 10; this.mover.vx = Math.abs(this.mover.vx); }
         if (this.mover.x + this.mover.w > 310) { this.mover.x = 310 - this.mover.w; this.mover.vx = -Math.abs(this.mover.vx); }
-        // Smart Bot Auto-Drop when aligned with top block
+
         if (this.isBot && this.turn === 1) {
           const top = this.blocks.at(this.blocks.length - 1);
           if (Math.abs(this.mover.x - top.x) <= 6) this.dropBlock(1, true);
+        } else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) {
+          const top = this.blocks.at(this.blocks.length - 1);
+          if (Math.abs(this.mover.x - top.x) <= 6) this.dropBlock(this.mySlot, false);
+        }
+
+        if (this.isOnline && this.mySlot === 0 && now - this.lastSync > 80) {
+          this.lastSync = now;
+          this.api.syncMove({ type: 'sync', mx: Number(this.mover.x.toFixed(1)), mvx: this.mover.vx });
         }
       }
     }
