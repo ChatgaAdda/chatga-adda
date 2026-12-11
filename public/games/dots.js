@@ -7,7 +7,7 @@ window.GameModules.dots = {
     this.isPass2P = api.mode === 'offline_p2';
     this.isBot = api.mode === 'offline_bot';
     this.mySlot = api.mySlot || 0;
-    this.p2Turn = 0; // 0 = সৈকত (Bangladesh), 1 = বিজয়
+    this.p2Turn = 0;
     this.p2Names = new Array('সৈকত', 'বিজয়');
     this.scores = new Array(0, 0);
     this.lastSync = 0;
@@ -59,6 +59,8 @@ window.GameModules.dots = {
       { lane: 1, x: 177.5, jumpZ: 0, vz: 0, slideT: 0, ropeT: 0, coins: 0, dist: 0, col: '#38bdf8', flag: 'IN' }
     );
     if (this.isOnline || this.isBot) {
+      this.runners.at(0).lane = 0;
+      this.runners.at(0).x = 97;
       this.runners.at(1).lane = 2;
       this.runners.at(1).x = 258;
     }
@@ -114,7 +116,7 @@ window.GameModules.dots = {
     const mm = String(Math.floor(this.timeLeft / 60)).padStart(2, '0');
     const ss = String(this.timeLeft % 60).padStart(2, '0');
     if (this.isOnline) {
-      this.api.setTurn('🇧🇩 vs 🇮🇳 Online Run', '#991b1b');
+      this.api.setTurn(this.mySlot === 0 ? '🇧🇩 You (P1) vs 🇮🇳 P2' : '🇮🇳 You (P2) vs 🇧🇩 P1', '#991b1b');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🇧🇩 P1: ${this.scores.at(0)} | 🇮🇳 P2: ${this.scores.at(1)}`);
     } else if (this.isPass2P) {
       const flag = this.p2Turn === 0 ? '🇧🇩' : '🇮🇳';
@@ -139,7 +141,15 @@ window.GameModules.dots = {
       if (Array.isArray(st.scores)) this.scores = st.scores;
       if (Array.isArray(st.obstacles)) this.obstacles = st.obstacles;
       if (Array.isArray(st.coins)) this.coins = st.coins;
-      if (typeof st.r0Lane === 'number') this.runners.at(0).lane = st.r0Lane;
+      if (st.r0) {
+        this.runners.at(0).lane = st.r0.lane;
+        this.runners.at(0).jumpZ = st.r0.jumpZ;
+        this.runners.at(0).slideT = st.r0.slideT;
+        this.runners.at(0).ropeT = st.r0.ropeT;
+      }
+      if (st.r1 && st.r1.ropeT > 0) {
+        this.runners.at(1).ropeT = st.r1.ropeT;
+      }
       this.updateHUD();
     }
   },
@@ -204,6 +214,17 @@ window.GameModules.dots = {
         }
       });
 
+      if (this.isBot || (this.isOnline && window.onlineAutoBot)) {
+        const botSlot = this.isBot ? 1 : this.mySlot;
+        const bot = this.runners.at(botSlot);
+        const ob = this.obstacles.find((o) => o.lane === bot.lane && o.z > 0.62 && o.z < 0.85);
+        if (ob) {
+          if (ob.kind === 'rock' || ob.kind === 'rope_river') this.jump(botSlot, false);
+          else if (ob.kind === 'tree') this.slide(botSlot, false);
+          else this.shoot(botSlot, false);
+        }
+      }
+
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
         if (this.tick % 34 === 0) {
@@ -214,16 +235,6 @@ window.GameModules.dots = {
         }
         if (this.tick % 20 === 0) {
           this.coins.push({ lane: Math.floor(Math.random() * 3), z: 0.05 });
-        }
-
-        if (this.isBot) {
-          const bot = this.runners.at(1);
-          const ob = this.obstacles.find((o) => o.lane === bot.lane && o.z > 0.62 && o.z < 0.85);
-          if (ob) {
-            if (ob.kind === 'rock' || ob.kind === 'rope_river') this.jump(1, true);
-            else if (ob.kind === 'tree') this.slide(1, true);
-            else this.shoot(1, true);
-          }
         }
 
         for (let b = this.bullets.length - 1; b >= 0; b--) {
@@ -316,9 +327,17 @@ window.GameModules.dots = {
           return this.api.onWin('🇧🇩 চট্টগ্রাম মিশন সম্পন্ন!');
         }
         this.updateHUD();
-        if (this.isOnline && now - this.lastSync > 45) {
+        if (this.isOnline && now - this.lastSync > 40) {
           this.lastSync = now;
-          this.api.syncMove({ type: 'sync', scores: this.scores, r0Lane: this.runners.at(0).lane, obstacles: this.obstacles, coins: this.coins });
+          const r0 = this.runners.at(0), r1 = this.runners.at(1);
+          this.api.syncMove({
+            type: 'sync',
+            scores: this.scores,
+            r0: { lane: r0.lane, jumpZ: Math.round(r0.jumpZ), slideT: r0.slideT, ropeT: r0.ropeT },
+            r1: { ropeT: r1.ropeT },
+            obstacles: this.obstacles,
+            coins: this.coins
+          });
         }
       }
     }
@@ -330,7 +349,6 @@ window.GameModules.dots = {
     ctx.fillStyle = '#065f46';
     ctx.beginPath(); ctx.moveTo(0, 125); ctx.lineTo(120, 66); ctx.lineTo(235, 66); ctx.lineTo(355, 125); ctx.fill();
 
-    // বামপাশে মন্দির ও ডানপাশে মশাল হাতে বিজয় ভাস্কর্য
     ctx.fillStyle = '#b45309';
     ctx.beginPath(); ctx.moveTo(14, 125); ctx.lineTo(52, 42); ctx.lineTo(90, 125); ctx.fill();
     ctx.fillStyle = '#fde047'; ctx.fillRect(49, 30, 6, 14);
@@ -428,18 +446,15 @@ window.GameModules.dots = {
         ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(0, -105); ctx.stroke();
       }
 
-      // পিঠে বন্দুক
       ctx.save(); ctx.rotate(-0.45);
       ctx.fillStyle = '#1e293b'; ctx.fillRect(-22, -26, 8, 34);
       ctx.fillStyle = '#94a3b8'; ctx.fillRect(-20, -34, 4, 10);
       ctx.restore();
 
-      // অবতার শরীর ও মাথা
       ctx.fillStyle = r.col; ctx.beginPath(); ctx.roundRect(-13, -18, 26, 26, 7); ctx.fill();
       ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(0, -28, 10, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#064e3b'; ctx.fillRect(-10, -35, 20, 6);
 
-      // ডান হাতে পতাকা (P1: বাংলাদেশ 🇧🇩 | Bot/P2: ভারত 🇮🇳)
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(14, -6); ctx.lineTo(24, -48); ctx.stroke();
       const wave = Math.sin(this.tick * 0.25) * 2;
@@ -459,6 +474,9 @@ window.GameModules.dots = {
 
     if (this.isPass2P) {
       drawRunner(this.runners.at(this.p2Turn), 462);
+    } else if (this.isOnline && this.mySlot === 1) {
+      drawRunner(this.runners.at(0), 410);
+      drawRunner(this.runners.at(1), 462);
     } else {
       if (this.isOnline || this.isBot) drawRunner(this.runners.at(1), 410);
       drawRunner(this.runners.at(0), 462);
