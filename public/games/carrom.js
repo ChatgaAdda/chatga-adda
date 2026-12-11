@@ -57,31 +57,41 @@ window.GameModules.carrom = {
   makeRow(py, rowNum) {
     const rnd = Math.random();
     let tp = 'solid';
-    if (rowNum > 2) {
-      if (rnd < 0.22) tp = 'blocker';      // লাল বিপদ সিঁড়ি
-      else if (rnd < 0.44) tp = 'fragile'; // সাদা ভঙ্গুর মেঘ
-      else if (rnd < 0.62) tp = 'spring';  // হলুদ স্প্রিং প্যাড
-      else if (rnd < 0.78) tp = 'move';    // নীল চলমান সিঁড়ি
+    // লাল সিঁড়ি মাত্র ১২% এবং পরপর কখনোই আসবে না
+    if (rowNum > 3 && this.lastRowType !== 'blocker') {
+      if (rnd < 0.12) tp = 'blocker';
+      else if (rnd < 0.32) tp = 'fragile';
+      else if (rnd < 0.52) tp = 'spring';
+      else if (rnd < 0.72) tp = 'move';
+    } else if (rowNum > 1) {
+      if (rnd < 0.25) tp = 'spring';
+      else if (rnd < 0.50) tp = 'move';
     }
-    const px = 22 + Math.random() * 214;
-    this.plats.push({
-      x: px, y: py, w: 72, h: 13,
-      vx: tp === 'move' ? (1.5 + this.level * 0.08) : 0,
-      type: tp, broken: false,
-      hasEgg: (tp === 'solid' || tp === 'move') && Math.random() < 0.35
-    });
-    // লাল সিঁড়ি থাকলে পাশে ওঠার জন্য নিরাপদ সবুজ সিঁড়ি থাকবে
+    this.lastRowType = tp;
+
     if (tp === 'blocker') {
-      const safeX = px > 145 ? (22 + Math.random() * 65) : (175 + Math.random() * 65);
-      this.plats.push({ x: safeX, y: py - 10, w: 72, h: 13, vx: 0, type: 'solid', broken: false, hasEgg: false });
+      // লাল সিঁড়িটি একপাশে বসবে এবং বিপরীত পাশে যথেষ্ট ফাঁকা জায়গা রেখে ওভারল্যাপ ছাড়া সবুজ সিঁড়ি বসবে
+      const redLeft = Math.random() < 0.5;
+      const redX = redLeft ? 20 : 236;
+      const greenX = redLeft ? (145 + Math.random() * 85) : (25 + Math.random() * 85);
+      this.plats.push({ x: redX, y: py, w: 72, h: 13, vx: 0, type: 'blocker', broken: false, hasEgg: false });
+      this.plats.push({ x: greenX, y: py - 4, w: 74, h: 13, vx: 0, type: 'solid', broken: false, hasEgg: Math.random() < 0.4 });
+    } else {
+      const px = 22 + Math.random() * 212;
+      this.plats.push({
+        x: px, y: py, w: 74, h: 13,
+        vx: tp === 'move' ? (1.4 + this.level * 0.08) : 0,
+        type: tp, broken: false,
+        hasEgg: (tp === 'solid' || tp === 'move') && Math.random() < 0.35
+      });
     }
   },
   setupLevel(lvl) {
     this.level = Math.min(15, Math.max(1, lvl));
     this.rowNum = 0;
-    this.tick = 0;
-    this.timeLeft = 120; // প্রতিটি লেভেল ২ মিনিটের (120 সেকেন্ড)
-    this.targetHeight = 360 + this.level * 65;
+    this.lastRowType = 'solid';
+    // সম্পূর্ণ মিটার ভিত্তিক টার্গেট: Level 1 = 300m, প্রতি লেভেলে +120m করে বাড়বে
+    this.targetHeight = 180 + this.level * 120;
     this.chicks = new Array(
       { x: 115, y: 340, vy: -9.8, alive: true, worldY: 340, minWorldY: 340, bonus: 0, icon: '🐥' },
       { x: 215, y: 340, vy: -9.8, alive: true, worldY: 340, minWorldY: 340, bonus: 0, icon: '🐓' }
@@ -95,20 +105,18 @@ window.GameModules.carrom = {
     this.updateHUD();
   },
   updateHUD() {
-    const mm = String(Math.floor(this.timeLeft / 60)).padStart(2, '0');
-    const ss = String(this.timeLeft % 60).padStart(2, '0');
     if (this.isOnline) {
       this.api.setTurn('Online Sky Race', '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}m | 🐓 ${this.scores.at(1)}m`);
     } else if (this.is2P) {
-      this.api.setTurn(`⏱ ${mm}:${ss}`, '#d97706');
+      this.api.setTurn(`Goal: ${this.targetHeight}m`, '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}m | 🐓 ${this.scores.at(1)}m`);
     } else if (this.isBot) {
       const botTxt = this.chicks.at(1).alive ? `${this.scores.at(1)}m` : 'Out';
-      this.api.setTurn(`Lvl ${this.level}/15 • ⏱${mm}:${ss}`, '#d97706');
+      this.api.setTurn(`Lvl ${this.level}/15 • Goal ${this.targetHeight}m`, '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🐥 ${this.scores.at(0)}/${this.targetHeight}m • 🤖 ${botTxt}`);
     } else {
-      this.api.setTurn(`Lvl ${this.level}/15 • ⏱${mm}:${ss}`, '#d97706');
+      this.api.setTurn(`Lvl ${this.level}/15 • Goal ${this.targetHeight}m`, '#d97706');
       this.api.updateScore(this.scores.at(0), 0, `Height: ${this.scores.at(0)}/${this.targetHeight}m`);
     }
   },
@@ -126,7 +134,7 @@ window.GameModules.carrom = {
     SFX.win();
     if (this.level < 15) {
       this.api.unlockLevel(this.level + 1);
-      Core.toast(`🎉 Level ${this.level} Cleared! পরের লেভেলে বট আবার আসছে...`);
+      Core.toast(`🎉 Level ${this.level} (${this.targetHeight}m) Cleared!`);
       this.setupLevel(this.level + 1);
     } else {
       cancelAnimationFrame(this.raf);
@@ -137,7 +145,6 @@ window.GameModules.carrom = {
     if (!this.canvas) return;
     const now = performance.now();
     if (!window.isGamePaused) {
-      this.tick++;
       const slot = this.isOnline ? this.mySlot : 0;
       const myC = this.chicks.at(slot);
       if (this.keys.l) myC.x = Math.max(20, myC.x - 5.0);
@@ -149,18 +156,6 @@ window.GameModules.carrom = {
 
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
-        // প্রতি সেকেন্ডে ২ মিনিট টাইমার আপডেট
-        if (!this.isOnline && this.tick % 60 === 0) {
-          this.timeLeft--;
-          if (this.timeLeft <= 0) {
-            if (this.is2P) {
-              cancelAnimationFrame(this.raf);
-              return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? '🐥 P1 (Winner!)' : '🐓 P2 (Winner!)');
-            }
-            if (this.chicks.at(0).alive) return this.advanceLevel();
-          }
-        }
-
         this.plats.forEach((p) => {
           if (p.vx) { p.x += p.vx; if (p.x < 10 || p.x + p.w > 320) p.vx *= -1; }
         });
@@ -169,9 +164,10 @@ window.GameModules.carrom = {
           if (this.eagle.x < 24 || this.eagle.x > 306) this.eagle.vx *= -1;
         }
 
-        // স্মার্ট বট AI: প্রথম ১:৩০ মিনিট (timeLeft > 30) নিখুঁতভাবে খেলবে
+        // স্মার্ট বট AI: বটের উচ্চতা 450m হওয়া পর্যন্ত নিখুঁতভাবে খেলবে
         if (this.isBot) {
           const bot = this.chicks.at(1);
+          const botSafe = this.scores.at(1) < 450;
           if (bot.alive) {
             const safePlats = this.plats.filter((p) => !p.broken && p.type !== 'blocker');
             let targetPl = null;
@@ -185,11 +181,10 @@ window.GameModules.carrom = {
             }
             if (targetPl) {
               const tx = targetPl.x + targetPl.w / 2;
-              const botSpd = this.timeLeft > 30 ? 5.2 : 2.6;
+              const botSpd = botSafe ? 5.2 : 2.7;
               bot.x += Math.sign(tx - bot.x) * Math.min(botSpd, Math.abs(tx - bot.x));
             }
-            // বট যদি নিচে পড়ে যাওয়ার উপক্রম হয় এবং ১:৩০ মিনিটের ভেতরে থাকে তবে সেফটি রিকভারি পাবে
-            if (this.timeLeft > 30 && bot.y > 392) {
+            if (botSafe && bot.y > 392) {
               const rescue = safePlats.sort((a, b) => b.y - a.y).at(0);
               if (rescue) { bot.x = rescue.x + rescue.w / 2; bot.y = rescue.y - 14; bot.vy = -10.2; }
             }
@@ -205,12 +200,13 @@ window.GameModules.carrom = {
           c.y += c.vy;
           c.worldY += c.vy;
           if (c.worldY < c.minWorldY) c.minWorldY = c.worldY;
+          const botProtected = this.isBot && i === 1 && this.scores.at(1) < 450;
 
           if (this.eagle && Math.hypot(c.x - this.eagle.x, c.y - this.eagle.y) < 20) {
             if (c.vy > 0 && prevY < this.eagle.y) {
               c.vy = -12.5; c.bonus += 80; SFX.goal();
               this.eagle.y = -320;
-            } else if (!(this.isBot && i === 1 && this.timeLeft > 30)) {
+            } else if (!botProtected) {
               c.alive = false; SFX.capture();
             }
           }
@@ -228,7 +224,7 @@ window.GameModules.carrom = {
             }
             if (c.vy > 0 && prevY + 13 <= p.y + 5 && c.y + 13 >= p.y) {
               if (p.type === 'blocker') {
-                if (!(this.isBot && i === 1 && this.timeLeft > 30)) { c.alive = false; SFX.capture(); }
+                if (!botProtected) { c.alive = false; SFX.capture(); }
               } else if (p.type === 'spring') { c.y = p.y - 13; c.vy = -14.2; SFX.goal(); }
               else if (p.type === 'fragile') { c.y = p.y - 13; c.vy = -9.6; p.broken = true; SFX.click(); }
               else { c.y = p.y - 13; c.vy = -9.8; SFX.move(); }
@@ -266,7 +262,7 @@ window.GameModules.carrom = {
           }
         }
 
-        // বট মোড ও সোলো মোডের ফাইনাল উইন/লস লজিক
+        // বট মোড, সোলো ও 2P মোডের মিটার-ভিত্তিক ফাইনাল রুল
         if (this.isBot) {
           if (!p0.alive) {
             SFX.capture(); cancelAnimationFrame(this.raf);
@@ -279,11 +275,17 @@ window.GameModules.carrom = {
             this.scores.splice(0, 1, 0);
             this.setupLevel(this.level);
           } else if (this.scores.at(0) >= this.targetHeight) return this.advanceLevel();
-        } else if (!p0.alive && !p1.alive) {
-          if (this.isOnline) { Core.toast('🐥 নতুন রাউন্ড শুরু হচ্ছে...'); this.setupLevel(this.level); }
-          else {
+        } else {
+          if (!this.isOnline && (this.scores.at(0) >= this.targetHeight || this.scores.at(1) >= this.targetHeight)) {
             SFX.win(); cancelAnimationFrame(this.raf);
             return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? '🐥 P1 (Winner!)' : '🐓 P2 (Winner!)');
+          }
+          if (!p0.alive && !p1.alive) {
+            if (this.isOnline) { Core.toast('🐥 নতুন রাউন্ড শুরু হচ্ছে...'); this.setupLevel(this.level); }
+            else {
+              SFX.win(); cancelAnimationFrame(this.raf);
+              return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? '🐥 P1 (Winner!)' : '🐓 P2 (Winner!)');
+            }
           }
         }
 
