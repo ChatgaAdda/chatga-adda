@@ -93,17 +93,17 @@ window.GameModules.carrom = {
       this.scores.splice(this.p2Turn, 1, 0);
     }
     this.chicks = new Array(
-      { x: 177.5, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐥' },
-      { x: 177.5, y: 385, vy: -10.2, alive: true, worldY: 385, minWorldY: 385, bonus: 0, icon: '🐓' }
+      { x: 177.5, y: 360, vy: -10.5, alive: true, worldY: 360, minWorldY: 360, bonus: 0, icon: '🐥' },
+      { x: 177.5, y: 360, vy: -10.5, alive: true, worldY: 360, minWorldY: 360, bonus: 0, icon: '🐓' }
     );
     if (this.isOnline || this.isBot) {
       this.chicks.at(0).x = 115;
       this.chicks.at(1).x = 240;
     }
-    this.plats = new Array({ x: 55, y: 428, w: 245, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false });
+    this.plats = new Array({ x: 35, y: 415, w: 285, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false });
     for (let i = 1; i <= 10; i++) {
       this.rowNum++;
-      this.makeRow(428 - i * 56, this.rowNum);
+      this.makeRow(415 - i * 54, this.rowNum);
     }
     this.eagle = { x: 45, y: -260, vx: 1.9 };
     this.updateHUD();
