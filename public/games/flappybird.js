@@ -4,6 +4,7 @@ window.GameModules.flappybird = {
   init(api) {
     this.api = api;
     this.isOnline = api.mode === 'online';
+    this.isBot = api.mode === 'offline_bot';
     this.is2P = api.mode === 'offline_p2' || this.isOnline;
     this.mySlot = api.mySlot || 0;
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
@@ -14,15 +15,15 @@ window.GameModules.flappybird = {
     if (this.isOnline) {
       const btnCls = this.mySlot === 0 ? 'btn-emerald' : 'btn-royal';
       const btnLbl = this.mySlot === 0 ? '🔵 P1 (You) • FLAP 🕊️' : '🔴 P2 (You) • FLAP 🦅';
-      api.controls.innerHTML = `<button class="${btnCls}" style="width:100%; height:54px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappybird.flap(${this.mySlot})">${btnLbl}</button>`;
+      api.controls.innerHTML = `<button class="${btnCls}" style="width:100%; height:56px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappybird.flap(${this.mySlot})">${btnLbl}</button>`;
     } else if (api.mode === 'offline_p2') {
       api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
-          '<button class="btn-emerald" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappybird.flap(0)">🔵 P1 FLAP 🕊️</button>' +
-          '<button class="btn-royal" style="height:54px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappybird.flap(1)">🔴 P2 FLAP 🦅</button>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">' +
+          '<button class="btn-emerald" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappybird.flap(0)">🔵 P1 FLAP 🕊️</button>' +
+          '<button class="btn-royal" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappybird.flap(1)">🔴 P2 FLAP 🦅</button>' +
         '</div>';
     } else {
-      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:54px; margin:0; font-size:17px;" onpointerdown="GameModules.flappybird.flap(0)">🕊️ TAP TO FLAP</button>`;
+      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:56px; margin:0; font-size:17px;" onpointerdown="GameModules.flappybird.flap(0)">🕊️ TAP TO FLAP</button>`;
     }
 
     this.canvas = document.getElementById('fbCanvas');
@@ -36,7 +37,7 @@ window.GameModules.flappybird = {
         const x = (e.clientX - r.left) * (330 / r.width);
         this.flap(x < 165 ? 0 : 1);
       } else {
-        this.flap(this.mySlot);
+        this.flap(this.isOnline ? this.mySlot : 0);
       }
     });
 
@@ -81,20 +82,23 @@ window.GameModules.flappybird = {
   },
   updateHUD() {
     if (this.isOnline) {
-      this.api.setTurn('Online Sky Race', '#059669');
+      this.api.setTurn(this.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)', '#059669');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else if (this.api.mode === 'offline_p2') {
       this.api.setTurn('1v1 Sky Race', '#059669');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+    } else if (this.isBot) {
+      this.api.setTurn('Sky Race vs Bot', '#059669');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🕊️ You: ${this.scores.at(0)} | 🤖 Bot: ${this.scores.at(1)}`);
     } else {
       this.api.setTurn(`Sky ${this.level}/12`, '#059669');
       this.api.updateScore(this.scores.at(0), 0, `Pipes: ${this.scores.at(0)}/${this.targetPipes}`);
     }
   },
-
   onRemoteState(st) {
     if (!st) return;
     if (st.type === 'flap' && this.mySlot === 0) {
+      if (typeof st.y === 'number') this.birds.at(1).y = st.y;
       this.flap(st.slot, true);
     } else if (st.type === 'sync' && this.mySlot === 1) {
       if (Array.isArray(st.scores)) this.scores = st.scores;
@@ -103,8 +107,12 @@ window.GameModules.flappybird = {
         st.birds.forEach((bData, i) => {
           const b = this.birds.at(i);
           if (b) {
-            b.y = bData.y;
-            b.vy = bData.vy;
+            if (i === 0) {
+              b.y = bData.y;
+              b.vy = bData.vy;
+            } else if (Math.abs(b.y - bData.y) > 26) {
+              b.y = bData.y;
+            }
             b.alive = bData.alive;
           }
         });
@@ -125,6 +133,15 @@ window.GameModules.flappybird = {
         }
       }
 
+      if (this.isBot) {
+        const botB = this.birds.at(1);
+        const nextPipe = this.pipes.find((p) => p.x + p.w > botB.x - 10);
+        const safeY = nextPipe ? (nextPipe.topH + this.gapSize * 0.62) : 215;
+        if (botB && botB.alive && botB.y > safeY && botB.vy > -1.5) {
+          this.flap(1, true);
+        }
+      }
+
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
         this.spawnTick++;
@@ -140,7 +157,7 @@ window.GameModules.flappybird = {
           }
         }
 
-        const activeCount = this.is2P ? 2 : 1;
+        const activeCount = (this.is2P || this.isBot) ? 2 : 1;
         for (let i = 0; i < activeCount; i++) {
           const b = this.birds.at(i);
           if (!b.alive) continue;
@@ -171,8 +188,7 @@ window.GameModules.flappybird = {
             }
           }
         }
-
-        if (!this.is2P) {
+        if (!this.is2P && !this.isBot) {
           const p1 = this.birds.at(0);
           if (!p1.alive) {
             Core.toast('💥 পাইপে ধাক্কা লেগেছে! আবার শুরু হচ্ছে...');
@@ -189,6 +205,15 @@ window.GameModules.flappybird = {
               cancelAnimationFrame(this.raf);
               return this.api.onWin('P1 (Sky Ace - 12 Stages!)');
             }
+          }
+        } else if (this.isBot) {
+          const b0 = this.birds.at(0);
+          const b1 = this.birds.at(1);
+          if (!b0.alive && !b1.alive) {
+            SFX.win();
+            cancelAnimationFrame(this.raf);
+            const winTxt = this.scores.at(0) >= this.scores.at(1) ? '🔵 You (Sky Champion!)' : '🤖 Smart Bot';
+            return this.api.onWin(winTxt);
           }
         } else {
           const b0 = this.birds.at(0);
@@ -207,7 +232,7 @@ window.GameModules.flappybird = {
           }
         }
 
-        if (this.isOnline && now - this.lastSync > 55) {
+        if (this.isOnline && now - this.lastSync > 40) {
           this.lastSync = now;
           this.api.syncMove({
             type: 'sync',
@@ -225,6 +250,14 @@ window.GameModules.flappybird = {
             }))
           });
         }
+      } else {
+        this.pipes.forEach((p) => { p.x -= this.pipeSpeed; });
+        const b1 = this.birds.at(1);
+        if (b1 && b1.alive) {
+          b1.vy += 0.28;
+          b1.y += b1.vy;
+          if (b1.y < 14) { b1.y = 14; b1.vy = 0; }
+        }
       }
     }
 
@@ -235,7 +268,6 @@ window.GameModules.flappybird = {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 330, 430);
 
-    // Pipes
     this.pipes.forEach((p) => {
       ctx.fillStyle = '#16a34a';
       ctx.fillRect(p.x, 0, p.w, p.topH);
@@ -247,12 +279,10 @@ window.GameModules.flappybird = {
       ctx.strokeRect(p.x, p.topH + this.gapSize, p.w, 430 - (p.topH + this.gapSize));
     });
 
-    // Ground Strip
     ctx.fillStyle = '#78350f';
     ctx.fillRect(0, 418, 330, 12);
 
-    // Birds
-    const drawCount = this.is2P ? 2 : 1;
+    const drawCount = (this.is2P || this.isBot) ? 2 : 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let i = 0; i < drawCount; i++) {
