@@ -702,15 +702,6 @@ const Core = {
     this.peers = {};
     this.voiceIceQueues = {};
   },
-  getGameIceServers() {
-    return [
-      { urls: 'stun:stun.relay.metered.ca:80' },
-      { urls: 'turn:standard.relay.metered.ca:80', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
-      { urls: 'turn:standard.relay.metered.ca:80?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
-      { urls: 'turn:standard.relay.metered.ca:443', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
-      { urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' }
-    ];
-  },
 
   setupGameDataChannel(key, dc) {
     dc.binaryType = 'arraybuffer';
