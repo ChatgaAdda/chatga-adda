@@ -10,6 +10,9 @@ window.GameModules.hockey = {
     this.lastSync = 0;
     this.lastPadSend = 0;
     this.lastLocalHit = 0;
+    this.lastSeq = 0;
+    this.lastFrameTime = performance.now();
+    this.activePointerId = null;
 
     api.stage.innerHTML = `<canvas id="nhCanvas" width="320" height="430" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800;">🏒 আঙুল দিয়ে স্ট্রাইকার সরিয়ে ১০ গোল করুন!</div>';
@@ -27,52 +30,84 @@ window.GameModules.hockey = {
     this.botPatrolDir = 1;
     this.resetPuck(0);
 
-    const getSlot = () => (this.isOnline ? (typeof Core !== 'undefined' ? Core.mySlot : (this.api.mySlot || 0)) : 0);
-
-    const handleTouch = (e) => {
-      e.preventDefault();
-      if (window.isGamePaused) return;
+    const applyClientPoint = (clientX, clientY) => {
+      if (window.isGamePaused || !this.canvas) return;
       const rect = this.canvas.getBoundingClientRect();
-      const touches = e.touches ? Array.from(e.touches) : new Array(e);
-      const mySlot = getSlot();
+      if (!rect.width || !rect.height) return;
+      const rawX = (clientX - rect.left) * (320 / rect.width);
+      const rawY = (clientY - rect.top) * (430 / rect.height);
+      const mySlot = this.getMySlot();
 
-      touches.forEach((t) => {
-        const rawX = (t.clientX - rect.left) * (320 / rect.width);
-        const rawY = (t.clientY - rect.top) * (430 / rect.height);
+      if (api.mode === 'offline_p2') {
+        const idx = rawY > 215 ? 0 : 1;
+        const p = this.paddles.at(idx);
+        const nx = Math.max(32, Math.min(288, rawX));
+        const ny = idx === 0 ? Math.max(242, Math.min(400, rawY)) : Math.max(30, Math.min(188, rawY));
+        p.vx = nx - p.x; p.vy = ny - p.y; p.x = nx; p.y = ny; p.tx = nx; p.ty = ny;
+      } else {
+        const p = this.paddles.at(mySlot);
+        const worldX = mySlot === 1 ? (320 - rawX) : rawX;
+        const worldY = mySlot === 1 ? (430 - rawY) : rawY;
+        const nx = Math.max(32, Math.min(288, worldX));
+        const ny = mySlot === 0 ? Math.max(242, Math.min(400, worldY)) : Math.max(30, Math.min(188, worldY));
+        p.vx = nx - p.x; p.vy = ny - p.y; p.x = nx; p.y = ny; p.tx = nx; p.ty = ny;
 
-        if (api.mode === 'offline_p2') {
-          const idx = rawY > 215 ? 0 : 1;
-          const p = this.paddles.at(idx);
-          const nx = Math.max(32, Math.min(288, rawX));
-          const ny = idx === 0 ? Math.max(242, Math.min(400, rawY)) : Math.max(30, Math.min(188, rawY));
-          p.vx = nx - p.x; p.vy = ny - p.y; p.x = nx; p.y = ny; p.tx = nx; p.ty = ny;
-        } else {
-          const p = this.paddles.at(mySlot);
-          const worldX = mySlot === 1 ? (320 - rawX) : rawX;
-          const worldY = mySlot === 1 ? (430 - rawY) : rawY;
-          const nx = Math.max(32, Math.min(288, worldX));
-          const ny = mySlot === 0 ? Math.max(242, Math.min(400, worldY)) : Math.max(30, Math.min(188, worldY));
-          p.vx = nx - p.x; p.vy = ny - p.y; p.x = nx; p.y = ny; p.tx = nx; p.ty = ny;
-
-          if (this.isOnline && performance.now() - this.lastPadSend > 22) {
-            this.lastPadSend = performance.now();
-            this.api.syncMove({ type: 'pad', slot: mySlot, x: Math.round(p.x), y: Math.round(p.y), vx: Number(p.vx.toFixed(1)), vy: Number(p.vy.toFixed(1)) });
-          }
+        if (this.isOnline && performance.now() - this.lastPadSend > 24) {
+          this.lastPadSend = performance.now();
+          this.api.syncMove({
+            type: 'pad',
+            slot: mySlot,
+            x: Math.round(p.x),
+            y: Math.round(p.y),
+            vx: Number(p.vx.toFixed(1)),
+            vy: Number(p.vy.toFixed(1))
+          });
         }
-      });
+      }
     };
 
-    this.canvas.addEventListener('pointerdown', handleTouch);
-    this.canvas.addEventListener('pointermove', (e) => { if (e.buttons === 1) handleTouch(e); });
-    this.canvas.addEventListener('touchstart', handleTouch, { passive: false });
-    this.canvas.addEventListener('touchmove', handleTouch, { passive: false });
+    this.canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.activePointerId = e.pointerId;
+      if (this.canvas.setPointerCapture) {
+        try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      applyClientPoint(e.clientX, e.clientY);
+    });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      e.preventDefault();
+      if (e.pointerType === 'mouse' && e.buttons !== 1 && this.activePointerId === null) return;
+      applyClientPoint(e.clientX, e.clientY);
+    });
+
+    const releasePointer = (e) => {
+      if (this.activePointerId === e.pointerId) this.activePointerId = null;
+    };
+    this.canvas.addEventListener('pointerup', releasePointer);
+    this.canvas.addEventListener('pointercancel', releasePointer);
+
+    this.canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      for (let i = 0; i < e.touches.length; i++) {
+        applyClientPoint(e.touches.item(i).clientX, e.touches.item(i).clientY);
+      }
+    }, { passive: false });
+
+    this.canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (let i = 0; i < e.touches.length; i++) {
+        applyClientPoint(e.touches.item(i).clientX, e.touches.item(i).clientY);
+      }
+    }, { passive: false });
 
     this.updateHUD();
-    this.raf = requestAnimationFrame(() => this.loop());
+    this.raf = requestAnimationFrame((t) => this.loop(t));
   },
   getMySlot() {
     if (!this.isOnline) return 0;
-    return (typeof Core !== 'undefined' && typeof Core.mySlot === 'number') ? Core.mySlot : (this.api.mySlot || 0);
+    if (typeof Core !== 'undefined' && typeof Core.mySlot === 'number') return Core.mySlot;
+    return this.api.mySlot || 0;
   },
   resetPuck(dir) {
     this.botSideTicks = 0;
@@ -86,6 +121,10 @@ window.GameModules.hockey = {
   },
   onRemoteState(st) {
     if (!st) return;
+    if (typeof st._seq === 'number') {
+      if (st._seq < this.lastSeq) return;
+      this.lastSeq = st._seq;
+    }
     const mySlot = this.getMySlot();
     if (st.type === 'pad' && st.slot !== mySlot) {
       const opp = this.paddles.at(st.slot);
@@ -127,9 +166,11 @@ window.GameModules.hockey = {
       }
     }
   },
-  loop() {
+  loop(now = performance.now()) {
     if (!this.canvas) return;
-    const now = performance.now();
+    const rawDt = (now - this.lastFrameTime) / 16.667;
+    this.lastFrameTime = now;
+    const dt = Math.max(0.5, Math.min(2.0, rawDt || 1));
     const mySlot = this.getMySlot();
 
     if (!window.isGamePaused) {
@@ -164,24 +205,27 @@ window.GameModules.hockey = {
           this.botSideTicks = 0;
           if (bot.x > 235) this.botPatrolDir = -1;
           if (bot.x < 85) this.botPatrolDir = 1;
-          tx = bot.x + this.botPatrolDir * 3.2;
+          tx = bot.x + this.botPatrolDir * 3.2 * dt;
           ty = (botSlot === 1 ? 85 : 345) + Math.sin(now * 0.005) * 14;
         }
 
         const minY = botSlot === 1 ? 36 : 242;
         const maxY = botSlot === 1 ? 186 : 394;
-        const bx = Math.max(36, Math.min(284, bot.x + Math.sign(tx - bot.x) * Math.min(5.0, Math.abs(tx - bot.x))));
-        const by = Math.max(minY, Math.min(maxY, bot.y + Math.sign(ty - bot.y) * Math.min(5.0, Math.abs(ty - bot.y))));
+        const step = 5.0 * dt;
+        const bx = Math.max(36, Math.min(284, bot.x + Math.sign(tx - bot.x) * Math.min(step, Math.abs(tx - bot.x))));
+        const by = Math.max(minY, Math.min(maxY, bot.y + Math.sign(ty - bot.y) * Math.min(step, Math.abs(ty - bot.y))));
         bot.vx = bx - bot.x; bot.vy = by - bot.y; bot.x = bx; bot.y = by; bot.tx = bx; bot.ty = by;
-        if (this.isOnline && now - this.lastPadSend > 30) {
+        if (this.isOnline && now - this.lastPadSend > 28) {
           this.lastPadSend = now;
           this.api.syncMove({ type: 'pad', slot: botSlot, x: Math.round(bot.x), y: Math.round(bot.y), vx: Number(bot.vx.toFixed(1)), vy: Number(bot.vy.toFixed(1)) });
         }
       }
 
       const pk = this.puck;
-      pk.x += pk.vx; pk.y += pk.vy;
-      pk.vx *= 0.995; pk.vy *= 0.995;
+      pk.x += pk.vx * dt;
+      pk.y += pk.vy * dt;
+      pk.vx *= Math.pow(0.995, dt);
+      pk.vy *= Math.pow(0.995, dt);
 
       if (Math.hypot(pk.vx, pk.vy) < 2.2) {
         pk.vx += (160 - pk.x) * 0.04;
@@ -208,6 +252,7 @@ window.GameModules.hockey = {
           this.resetPuck(0);
         } else if (!inGoalX) { pk.y = 408; pk.vy = -Math.max(3.5, Math.abs(pk.vy)); SFX.click(); }
       }
+
       this.paddles.forEach((pd, idx) => {
         const dx = pk.x - pd.x, dy = pk.y - pd.y, dist = Math.hypot(dx, dy), minD = pk.r + pd.r;
         if (dist < minD && dist > 0) {
@@ -247,7 +292,7 @@ window.GameModules.hockey = {
     ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(this.puck.x, this.puck.y, this.puck.r, 0, Math.PI * 2); ctx.fill();
     Core.updateAndDrawParticles(ctx, this.particles);
     ctx.restore();
-    this.raf = requestAnimationFrame(() => this.loop());
+    this.raf = requestAnimationFrame((t) => this.loop(t));
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
