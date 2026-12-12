@@ -130,6 +130,11 @@ const Core = {
   chatOpen: false,
   unreadChatCount: 0,
   deferredPrompt: null,
+  _lastScoreTxt: '',
+  _lastTurnTxt: '',
+  _lastTurnCol: '',
+  _pendingNetMsg: null,
+  _netRafScheduled: false,
   loadSaveData() {
     try {
       const legacyId = localStorage.getItem('ca_player_id');
@@ -549,6 +554,7 @@ const Core = {
     wrap.appendChild(item);
     setTimeout(() => { item.remove(); }, 3400);
   },
+
   async toggleVoiceMic() {
     SFX.click();
     const btn = document.getElementById('caMicBtn');
@@ -626,6 +632,7 @@ const Core = {
       { urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' }
     ];
   },
+
   setupGameDataChannel(key, dc) {
     dc.binaryType = 'arraybuffer';
     dc.onopen = () => {
@@ -639,10 +646,25 @@ const Core = {
       try {
         const msg = JSON.parse(ev.data);
         if (typeof msg._p2pSeq === 'number') {
-          if (msg._p2pSeq < this.lastRemoteP2pSeq) return;
+          if (msg._p2pSeq <= this.lastRemoteP2pSeq) return;
           this.lastRemoteP2pSeq = msg._p2pSeq;
         }
         if (!this.activeGame) return;
+        if (msg.type === 'sync' || msg.type === 'ball' || msg.type === 'pad' || msg.type === 'paddle') {
+          this._pendingNetMsg = msg;
+          if (!this._netRafScheduled) {
+            this._netRafScheduled = true;
+            requestAnimationFrame(() => {
+              this._netRafScheduled = false;
+              const latest = this._pendingNetMsg;
+              this._pendingNetMsg = null;
+              if (!latest || !this.activeGame) return;
+              if (this.activeGame.onRemoteState) this.activeGame.onRemoteState(latest);
+              if (this.activeGame.onRemoteMove) this.activeGame.onRemoteMove(latest);
+            });
+          }
+          return;
+        }
         if (this.activeGame.onRemoteState) this.activeGame.onRemoteState(msg);
         if (this.activeGame.onRemoteMove) this.activeGame.onRemoteMove(msg);
       } catch (e) {}
@@ -708,6 +730,7 @@ const Core = {
       }
     } catch (e) {}
   },
+
   sendFastMove(state) {
     if (this.mode !== 'online' || !this.roomCode || !state) return;
     this.p2pSeq += 1;
@@ -785,6 +808,7 @@ const Core = {
     document.getElementById('playerIdDisplay').innerText = this.saveData.id;
     document.getElementById('winDisplay').innerText = this.saveData.wins;
   },
+
   editName() {
     SFX.click();
     const body =
@@ -884,6 +908,7 @@ const Core = {
     this.mySlot = 1;
     socket.emit('join_room', { playerId: this.saveData.id, playerName: this.saveData.name, code });
   },
+
   pauseGame() {
     SFX.click(); window.isGamePaused = true;
     const gMeta = GAMES_LIST.find((x) => x.id === this.selectedGameId);
@@ -954,12 +979,18 @@ const Core = {
   },
   updateScore(p1Score = 0, p2Score = 0, customText = null) {
     this.lastScores = new Array(Number(p1Score) || 0, Number(p2Score) || 0);
+    const nextTxt = customText || ('P1: ' + p1Score + ' | P2: ' + p2Score);
+    if (this._lastScoreTxt === nextTxt) return;
+    this._lastScoreTxt = nextTxt;
     const pill = document.getElementById('arenaScorePill');
-    if (pill) pill.innerText = customText || ('P1: ' + p1Score + ' | P2: ' + p2Score);
+    if (pill) pill.innerText = nextTxt;
   },
   startArena(gameId, startLevel = 1) {
     document.body.classList.add('in-arena');
     window.isGamePaused = false;
+    this._lastScoreTxt = '';
+    this._lastTurnTxt = '';
+    this._lastTurnCol = '';
     clearInterval(this.roomTimerIv);
     if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
     document.getElementById('lobbyView').classList.add('hidden');
@@ -996,9 +1027,14 @@ const Core = {
         getUnlockedLevel: () => this.getUnlockedLevel(gameId),
         updateScore: (s1, s2, txt) => this.updateScore(s1, s2, txt),
         setTurn: (label, color = '#dc2626') => {
+          if (this._lastTurnTxt === label && this._lastTurnCol === color) return;
+          this._lastTurnTxt = label;
+          this._lastTurnCol = color;
           const pill = document.getElementById('arenaTurnPill');
-          pill.innerText = label;
-          pill.style.background = color;
+          if (pill) {
+            pill.innerText = label;
+            pill.style.background = color;
+          }
         },
         syncMove: (state) => this.sendFastMove(state),
         onWin: (winnerLabel) => {
@@ -1094,3 +1130,4 @@ window.addEventListener('DOMContentLoaded', () => {
     supBtn.onclick = (e) => { if (!dragging && origClick) origClick.call(supBtn, e); };
   }
 });
+
