@@ -9,9 +9,9 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*' },
-  transports: new Array('websocket', 'polling'),
-  pingInterval: 8000,
-  pingTimeout: 5000
+  transports: new Array('polling', 'websocket'),
+  pingInterval: 10000,
+  pingTimeout: 8000
 });
 
 app.set('trust proxy', true);
