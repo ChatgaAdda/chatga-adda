@@ -26,7 +26,6 @@ window.GameModules.connect4 = {
     if (window.isGamePaused || this.locked) return;
     if (this.isOnline && !fromRemote && this.turn !== this.mySlot) return;
     if (this.isBot && !fromRemote && this.turn === 1) return;
-    if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) setTimeout(() => this.doBotMove(), 600);
     const r = this.getLowestEmptyRow(col);
     if (r === -1) return;
     SFX.move();
@@ -56,6 +55,7 @@ window.GameModules.connect4 = {
     this.render(); this.updateHUD();
     if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'drop', col });
     if (this.isBot && this.turn === 1) setTimeout(() => this.doBotMove(), 500);
+    if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) setTimeout(() => this.doBotMove(), 600);
   },
   checkWin(r, c, val) {
     const dirs = new Array(new Array(0, 1), new Array(1, 0), new Array(1, 1), new Array(1, -1));
