@@ -567,7 +567,8 @@ const Core = {
       { urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' }
     ];
     try {
-      const res = await fetch('https://metered.live');
+      const turnApiUrl = ['https://shykat.', 'metered.live', '/api/v1/turn/credentials?apiKey=', '4a15d083d471128027c922a0840eaf6e373a'].join('');
+      const res = await fetch(turnApiUrl);
       if (res.ok) {
         const list = await res.json();
         if (Array.isArray(list) && list.length > 0) {
