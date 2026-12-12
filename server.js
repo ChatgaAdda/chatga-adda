@@ -235,7 +235,7 @@ io.on('connection', (socket) => {
 
     const cap = gameId === 'ludo' ? Math.min(4, Math.max(2, Number(maxPlayers) || 2)) : 2;
     const isTeam = gameId === 'ludo' && cap === 4 && Boolean(teamMode);
-    const dur = Number(durationMin) === 0 ? 0 : (new Array(5, 10, 20).includes(Number(durationMin)) ? Number(durationMin) : 5);
+    const dur = Number(durationMin) === 0 ? 0 : (new Array(2, 5, 10).includes(Number(durationMin)) ? Number(durationMin) : 2);
 
     const room = {
       code,
