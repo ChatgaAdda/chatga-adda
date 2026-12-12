@@ -23,10 +23,10 @@ window.GameModules.connect4 = {
     return -1;
   },
   dropDisc(col, fromRemote = false) {
-    if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) setTimeout(() => this.doBotMove(), 600);
     if (window.isGamePaused || this.locked) return;
     if (this.isOnline && !fromRemote && this.turn !== this.mySlot) return;
     if (this.isBot && !fromRemote && this.turn === 1) return;
+    if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) setTimeout(() => this.doBotMove(), 600);
     const r = this.getLowestEmptyRow(col);
     if (r === -1) return;
     SFX.move();
