@@ -1,5 +1,5 @@
 const APK_DOWNLOAD_URL = "#install-pwa";
-const socket = typeof io !== "undefined" ? io({ transports: ['websocket'], upgrade: false, reconnectionDelay: 500 }) : { on() {}, emit() {} };
+const socket = typeof io !== "undefined" ? io({ transports: ['polling', 'websocket'], reconnection: true, reconnectionDelay: 500 }) : { on() {}, emit() {} };
 window.isGamePaused = false;
 window.onlineAutoBot = false;
 
