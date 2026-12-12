@@ -113,7 +113,7 @@ const Core = {
   roomMaxPlayers: 2,
   roomTeamMode: false,
   roomStarted: false,
-  roomDurationMin: 5,
+  roomDurationMin: 2,
   roomTimerIv: null,
   onlinePauseTimer: null,
   lastScores: new Array(0, 0),
@@ -217,14 +217,14 @@ const Core = {
     socket.on('room_created', ({ code, slot, maxPlayers, teamMode, durationMin, players }) => {
       this.mode = 'online'; this.roomCode = code; this.mySlot = slot;
       this.roomMaxPlayers = maxPlayers || 2; this.roomTeamMode = Boolean(teamMode);
-      this.roomDurationMin = typeof durationMin === 'number' ? durationMin : 5;
+      this.roomDurationMin = typeof durationMin === 'number' ? durationMin : 2;
       this.roomPlayers = players || new Array(); this.roomStarted = false; window.onlineAutoBot = false;
       this.closeModal('modeModal'); this.startArena(this.selectedGameId); this.showWaitingOverlay();
     });
     socket.on('room_joined', ({ code, gameId, slot, maxPlayers, teamMode, durationMin, started, players, state }) => {
       this.selectedGameId = gameId; this.mode = 'online'; this.roomCode = code;
       this.roomMaxPlayers = maxPlayers || 2; this.roomTeamMode = Boolean(teamMode);
-      this.roomDurationMin = typeof durationMin === 'number' ? durationMin : 5;
+      this.roomDurationMin = typeof durationMin === 'number' ? durationMin : 2;
       this.roomPlayers = players || new Array(); this.roomStarted = Boolean(started); window.onlineAutoBot = false;
       const me = this.roomPlayers.find((pl) => pl.id === this.saveData.id);
       if (me && typeof me.slot === 'number') this.mySlot = me.slot;
@@ -303,16 +303,16 @@ const Core = {
   openOnlineRoomSetup() {
     const noTimer = this.isNoTimerGame(this.selectedGameId);
     const isLudo = this.selectedGameId === 'ludo';
-    this.selDuration = noTimer ? 0 : 5;
+    this.selDuration = noTimer ? 0 : 2;
     this.selLudoMode = '2_0';
     const timeBtns = noTimer ? (
       '<div style="background:rgba(16,185,129,0.18); border:1px solid #10b981; border-radius:12px; padding:9px; margin-bottom:12px; font-size:12px; font-weight:800; color:#6ee7b7;">🏆 Full Match Mode — ম্যাচ শেষ না হওয়া পর্যন্ত চলবে (No Timer)!</div>'
     ) : (
       '<div style="font-size:11.5px; font-weight:800; color:#fde047; text-align:left; margin-bottom:6px;">⏱️ ম্যাচের সময় নির্বাচন করুন:</div>' +
       '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:14px;">' +
-        '<button id="caDur5" onclick="Core.pickRoomDur(5)" style="padding:10px 4px; border-radius:12px; border:2px solid #fde047; background:rgba(245,158,11,0.28); color:#fde047; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 5 মিনিট</button>' +
+        '<button id="caDur2" onclick="Core.pickRoomDur(2)" style="padding:10px 4px; border-radius:12px; border:2px solid #fde047; background:rgba(245,158,11,0.28); color:#fde047; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 2 মিনিট</button>' +
+        '<button id="caDur5" onclick="Core.pickRoomDur(5)" style="padding:10px 4px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 5 মিনিট</button>' +
         '<button id="caDur10" onclick="Core.pickRoomDur(10)" style="padding:10px 4px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 10 মিনিট</button>' +
-        '<button id="caDur20" onclick="Core.pickRoomDur(20)" style="padding:10px 4px; border-radius:12px; border:1.5px solid #334155; background:#0f172a; color:#cbd5e1; font-size:12.5px; font-weight:900; cursor:pointer;">⏱️ 20 মিনিট</button>' +
       '</div>'
     );
     const ludoBtns = isLudo ? (
@@ -330,7 +330,7 @@ const Core = {
   pickRoomDur(m) {
     SFX.click();
     this.selDuration = m;
-    new Array(5, 10, 20).forEach((val) => {
+    new Array(2, 5, 10).forEach((val) => {
       const el = document.getElementById('caDur' + val);
       if (el) {
         el.style.border = val === m ? '2px solid #fde047' : '1.5px solid #334155';
@@ -356,7 +356,7 @@ const Core = {
     const parts = this.selLudoMode.split('_');
     const maxPlayers = this.selectedGameId === 'ludo' ? Number(parts.at(0)) : 2;
     const teamMode = this.selectedGameId === 'ludo' && parts.at(1) === '1';
-    const durationMin = this.isNoTimerGame(this.selectedGameId) ? 0 : (this.selDuration || 5);
+    const durationMin = this.isNoTimerGame(this.selectedGameId) ? 0 : (this.selDuration || 2);
     this.closeRoyalPopup();
     this.mySlot = 0;
     socket.emit('create_room', { playerId: this.saveData.id, playerName: this.saveData.name, gameId: this.selectedGameId, maxPlayers, teamMode, durationMin });
@@ -619,10 +619,11 @@ const Core = {
   },
   getGameIceServers() {
     return [
-      { urls: 'stun:https://google.com' },
       { urls: 'stun:stun.relay.metered.ca:80' },
       { urls: 'turn:standard.relay.metered.ca:80', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
-      { urls: 'turn:standard.relay.metered.ca:443', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' }
+      { urls: 'turn:standard.relay.metered.ca:80?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
+      { urls: 'turn:standard.relay.metered.ca:443', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
+      { urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' }
     ];
   },
   setupGameDataChannel(key, dc) {
