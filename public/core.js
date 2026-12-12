@@ -119,6 +119,12 @@ const Core = {
   lastScores: new Array(0, 0),
   localStream: null,
   peers: {},
+  gamePeers: {},
+  dataChannels: {},
+  iceQueues: {},
+  p2pSeq: 0,
+  lastRemoteP2pSeq: 0,
+  p2pStarted: false,
   micActive: false,
   chatHistory: new Array(),
   chatOpen: false,
@@ -216,33 +222,18 @@ const Core = {
       this.closeModal('modeModal'); this.startArena(this.selectedGameId); this.showWaitingOverlay();
     });
     socket.on('room_joined', ({ code, gameId, slot, maxPlayers, teamMode, durationMin, started, players, state }) => {
-      this.selectedGameId = gameId;
-      this.mode = 'online';
-      this.roomCode = code;
-      this.roomMaxPlayers = maxPlayers || 2;
-      this.roomTeamMode = Boolean(teamMode);
+      this.selectedGameId = gameId; this.mode = 'online'; this.roomCode = code;
+      this.roomMaxPlayers = maxPlayers || 2; this.roomTeamMode = Boolean(teamMode);
       this.roomDurationMin = typeof durationMin === 'number' ? durationMin : 5;
-      this.roomPlayers = players || new Array();
-      this.roomStarted = Boolean(started);
-      window.onlineAutoBot = false;
-
+      this.roomPlayers = players || new Array(); this.roomStarted = Boolean(started); window.onlineAutoBot = false;
       const me = this.roomPlayers.find((pl) => pl.id === this.saveData.id);
-      if (me && typeof me.slot === 'number') {
-        this.mySlot = me.slot;
-      } else if (typeof slot === 'number') {
-        this.mySlot = slot;
-      }
-
+      if (me && typeof me.slot === 'number') this.mySlot = me.slot;
+      else if (typeof slot === 'number') this.mySlot = slot;
       this.closeModal('joinRoomModal');
-      if (document.getElementById('arenaView').classList.contains('hidden')) {
-        this.startArena(gameId);
-      }
-
-      if (!this.roomStarted) {
-        this.showWaitingOverlay();
-      } else {
-        this.hideWaitingOverlay();
-        this.showOnlineCommsBar();
+      if (document.getElementById('arenaView').classList.contains('hidden')) this.startArena(gameId);
+      if (!this.roomStarted) this.showWaitingOverlay();
+      else {
+        this.hideWaitingOverlay(); this.showOnlineCommsBar(); this.initFastP2PDataChannel();
         if (this.roomDurationMin > 0) {
           this.startOnlineMatchTimer(this.roomDurationMin);
           this.toast('⚔️ ম্যাচ শুরু! সময়: ' + this.roomDurationMin + ' মিনিট!');
@@ -251,19 +242,16 @@ const Core = {
           if (badge) badge.innerText = 'Room #' + this.roomCode + ' • Full Match (P' + (this.mySlot + 1) + ')';
           this.toast('⚔️ সম্পূর্ণ ম্যাচ শুরু! জয় না হওয়া পর্যন্ত চলবে!');
         }
-        if (this.activeGame && this.activeGame.onOnlineStart) {
-          this.activeGame.onOnlineStart(this.roomPlayers, this.roomTeamMode);
-        }
+        if (this.activeGame && this.activeGame.onOnlineStart) this.activeGame.onOnlineStart(this.roomPlayers, this.roomTeamMode);
       }
-      if (state && this.activeGame && this.activeGame.onRemoteState) {
-        this.activeGame.onRemoteState(state);
-      }
+      if (state && this.activeGame && this.activeGame.onRemoteState) this.activeGame.onRemoteState(state);
     });
     socket.on('remote_move', (state) => {
       if (!this.activeGame) return;
       if (this.activeGame.onRemoteState) this.activeGame.onRemoteState(state);
       if (this.activeGame.onRemoteMove) this.activeGame.onRemoteMove(state);
     });
+    socket.on('p2p_signal', async ({ fromSocketId, signal }) => { await this.handleGameP2PSignal(fromSocketId, signal); });
     socket.on('room_pause_sync', ({ paused, byName }) => {
       window.isGamePaused = Boolean(paused); clearTimeout(this.onlinePauseTimer);
       if (paused) {
@@ -583,15 +571,7 @@ const Core = {
   getPeerConnection(remoteSocketId) {
     const key = remoteSocketId || 'room_peer';
     if (this.peers[key]) return this.peers[key];
-    const pc = new RTCPeerConnection({
-      iceServers: [
-        { urls: 'stun:stun.relay.metered.ca:80' },
-        { urls: 'turn:standard.relay.metered.ca:80', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
-        { urls: 'turn:standard.relay.metered.ca:80?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
-        { urls: 'turn:standard.relay.metered.ca:443', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
-        { urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' }
-      ]
-    });
+    const pc = new RTCPeerConnection({ iceServers: this.getGameIceServers() });
     if (this.localStream) this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
     pc.onicecandidate = (ev) => { if (ev.candidate) socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId || null, signal: { candidate: ev.candidate } }); };
     pc.ontrack = (ev) => {
@@ -636,6 +616,117 @@ const Core = {
     if (this.localStream) { this.localStream.getTracks().forEach((t) => t.stop()); this.localStream = null; }
     Object.keys(this.peers).forEach((k) => { try { this.peers[k].close(); } catch (e) {} const aud = document.getElementById('caAud_' + k); if (aud) aud.remove(); });
     this.peers = {};
+  },
+  getGameIceServers() {
+    return [
+      { urls: 'stun:https://google.com' },
+      { urls: 'stun:stun.relay.metered.ca:80' },
+      { urls: 'turn:standard.relay.metered.ca:80', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
+      { urls: 'turn:standard.relay.metered.ca:443', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' }
+    ];
+  },
+  setupGameDataChannel(key, dc) {
+    dc.binaryType = 'arraybuffer';
+    dc.onopen = () => {
+      this.dataChannels[key] = dc;
+      const badge = document.getElementById('arenaModeBadge');
+      if (badge && !badge.innerText.includes('⚡P2P')) badge.innerText = badge.innerText + ' • ⚡P2P';
+    };
+    dc.onclose = () => { delete this.dataChannels[key]; };
+    dc.onerror = () => { delete this.dataChannels[key]; };
+    dc.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (typeof msg._p2pSeq === 'number') {
+          if (msg._p2pSeq < this.lastRemoteP2pSeq) return;
+          this.lastRemoteP2pSeq = msg._p2pSeq;
+        }
+        if (!this.activeGame) return;
+        if (this.activeGame.onRemoteState) this.activeGame.onRemoteState(msg);
+        if (this.activeGame.onRemoteMove) this.activeGame.onRemoteMove(msg);
+      } catch (e) {}
+    };
+  },
+  getGamePeerConnection(remoteSocketId, isInitiator) {
+    const key = remoteSocketId || 'room_game_peer';
+    if (this.gamePeers[key]) return this.gamePeers[key];
+    const pc = new RTCPeerConnection({ iceServers: this.getGameIceServers() });
+    this.iceQueues[key] = new Array();
+    if (isInitiator) {
+      const dc = pc.createDataChannel('fast_game_sync', { ordered: false, maxRetransmits: 0 });
+      this.setupGameDataChannel(key, dc);
+    } else {
+      pc.ondatachannel = (ev) => this.setupGameDataChannel(key, ev.channel);
+    }
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) socket.emit('p2p_signal', { code: this.roomCode, targetSocketId: remoteSocketId || null, signal: { candidate: ev.candidate } });
+    };
+    this.gamePeers[key] = pc;
+    return pc;
+  },
+  async initFastP2PDataChannel() {
+    if (this.p2pStarted) return;
+    this.p2pStarted = true;
+    this.p2pSeq = 0;
+    this.lastRemoteP2pSeq = 0;
+    if (this.mySlot !== 0) return;
+    for (const pl of this.roomPlayers) {
+      if (pl.socketId && pl.socketId !== socket.id) {
+        try {
+          const pc = this.getGamePeerConnection(pl.socketId, true);
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          socket.emit('p2p_signal', { code: this.roomCode, targetSocketId: pl.socketId, signal: { sdp: pc.localDescription } });
+        } catch (e) {}
+      }
+    }
+  },
+  async handleGameP2PSignal(fromSocketId, signal) {
+    const key = fromSocketId || 'room_game_peer';
+    try {
+      const isOffer = signal.sdp && signal.sdp.type === 'offer';
+      const pc = this.getGamePeerConnection(fromSocketId, false);
+      if (signal.sdp) {
+        await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+        const q = this.iceQueues[key] || new Array();
+        while (q.length > 0) {
+          await pc.addIceCandidate(new RTCIceCandidate(q.shift())).catch(() => {});
+        }
+        if (isOffer) {
+          const ans = await pc.createAnswer();
+          await pc.setLocalDescription(ans);
+          socket.emit('p2p_signal', { code: this.roomCode, targetSocketId: fromSocketId, signal: { sdp: pc.localDescription } });
+        }
+      } else if (signal.candidate) {
+        if (pc.remoteDescription && pc.remoteDescription.type) {
+          await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+        } else {
+          this.iceQueues[key] = this.iceQueues[key] || new Array();
+          this.iceQueues[key].push(signal.candidate);
+        }
+      }
+    } catch (e) {}
+  },
+  sendFastMove(state) {
+    if (this.mode !== 'online' || !this.roomCode || !state) return;
+    this.p2pSeq += 1;
+    const payload = { ...state, _p2pSeq: this.p2pSeq };
+    const openChannels = Object.values(this.dataChannels).filter((dc) => dc && dc.readyState === 'open');
+    const isCritical = state.type === 'hit' || state.type === 'shoot' || state.type === 'drop' || state.type === 'fire' || state.type === 'throw' || state.type === 'round_reset' || typeof state.forfeitSlot === 'number';
+    if (openChannels.length > 0 && !isCritical) {
+      const raw = JSON.stringify(payload);
+      openChannels.forEach((dc) => { try { dc.send(raw); } catch (e) {} });
+      return;
+    }
+    socket.emit('game_move', { code: this.roomCode, state: payload });
+  },
+  stopFastP2P() {
+    this.p2pStarted = false;
+    Object.keys(this.dataChannels).forEach((k) => { try { this.dataChannels[k].close(); } catch (e) {} });
+    Object.keys(this.gamePeers).forEach((k) => { try { this.gamePeers[k].close(); } catch (e) {} });
+    this.dataChannels = {};
+    this.gamePeers = {};
+    this.iceQueues = {};
   },
   startOnlineMatchTimer(mins) {
     clearInterval(this.roomTimerIv);
@@ -908,11 +999,7 @@ const Core = {
           pill.innerText = label;
           pill.style.background = color;
         },
-        syncMove: (state) => {
-          if (this.mode === 'online' && this.roomCode) {
-            socket.emit('game_move', { code: this.roomCode, state });
-          }
-        },
+        syncMove: (state) => this.sendFastMove(state),
         onWin: (winnerLabel) => {
           clearInterval(this.roomTimerIv);
           SFX.win();
@@ -935,6 +1022,7 @@ const Core = {
     clearInterval(this.roomTimerIv);
     clearTimeout(this.onlinePauseTimer);
     this.hideOnlineCommsBar();
+    this.stopFastP2P();
     this.hideWaitingOverlay();
     document.getElementById('pauseModal').classList.add('hidden');
     if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
