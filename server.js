@@ -346,7 +346,11 @@ io.on('connection', (socket) => {
     const room = rooms.get(code);
     if (!room || !room.started) return;
     room.state = state;
-    socket.to(code).emit('remote_move', state);
+    if (state && (state.type === 'sync' || state.type === 'ball' || state.type === 'board_state')) {
+      socket.volatile.to(code).emit('remote_move', state);
+    } else {
+      socket.to(code).emit('remote_move', state);
+    }
   });
 
   socket.on('room_pause', ({ code, paused, byName }) => {
