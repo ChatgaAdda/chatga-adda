@@ -385,6 +385,19 @@ io.on('connection', (socket) => {
       });
     }
   });
+  socket.on('p2p_signal', ({ code, targetSocketId, signal }) => {
+    if (targetSocketId) {
+      io.to(targetSocketId).emit('p2p_signal', {
+        fromSocketId: socket.id,
+        signal
+      });
+    } else if (code) {
+      socket.to(String(code).trim()).emit('p2p_signal', {
+        fromSocketId: socket.id,
+        signal
+      });
+    }
+  });
 
   socket.on('claim_win', ({ playerId, code }) => {
     if (code && rooms.has(code)) {
