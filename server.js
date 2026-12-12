@@ -343,14 +343,13 @@ io.on('connection', (socket) => {
   });
 
   socket.on('game_move', ({ code, state }) => {
-    const room = rooms.get(code);
-    if (!room || !room.started) return;
-    room.state = state;
-    if (state && (state.type === 'sync' || state.type === 'ball' || state.type === 'board_state')) {
-      socket.volatile.to(code).emit('remote_move', state);
-    } else {
-      socket.to(code).emit('remote_move', state);
-    }
+    const cleanCode = String(code || '').trim();
+    const room = rooms.get(cleanCode);
+    if (!room || !room.started || !state || typeof state !== 'object') return;
+    room.seq = (room.seq || 0) + 1;
+    const stampedState = { ...state, _seq: room.seq, _ts: Date.now() };
+    room.state = stampedState;
+    socket.to(cleanCode).emit('remote_move', stampedState);
   });
 
   socket.on('room_pause', ({ code, paused, byName }) => {
