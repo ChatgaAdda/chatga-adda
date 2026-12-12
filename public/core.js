@@ -216,17 +216,33 @@ const Core = {
       this.closeModal('modeModal'); this.startArena(this.selectedGameId); this.showWaitingOverlay();
     });
     socket.on('room_joined', ({ code, gameId, slot, maxPlayers, teamMode, durationMin, started, players, state }) => {
-      this.selectedGameId = gameId; this.mode = 'online'; this.roomCode = code;
-      this.roomMaxPlayers = maxPlayers || 2; this.roomTeamMode = Boolean(teamMode);
+      this.selectedGameId = gameId;
+      this.mode = 'online';
+      this.roomCode = code;
+      this.roomMaxPlayers = maxPlayers || 2;
+      this.roomTeamMode = Boolean(teamMode);
       this.roomDurationMin = typeof durationMin === 'number' ? durationMin : 5;
-      this.roomPlayers = players || new Array(); this.roomStarted = Boolean(started); window.onlineAutoBot = false;
+      this.roomPlayers = players || new Array();
+      this.roomStarted = Boolean(started);
+      window.onlineAutoBot = false;
+
       const me = this.roomPlayers.find((pl) => pl.id === this.saveData.id);
-      if (me) this.mySlot = me.slot; else if (typeof slot === 'number') this.mySlot = slot;
+      if (me && typeof me.slot === 'number') {
+        this.mySlot = me.slot;
+      } else if (typeof slot === 'number') {
+        this.mySlot = slot;
+      }
+
       this.closeModal('joinRoomModal');
-      if (document.getElementById('arenaView').classList.contains('hidden')) this.startArena(gameId);
-      if (!this.roomStarted) this.showWaitingOverlay();
-      else {
-        this.hideWaitingOverlay(); this.showOnlineCommsBar();
+      if (document.getElementById('arenaView').classList.contains('hidden')) {
+        this.startArena(gameId);
+      }
+
+      if (!this.roomStarted) {
+        this.showWaitingOverlay();
+      } else {
+        this.hideWaitingOverlay();
+        this.showOnlineCommsBar();
         if (this.roomDurationMin > 0) {
           this.startOnlineMatchTimer(this.roomDurationMin);
           this.toast('⚔️ ম্যাচ শুরু! সময়: ' + this.roomDurationMin + ' মিনিট!');
@@ -235,9 +251,13 @@ const Core = {
           if (badge) badge.innerText = 'Room #' + this.roomCode + ' • Full Match (P' + (this.mySlot + 1) + ')';
           this.toast('⚔️ সম্পূর্ণ ম্যাচ শুরু! জয় না হওয়া পর্যন্ত চলবে!');
         }
-        if (this.activeGame && this.activeGame.onOnlineStart) this.activeGame.onOnlineStart(this.roomPlayers, this.roomTeamMode);
+        if (this.activeGame && this.activeGame.onOnlineStart) {
+          this.activeGame.onOnlineStart(this.roomPlayers, this.roomTeamMode);
+        }
       }
-      if (state && this.activeGame && this.activeGame.onRemoteState) this.activeGame.onRemoteState(state);
+      if (state && this.activeGame && this.activeGame.onRemoteState) {
+        this.activeGame.onRemoteState(state);
+      }
     });
     socket.on('remote_move', (state) => {
       if (!this.activeGame) return;
