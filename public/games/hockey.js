@@ -6,8 +6,6 @@ window.GameModules.hockey = {
     this.isOnline = api.mode === 'online';
     this.is2P = api.mode === 'offline_p2' || this.isOnline;
     this.isBot = !this.is2P;
-    this.mySlot = api.mySlot || 0;
-    this.flipView = this.isOnline && this.mySlot === 1;
     this.scores = new Array(0, 0);
     this.lastSync = 0;
     this.lastPadSend = 0;
@@ -19,51 +17,62 @@ window.GameModules.hockey = {
     this.canvas = document.getElementById('nhCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.particles = new Array();
+
     this.paddles = new Array(
       { x: 160, y: 365, vx: 0, vy: 0, r: 24, col: '#38bdf8', tx: 160, ty: 365 },
-      { x: 160, y: 85, vx: 0, vy: 0, r: 24, col: '#f43f5e', tx: 160, ty: 85 }
+      { x: 160, y: 65, vx: 0, vy: 0, r: 24, col: '#f43f5e', tx: 160, ty: 65 }
     );
     this.netPuck = { x: 160, y: 215, vx: 0, vy: 0 };
     this.botSideTicks = 0;
     this.botPatrolDir = 1;
     this.resetPuck(0);
 
+    const getSlot = () => (this.isOnline ? (typeof Core !== 'undefined' ? Core.mySlot : (this.api.mySlot || 0)) : 0);
+
     const handleTouch = (e) => {
       e.preventDefault();
       if (window.isGamePaused) return;
       const rect = this.canvas.getBoundingClientRect();
       const touches = e.touches ? Array.from(e.touches) : new Array(e);
+      const mySlot = getSlot();
+
       touches.forEach((t) => {
-        let tx = (t.clientX - rect.left) * (320 / rect.width);
-        let ty = (t.clientY - rect.top) * (430 / rect.height);
-        if (this.flipView) { tx = 320 - tx; ty = 430 - ty; }
+        const rawX = (t.clientX - rect.left) * (320 / rect.width);
+        const rawY = (t.clientY - rect.top) * (430 / rect.height);
 
         if (api.mode === 'offline_p2') {
-          const idx = ty > 215 ? 0 : 1;
+          const idx = rawY > 215 ? 0 : 1;
           const p = this.paddles.at(idx);
-          const nx = Math.max(32, Math.min(288, tx));
-          const ny = idx === 0 ? Math.max(242, Math.min(400, ty)) : Math.max(30, Math.min(188, ty));
+          const nx = Math.max(32, Math.min(288, rawX));
+          const ny = idx === 0 ? Math.max(242, Math.min(400, rawY)) : Math.max(30, Math.min(188, rawY));
           p.vx = nx - p.x; p.vy = ny - p.y; p.x = nx; p.y = ny; p.tx = nx; p.ty = ny;
         } else {
-          const slot = this.isOnline ? this.mySlot : 0;
-          const p = this.paddles.at(slot);
-          const nx = Math.max(32, Math.min(288, tx));
-          const ny = slot === 0 ? Math.max(242, Math.min(400, ty)) : Math.max(30, Math.min(188, ty));
+          const p = this.paddles.at(mySlot);
+          const worldX = mySlot === 1 ? (320 - rawX) : rawX;
+          const worldY = mySlot === 1 ? (430 - rawY) : rawY;
+          const nx = Math.max(32, Math.min(288, worldX));
+          const ny = mySlot === 0 ? Math.max(242, Math.min(400, worldY)) : Math.max(30, Math.min(188, worldY));
           p.vx = nx - p.x; p.vy = ny - p.y; p.x = nx; p.y = ny; p.tx = nx; p.ty = ny;
-          if (this.isOnline && performance.now() - this.lastPadSend > 24) {
+
+          if (this.isOnline && performance.now() - this.lastPadSend > 22) {
             this.lastPadSend = performance.now();
-            this.api.syncMove({ type: 'pad', slot, x: Math.round(p.x), y: Math.round(p.y), vx: Number(p.vx.toFixed(1)), vy: Number(p.vy.toFixed(1)) });
+            this.api.syncMove({ type: 'pad', slot: mySlot, x: Math.round(p.x), y: Math.round(p.y), vx: Number(p.vx.toFixed(1)), vy: Number(p.vy.toFixed(1)) });
           }
         }
       });
     };
 
+    this.canvas.addEventListener('pointerdown', handleTouch);
+    this.canvas.addEventListener('pointermove', (e) => { if (e.buttons === 1) handleTouch(e); });
     this.canvas.addEventListener('touchstart', handleTouch, { passive: false });
     this.canvas.addEventListener('touchmove', handleTouch, { passive: false });
-    this.canvas.addEventListener('pointermove', (e) => { if (e.buttons === 1) handleTouch(e); });
 
     this.updateHUD();
     this.raf = requestAnimationFrame(() => this.loop());
+  },
+  getMySlot() {
+    if (!this.isOnline) return 0;
+    return (typeof Core !== 'undefined' && typeof Core.mySlot === 'number') ? Core.mySlot : (this.api.mySlot || 0);
   },
   resetPuck(dir) {
     this.botSideTicks = 0;
@@ -71,37 +80,41 @@ window.GameModules.hockey = {
     if (this.netPuck) Object.assign(this.netPuck, this.puck);
   },
   updateHUD() {
-    this.api.setTurn(this.isOnline ? (this.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : 'First to 10 Goals!', '#0284c7');
+    const s = this.getMySlot();
+    this.api.setTurn(this.isOnline ? (s === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : 'First to 10 Goals!', '#0284c7');
     this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
   },
   onRemoteState(st) {
     if (!st) return;
-    if (st.type === 'pad' && st.slot !== this.mySlot) {
+    const mySlot = this.getMySlot();
+    if (st.type === 'pad' && st.slot !== mySlot) {
       const opp = this.paddles.at(st.slot);
-      opp.tx = st.x;
-      opp.ty = st.y;
-      opp.vx = typeof st.vx === 'number' ? st.vx : (st.x - opp.x);
-      opp.vy = typeof st.vy === 'number' ? st.vy : (st.y - opp.y);
-    } else if (st.type === 'hit' && this.mySlot === 0) {
+      if (opp) {
+        opp.tx = st.x;
+        opp.ty = st.y;
+        opp.vx = typeof st.vx === 'number' ? st.vx : (st.x - opp.x);
+        opp.vy = typeof st.vy === 'number' ? st.vy : (st.y - opp.y);
+      }
+    } else if (st.type === 'hit' && mySlot === 0) {
       this.puck.x = st.x;
       this.puck.y = st.y;
       this.puck.vx = st.vx;
       this.puck.vy = st.vy;
       SFX.move();
-    } else if (st.type === 'sync' && this.mySlot === 1) {
+    } else if (st.type === 'sync' && mySlot === 1) {
       if (st.puck) {
         this.netPuck.x = st.puck.x;
         this.netPuck.y = st.puck.y;
-        if (performance.now() - this.lastLocalHit > 180) {
+        if (performance.now() - this.lastLocalHit > 160) {
           this.puck.vx = st.puck.vx;
           this.puck.vy = st.puck.vy;
           const errDist = Math.hypot(this.netPuck.x - this.puck.x, this.netPuck.y - this.puck.y);
-          if (errDist > 38) {
+          if (errDist > 36) {
             this.puck.x = this.netPuck.x;
             this.puck.y = this.netPuck.y;
           } else {
-            this.puck.x += (this.netPuck.x - this.puck.x) * 0.25;
-            this.puck.y += (this.netPuck.y - this.puck.y) * 0.25;
+            this.puck.x += (this.netPuck.x - this.puck.x) * 0.28;
+            this.puck.y += (this.netPuck.y - this.puck.y) * 0.28;
           }
         }
       }
@@ -117,18 +130,20 @@ window.GameModules.hockey = {
   loop() {
     if (!this.canvas) return;
     const now = performance.now();
+    const mySlot = this.getMySlot();
+
     if (!window.isGamePaused) {
       if (this.isOnline) {
-        const oppSlot = 1 - this.mySlot;
+        const oppSlot = 1 - mySlot;
         const opp = this.paddles.at(oppSlot);
-        opp.x += (opp.tx - opp.x) * 0.45;
-        opp.y += (opp.ty - opp.y) * 0.45;
+        opp.x += (opp.tx - opp.x) * 0.5;
+        opp.y += (opp.ty - opp.y) * 0.5;
       }
 
       if (this.isBot || (this.isOnline && window.onlineAutoBot)) {
-        const botSlot = this.isBot ? 1 : this.mySlot;
+        const botSlot = this.isBot ? 1 : mySlot;
         const bot = this.paddles.at(botSlot), pk = this.puck;
-        let tx = 160, ty = botSlot === 1 ? 98 : 332;
+        let tx = 160, ty = botSlot === 1 ? 85 : 345;
         const inBotHalf = botSlot === 1 ? (pk.y < 212) : (pk.y > 218);
 
         if (inBotHalf) {
@@ -140,7 +155,7 @@ window.GameModules.hockey = {
             tx = pk.x + (pk.x < 160 ? -6 : 6);
             ty = botSlot === 1 ? Math.min(185, pk.y + 10) : Math.max(245, pk.y - 10);
           }
-          if (this.botSideTicks > 90 && (!this.isOnline || this.mySlot === 0)) {
+          if (this.botSideTicks > 90 && (!this.isOnline || mySlot === 0)) {
             pk.vx = (160 - pk.x) * 0.08;
             pk.vy = botSlot === 1 ? 6.5 : -6.5;
             this.botSideTicks = 0;
@@ -150,14 +165,14 @@ window.GameModules.hockey = {
           if (bot.x > 235) this.botPatrolDir = -1;
           if (bot.x < 85) this.botPatrolDir = 1;
           tx = bot.x + this.botPatrolDir * 3.2;
-          ty = (botSlot === 1 ? 96 : 334) + Math.sin(now * 0.005) * 14;
+          ty = (botSlot === 1 ? 85 : 345) + Math.sin(now * 0.005) * 14;
         }
 
         const minY = botSlot === 1 ? 36 : 242;
         const maxY = botSlot === 1 ? 186 : 394;
         const bx = Math.max(36, Math.min(284, bot.x + Math.sign(tx - bot.x) * Math.min(5.0, Math.abs(tx - bot.x))));
         const by = Math.max(minY, Math.min(maxY, bot.y + Math.sign(ty - bot.y) * Math.min(5.0, Math.abs(ty - bot.y))));
-        bot.vx = bx - bot.x; bot.vy = by - bot.y; bot.x = bx; bot.y = by;
+        bot.vx = bx - bot.x; bot.vy = by - bot.y; bot.x = bx; bot.y = by; bot.tx = bx; bot.ty = by;
         if (this.isOnline && now - this.lastPadSend > 30) {
           this.lastPadSend = now;
           this.api.syncMove({ type: 'pad', slot: botSlot, x: Math.round(bot.x), y: Math.round(bot.y), vx: Number(bot.vx.toFixed(1)), vy: Number(bot.vy.toFixed(1)) });
@@ -176,7 +191,7 @@ window.GameModules.hockey = {
       if (pk.x < 24) { pk.x = 26; pk.vx = Math.max(3.2, Math.abs(pk.vx)); SFX.click(); }
       if (pk.x > 296) { pk.x = 294; pk.vx = -Math.max(3.2, Math.abs(pk.vx)); SFX.click(); }
 
-      const canScore = !this.isOnline || this.mySlot === 0;
+      const canScore = !this.isOnline || mySlot === 0;
       const inGoalX = pk.x > 105 && pk.x < 215;
       if (pk.y < 20) {
         if (inGoalX && canScore) {
@@ -201,22 +216,23 @@ window.GameModules.hockey = {
           pk.vx = Math.max(-10, Math.min(10, nx * 7.2 + pd.vx * 0.55));
           pk.vy = Math.max(-10, Math.min(10, ny * 7.2 + pd.vy * 0.55));
           SFX.move();
-          if (this.isOnline && this.mySlot === 1 && idx === 1) {
+          if (this.isOnline && mySlot === 1 && idx === 1) {
             this.lastLocalHit = now;
             this.api.syncMove({ type: 'hit', x: Math.round(pk.x), y: Math.round(pk.y), vx: Number(pk.vx.toFixed(2)), vy: Number(pk.vy.toFixed(2)) });
           }
         }
       });
 
-      if (this.isOnline && this.mySlot === 0 && now - this.lastSync > 35) {
+      if (this.isOnline && mySlot === 0 && now - this.lastSync > 32) {
         this.lastSync = now;
         this.api.syncMove({ type: 'sync', scores: this.scores, puck: { x: Math.round(pk.x), y: Math.round(pk.y), vx: Number(pk.vx.toFixed(2)), vy: Number(pk.vy.toFixed(2)) } });
       }
     }
 
     const ctx = this.ctx;
+    const flipView = this.isOnline && mySlot === 1;
     ctx.save();
-    if (this.flipView) { ctx.translate(320, 430); ctx.rotate(Math.PI); }
+    if (flipView) { ctx.translate(320, 430); ctx.rotate(Math.PI); }
     ctx.fillStyle = '#04130f'; ctx.fillRect(0, 0, 320, 430);
     ctx.strokeStyle = '#10b981'; ctx.lineWidth = 4; ctx.strokeRect(8, 8, 304, 414);
     ctx.strokeStyle = 'rgba(253,224,71,0.3)'; ctx.lineWidth = 2;
