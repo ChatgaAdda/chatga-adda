@@ -555,6 +555,39 @@ const Core = {
     setTimeout(() => { item.remove(); }, 3400);
   },
 
+  async loadDynamicIceServers() {
+    if (Array.isArray(this._cachedIceServers) && this._cachedIceServers.length > 0) {
+      return this._cachedIceServers;
+    }
+    const fallback = [
+      { urls: 'stun:stun.relay.metered.ca:80' },
+      { urls: 'turn:standard.relay.metered.ca:80', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
+      { urls: 'turn:standard.relay.metered.ca:80?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
+      { urls: 'turn:standard.relay.metered.ca:443', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
+      { urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' }
+    ];
+    try {
+      const res = await fetch('https://metered.live');
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list) && list.length > 0) {
+          this._cachedIceServers = list;
+          return list;
+        }
+      }
+    } catch (e) {}
+    this._cachedIceServers = fallback;
+    return fallback;
+  },
+  getGameIceServers() {
+    return this._cachedIceServers || [
+      { urls: 'stun:stun.relay.metered.ca:80' },
+      { urls: 'turn:standard.relay.metered.ca:80', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
+      { urls: 'turn:standard.relay.metered.ca:80?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
+      { urls: 'turn:standard.relay.metered.ca:443', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' },
+      { urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: 'f5f3195599e2e220e9db67ad', credential: 'VEnP0W06H2t75g7R' }
+    ];
+  },
   async toggleVoiceMic() {
     SFX.click();
     const btn = document.getElementById('caMicBtn');
@@ -565,24 +598,46 @@ const Core = {
     }
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return this.toast('⚠️ এই ব্রাউজারে ভয়েস সাপোর্ট নেই');
+      await this.loadDynamicIceServers();
       this.localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       this.micActive = true;
       if (btn) { btn.innerText = '🎙️ Live'; btn.style.background = '#dc2626'; btn.style.color = '#fff'; }
       this.toast('🎙️ লাইভ ভয়েস চালু হয়েছে! প্রতিপক্ষ এখন শুনতে পাবে');
       let sentOffer = false;
-      this.roomPlayers.forEach((pl) => { if (pl.socketId && pl.socketId !== socket.id) { sentOffer = true; this.createPeerAndOffer(pl.socketId); } });
+      this.roomPlayers.forEach((pl) => {
+        if (pl.socketId && pl.socketId !== socket.id) {
+          sentOffer = true;
+          this.createPeerAndOffer(pl.socketId);
+        }
+      });
       if (!sentOffer && this.roomCode) this.createPeerAndOffer(null);
-    } catch (e) { this.toast('⚠️ ব্রাউজার সেটিংস থেকে মাইক্রোফোন পারমিশন Allow করুন!'); }
+    } catch (e) {
+      this.toast('⚠️ ব্রাউজার সেটিংস থেকে মাইক্রোফোন পারমিশন Allow করুন!');
+    }
   },
   getPeerConnection(remoteSocketId) {
     const key = remoteSocketId || 'room_peer';
     if (this.peers[key]) return this.peers[key];
     const pc = new RTCPeerConnection({ iceServers: this.getGameIceServers() });
-    if (this.localStream) this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
-    pc.onicecandidate = (ev) => { if (ev.candidate) socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId || null, signal: { candidate: ev.candidate } }); };
+    this.voiceIceQueues = this.voiceIceQueues || {};
+    this.voiceIceQueues[key] = new Array();
+    if (this.localStream) {
+      this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
+    }
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) {
+        socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId || null, signal: { candidate: ev.candidate } });
+      }
+    };
     pc.ontrack = (ev) => {
       let aud = document.getElementById('caAud_' + key);
-      if (!aud) { aud = document.createElement('audio'); aud.id = 'caAud_' + key; aud.autoplay = true; aud.setAttribute('playsinline', 'true'); document.body.appendChild(aud); }
+      if (!aud) {
+        aud = document.createElement('audio');
+        aud.id = 'caAud_' + key;
+        aud.autoplay = true;
+        aud.setAttribute('playsinline', 'true');
+        document.body.appendChild(aud);
+      }
       aud.srcObject = ev.streams.at(0);
       aud.play().catch(() => {});
     };
@@ -590,16 +645,24 @@ const Core = {
     return pc;
   },
   async createPeerAndOffer(remoteSocketId) {
+    await this.loadDynamicIceServers();
     const pc = this.getPeerConnection(remoteSocketId);
-    const offer = await pc.createOffer();
+    const offer = await pc.createOffer({ offerToReceiveAudio: true });
     await pc.setLocalDescription(offer);
     socket.emit('voice_signal', { code: this.roomCode, targetSocketId: remoteSocketId || null, signal: { sdp: pc.localDescription } });
   },
   async handleVoiceSignal(fromSocketId, signal) {
+    const key = fromSocketId || 'room_peer';
     try {
+      await this.loadDynamicIceServers();
       const pc = this.getPeerConnection(fromSocketId);
       if (signal.sdp) {
         await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+        this.voiceIceQueues = this.voiceIceQueues || {};
+        const q = this.voiceIceQueues[key] || new Array();
+        while (q.length > 0) {
+          await pc.addIceCandidate(new RTCIceCandidate(q.shift())).catch(() => {});
+        }
         if (signal.sdp.type === 'offer') {
           if (!this.localStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
             try {
@@ -614,14 +677,30 @@ const Core = {
           await pc.setLocalDescription(ans);
           socket.emit('voice_signal', { code: this.roomCode, targetSocketId: fromSocketId, signal: { sdp: pc.localDescription } });
         }
-      } else if (signal.candidate) await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+      } else if (signal.candidate) {
+        if (pc.remoteDescription && pc.remoteDescription.type) {
+          await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+        } else {
+          this.voiceIceQueues = this.voiceIceQueues || {};
+          this.voiceIceQueues[key] = this.voiceIceQueues[key] || new Array();
+          this.voiceIceQueues[key].push(signal.candidate);
+        }
+      }
     } catch (e) {}
   },
   stopVoiceChat() {
     this.micActive = false;
-    if (this.localStream) { this.localStream.getTracks().forEach((t) => t.stop()); this.localStream = null; }
-    Object.keys(this.peers).forEach((k) => { try { this.peers[k].close(); } catch (e) {} const aud = document.getElementById('caAud_' + k); if (aud) aud.remove(); });
+    if (this.localStream) {
+      this.localStream.getTracks().forEach((t) => t.stop());
+      this.localStream = null;
+    }
+    Object.keys(this.peers).forEach((k) => {
+      try { this.peers[k].close(); } catch (e) {}
+      const aud = document.getElementById('caAud_' + k);
+      if (aud) aud.remove();
+    });
     this.peers = {};
+    this.voiceIceQueues = {};
   },
   getGameIceServers() {
     return [
@@ -690,6 +769,7 @@ const Core = {
   async initFastP2PDataChannel() {
     if (this.p2pStarted) return;
     this.p2pStarted = true;
+    await this.loadDynamicIceServers();
     this.p2pSeq = 0;
     this.lastRemoteP2pSeq = 0;
     if (this.mySlot !== 0) return;
