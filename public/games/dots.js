@@ -8,6 +8,7 @@ window.GameModules.dots = {
     this.isBot = api.mode === 'offline_bot';
     this.mySlot = api.mySlot || 0;
     this.p2Turn = 0;
+    this.waitingForP2 = false;
     this.p2Names = new Array('Player 1', 'Player 2');
     this.distList = new Array(0, 0);
     this.timeSec = new Array(0, 0);
@@ -17,7 +18,16 @@ window.GameModules.dots = {
     this.targetDist = 6000;
     this.lastSync = 0;
 
-    api.stage.innerHTML = `<canvas id="ctgRunCanvas" width="355" height="495" style="width:100%; max-width:375px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
+    api.stage.innerHTML =
+      '<div style="position:relative; width:100%; max-width:375px; margin:0 auto;">' +
+        '<canvas id="ctgRunCanvas" width="355" height="495" style="width:100%; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none; display:block;"></canvas>' +
+        '<div id="ctgP2ReadyBox" style="display:none; position:absolute; inset:0; background:rgba(4,19,15,0.92); border-radius:16px; border:2px solid #fde047; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center; z-index:10;">' +
+          '<div style="font-size:38px; margin-bottom:6px;">🏃‍♂️</div>' +
+          '<div id="ctgP1Summary" style="font-size:15px; font-weight:900; color:#fde047; margin-bottom:6px;">Player 1: 0m</div>' +
+          '<div style="font-size:12px; color:#cbd5e1; margin-bottom:16px;">এখন Player 2-এর পালা! প্রস্তুত হলে নিচের বাটনে চাপ দিন।</div>' +
+          '<button onclick="GameModules.dots.startPlayer2()" style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; border:2px solid #fde047; padding:12px 26px; border-radius:12px; font-size:15px; font-weight:900; cursor:pointer; box-shadow:0 4px 15px rgba(16,185,129,0.5);">▶️ Start Player 2</button>' +
+        '</div>' +
+      '</div>';
     api.controls.innerHTML = '';
 
     this.canvas = document.getElementById('ctgRunCanvas');
@@ -32,7 +42,7 @@ window.GameModules.dots = {
       swiped = false;
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (swiped || !sx) return;
+      if (swiped || !sx || this.waitingForP2) return;
       const dx = e.clientX - sx, dy = e.clientY - sy;
       if (Math.hypot(dx, dy) >= 14) {
         swiped = true;
@@ -44,7 +54,7 @@ window.GameModules.dots = {
     });
     this.canvas.addEventListener('pointerup', (e) => {
       e.preventDefault();
-      if (!swiped && sx) {
+      if (!swiped && sx && !this.waitingForP2) {
         const slot = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
         this.jump(slot);
       }
@@ -60,9 +70,12 @@ window.GameModules.dots = {
     this.gameEnded = false;
     if (resetAll) {
       this.p2Turn = 0;
+      this.waitingForP2 = false;
       this.distList = new Array(0, 0);
       this.timeSec = new Array(0, 0);
       this.hitsList = new Array(0, 0);
+      const box = document.getElementById('ctgP2ReadyBox');
+      if (box) box.style.display = 'none';
     } else {
       this.distList.splice(this.p2Turn, 1, 0);
       this.timeSec.splice(this.p2Turn, 1, 0);
@@ -83,8 +96,16 @@ window.GameModules.dots = {
     this.tick = 0;
     this.updateHUD();
   },
+  startPlayer2() {
+    SFX.click();
+    this.waitingForP2 = false;
+    this.p2Turn = 1;
+    const box = document.getElementById('ctgP2ReadyBox');
+    if (box) box.style.display = 'none';
+    this.setupMission(false);
+  },
   moveLane(slot, dir, fromRemote = false) {
-    if (window.isGamePaused || this.gameEnded) return;
+    if (window.isGamePaused || this.gameEnded || this.waitingForP2) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
     if (!r) return;
@@ -93,7 +114,7 @@ window.GameModules.dots = {
     if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'lane', slot, lane: r.lane });
   },
   jump(slot, fromRemote = false) {
-    if (window.isGamePaused || this.gameEnded) return;
+    if (window.isGamePaused || this.gameEnded || this.waitingForP2) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
     if (r && r.jumpZ === 0) {
@@ -103,9 +124,8 @@ window.GameModules.dots = {
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'jump', slot });
     }
   },
-
   slide(slot, fromRemote = false) {
-    if (window.isGamePaused || this.gameEnded) return;
+    if (window.isGamePaused || this.gameEnded || this.waitingForP2) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
     if (r) {
@@ -162,13 +182,14 @@ window.GameModules.dots = {
       this.updateHUD();
     }
   },
-
   handlePass2PTurnEnd() {
     if (this.p2Turn === 0) {
       const d0 = Math.floor(this.distList.at(0));
-      this.p2Turn = 1;
-      Core.toast(`🏃 Player 1: ${d0}m দৌড়েছেন! এবার Player 2-এর পালা!`);
-      this.setupMission(false);
+      this.waitingForP2 = true;
+      const sumEl = document.getElementById('ctgP1Summary');
+      if (sumEl) sumEl.innerText = `🏁 Player 1-এর দূরত্ব: ${d0} মিটার`;
+      const box = document.getElementById('ctgP2ReadyBox');
+      if (box) box.style.display = 'flex';
     } else {
       this.gameEnded = true;
       cancelAnimationFrame(this.raf);
@@ -192,7 +213,7 @@ window.GameModules.dots = {
     if (!this.canvas || this.gameEnded) return;
     const now = performance.now();
     const laneX = [97, 177.5, 258];
-    if (!window.isGamePaused) {
+    if (!window.isGamePaused && !this.waitingForP2) {
       this.tick++;
       const activeList = this.isPass2P ? [this.p2Turn] : ((this.isOnline || this.isBot) ? [0, 1] : [0]);
       activeList.forEach((idx) => {
@@ -240,6 +261,7 @@ window.GameModules.dots = {
           }
         }
 
+        let turnFinished = false;
         for (let i = this.obstacles.length - 1; i >= 0; i--) {
           const ob = this.obstacles.at(i); ob.z += 0.017;
           if (ob.z > 1.14) { this.obstacles.splice(i, 1); continue; }
@@ -256,29 +278,29 @@ window.GameModules.dots = {
                 this.obstacles.splice(i, 1);
                 this.updateHUD();
                 if (nextHits >= this.maxHits) {
-                  if (this.isPass2P) { this.handlePass2PTurnEnd(); return; }
+                  if (this.isPass2P) { this.handlePass2PTurnEnd(); turnFinished = true; break; }
                   if (this.isOnline) return this.finishOnline(idx === 0 ? 1 : 0, idx === 0 ? 'P2 জয়ী! (P1 ৫ বার বাধায় পড়েছেন)' : 'P1 জয়ী! (P2 ৫ বার বাধায় পড়েছেন)');
                   if (this.isBot) {
                     this.gameEnded = true; cancelAnimationFrame(this.raf);
                     return this.api.onWin(idx === 0 ? '🤖 Smart Bot জয়ী! (আপনি ৫ বার আউট)' : '🏃 আপনি জয়ী! (Bot ৫ বার আউট)');
                   }
                   Core.toast('💥 ৫ বার বাধায় পড়ে আউট হয়েছেন! আবার শুরু হচ্ছে...');
-                  this.setupMission(true); return;
+                  this.setupMission(true); turnFinished = true; break;
                 }
                 break;
               }
             }
+            if (turnFinished) break;
           }
         }
 
         this.updateHUD();
-        if (this.isPass2P) {
+        if (!turnFinished && this.isPass2P && !this.waitingForP2) {
           if (this.distList.at(this.p2Turn) >= this.targetDist) {
             SFX.goal();
             this.handlePass2PTurnEnd();
-            return;
           }
-        } else {
+        } else if (!turnFinished && !this.isPass2P) {
           for (const idx of activeList) {
             if (this.distList.at(idx) >= this.targetDist) {
               if (this.isOnline) return this.finishOnline(idx, idx === 0 ? 'P1 জয়ী! (6000m First)' : 'P2 জয়ী! (6000m First)');
@@ -351,7 +373,7 @@ window.GameModules.dots = {
     else { if (this.isOnline || this.isBot) drawRunner(this.runners.at(1), 410); drawRunner(this.runners.at(0), 462); }
 
     Core.updateAndDrawParticles(ctx, this.particles);
-    this.raf = requestAnimationFrame(() => this.loop());
+    if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
