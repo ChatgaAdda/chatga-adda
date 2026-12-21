@@ -50,6 +50,7 @@ window.GameModules.dots = {
       }
       sx = 0;
     });
+
     this.setupMission(true);
     this.raf = requestAnimationFrame(() => this.loop());
   },
@@ -102,6 +103,7 @@ window.GameModules.dots = {
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'jump', slot });
     }
   },
+
   slide(slot, fromRemote = false) {
     if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
@@ -158,6 +160,25 @@ window.GameModules.dots = {
       if (Array.isArray(st.coins)) this.coins = st.coins;
       if (st.r0) Object.assign(this.runners.at(0), st.r0);
       this.updateHUD();
+    }
+  },
+
+  handlePass2PTurnEnd() {
+    if (this.p2Turn === 0) {
+      const d0 = Math.floor(this.distList.at(0));
+      this.p2Turn = 1;
+      Core.toast(`🏃 Player 1: ${d0}m দৌড়েছেন! এবার Player 2-এর পালা!`);
+      this.setupMission(false);
+    } else {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      const d0 = Math.floor(this.distList.at(0));
+      const d1 = Math.floor(this.distList.at(1));
+      const res = `P1: ${d0}m | P2: ${d1}m`;
+      if (d0 > d1) return this.api.onWin(`🏃 Player 1 জয়ী! (${res})`);
+      if (d1 > d0) return this.api.onWin(`🏃 Player 2 জয়ী! (${res})`);
+      const t0 = this.timeSec.at(0), t1 = this.timeSec.at(1);
+      return this.api.onWin(t0 <= t1 ? `🏃 Player 1 জয়ী! (${res})` : `🏃 Player 2 জয়ী! (${res})`);
     }
   },
   finishOnline(winSlot, reason) {
@@ -219,6 +240,7 @@ window.GameModules.dots = {
             }
           }
         }
+
         for (let i = this.obstacles.length - 1; i >= 0; i--) {
           const ob = this.obstacles.at(i); ob.z += 0.017;
           if (ob.z > 1.14) { this.obstacles.splice(i, 1); continue; }
@@ -235,11 +257,8 @@ window.GameModules.dots = {
                 this.obstacles.splice(i, 1);
                 this.updateHUD();
                 if (nextHits >= this.maxHits) {
+                  if (this.isPass2P) { this.handlePass2PTurnEnd(); return; }
                   if (this.isOnline) return this.finishOnline(idx === 0 ? 1 : 0, idx === 0 ? 'P2 জয়ী! (P1 ৫ বার বাধায় পড়েছেন)' : 'P1 জয়ী! (P2 ৫ বার বাধায় পড়েছেন)');
-                  if (this.isPass2P) {
-                    this.gameEnded = true; cancelAnimationFrame(this.raf);
-                    return this.api.onWin(idx === 0 ? '🏃 Player 2 জয়ী! (Player 1 ৫ বার আউট)' : '🏃 Player 1 জয়ী! (Player 2 ৫ বার আউট)');
-                  }
                   if (this.isBot) {
                     this.gameEnded = true; cancelAnimationFrame(this.raf);
                     return this.api.onWin(idx === 0 ? '🤖 Smart Bot জয়ী! (আপনি ৫ বার আউট)' : '🏃 আপনি জয়ী! (Bot ৫ বার আউট)');
@@ -255,20 +274,10 @@ window.GameModules.dots = {
 
         this.updateHUD();
         if (this.isPass2P) {
-          const idx = this.p2Turn;
-          if (this.distList.at(idx) >= this.targetDist) {
+          if (this.distList.at(this.p2Turn) >= this.targetDist) {
             SFX.goal();
-            if (idx === 0) {
-              const t0 = this.fmtTime(this.timeSec.at(0));
-              this.p2Turn = 1;
-              Core.toast(`🏁 Player 1 শেষ করেছেন (${t0})! এবার Player 2-এর পালা!`);
-              this.setupMission(false);
-            } else {
-              this.gameEnded = true; cancelAnimationFrame(this.raf);
-              const t0 = this.timeSec.at(0), t1 = this.timeSec.at(1);
-              const res = `P1: ${this.fmtTime(t0)} | P2: ${this.fmtTime(t1)}`;
-              return this.api.onWin(t0 <= t1 ? `🏃 Player 1 জয়ী! (${res})` : `🏃 Player 2 জয়ী! (${res})`);
-            }
+            this.handlePass2PTurnEnd();
+            return;
           }
         } else {
           for (const idx of activeList) {
