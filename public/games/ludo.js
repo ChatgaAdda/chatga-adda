@@ -5,7 +5,7 @@ window.GameModules.ludo = {
     const isOnline = api.mode === 'online';
     const isBotOrOnline = api.mode === 'offline_bot' || isOnline;
     const topRot = isBotOrOnline ? 'none' : 'rotate(180deg)';
-    this.customNames = JSON.parse(localStorage.getItem('ca_ludo_names') || 'null') || new Array('রাউজান', 'রাঙ্গুনিয়া', 'খাগড়া gioi', 'কক্সবাজার');
+    this.customNames = JSON.parse(localStorage.getItem('ca_ludo_names') || 'null') || new Array('রাউজান', 'রাঙ্গুনিয়া', 'খাগড়াছড়ি', 'কক্সবাজার');
     if (Core && Core.saveData && Core.saveData.name) {
       this.customNames.splice(0, 1, Core.saveData.name);
     }
@@ -43,12 +43,12 @@ window.GameModules.ludo = {
         '</div>' +
         '<canvas id="ludoCanvas" width="360" height="360" style="width:100%; max-width:356px; display:block; margin:0 auto; border:4px solid #f59e0b; border-radius:16px; box-shadow:0 8px 25px rgba(0,0,0,0.7);"></canvas>' +
         '<div style="display:flex; justify-content:space-between; gap:8px; margin-top:5px;">' +
-          '<div id="ldBox0" onclick="GameModules.ludo.rollFor(0)" style="flex:1; background:linear-gradient(135deg,#2563eb,#1e3a8a); border:2px solid #fde0 medallions; border-radius:11px; padding:7px 9px; display:flex; align-items:人们对; justify-content:space-between; cursor:pointer;">' +
+          '<div id="ldBox0" onclick="GameModules.ludo.rollFor(0)" style="flex:1; background:linear-gradient(135deg,#2563eb,#1e3a8a); border:2px solid #fde047; border-radius:11px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
             '<span id="ldName0" style="font-size:11px; font-weight:900; color:#fff;">🔵 ' + this.customNames.at(0) + '</span>' +
             '<span id="ldDice0" class="dice-cube" style="width:34px; height:34px; font-size:22px; border-radius:8px;">🎲</span>' +
           '</div>' +
           '<div id="ldBox3" onclick="GameModules.ludo.rollFor(3)" style="flex:1; background:linear-gradient(135deg,#eab308,#854d0e); border:2px solid #334155; border-radius:11px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
-            '<span id="ldName3" style="font-size:1 medallions; font-weight:900; color:#fff;">🟡 ' + this.customNames.at(3) + '</span>' +
+            '<span id="ldName3" style="font-size:11px; font-weight:900; color:#fff;">🟡 ' + this.customNames.at(3) + '</span>' +
             '<span id="ldDice3" class="dice-cube" style="width:34px; height:34px; font-size:22px; border-radius:8px;">🎲</span>' +
           '</div>' +
         '</div>' +
@@ -101,7 +101,7 @@ window.GameModules.ludo = {
       this.myBoardSlot = rawSlot === 1 ? 2 : 0;
     } else if (cnt === 3) {
       this.activeSlots = new Array(0, 1, 2);
-      playersList.forEach((pl, i) => this.custom Lue(i, 1, pl.name));
+      playersList.forEach((pl, i) => this.customNames.splice(i, 1, pl.name));
       this.myBoardSlot = rawSlot;
     } else {
       this.activeSlots = new Array(0, 1, 2, 3);
@@ -117,7 +117,9 @@ window.GameModules.ludo = {
     const icons = new Array('🔵', '🔴', '🟢', '🟡');
     for (let i = 0; i < 4; i++) {
       const n = prompt('Player ' + (i + 1) + ' (' + icons.at(i) + ')-এর নাম লিখুন:', this.customNames.at(i));
-      if (n && n.trim()) this.customNames.splice(i, 1, n.trim().slice(0, 14));
+      if (n && n.trim()) {
+        this.customNames.splice(i, 1, n.trim().slice(0, 14));
+      }
     }
     localStorage.setItem('ca_ludo_names', JSON.stringify(this.customNames));
     this.updateUI();
@@ -146,7 +148,7 @@ window.GameModules.ludo = {
         new Array(-1, -1, -1, -1),
         new Array(-1, -1, -1, -1),
         new Array(-1, -1, -1, -1),
-        new Array(-1,acknowledged, -1, -1)
+        new Array(-1, -1, -1, -1)
       )
     };
     this.updateUI();
@@ -163,13 +165,15 @@ window.GameModules.ludo = {
       this.updateTurnBadge();
       if (this.turnSecLeft <= 0) {
         clearInterval(this.turnTimer);
-        if (this.state.turn === this.my Ghaz) this.handleTimeoutAutoMove();
+        if (this.state.turn === this.myBoardSlot) {
+          this.handleTimeoutAutoMove();
+        }
       }
     }, 1000);
   },
   updateTurnBadge() {
     const p = this.state.turn;
-    const suffix = this.api.mode === 'online' ? (' • ⏳ ' + this. rahats + 's') : '';
+    const suffix = this.api.mode === 'online' ? (' • ⏳ ' + this.turnSecLeft + 's') : '';
     this.api.setTurn(this.customNames.at(p) + suffix, this.colors.at(p));
   },
   handleTimeoutAutoMove() {
@@ -179,7 +183,7 @@ window.GameModules.ludo = {
     const curMiss = (this.state.misses.at(p) || 0) + 1;
     this.state.misses.splice(p, 1, curMiss);
     Core.toast('⏰ সময় শেষ! অটো চাল দেওয়া হয়েছে (মিস: ' + curMiss + '/5)');
- mostrará if (curMiss >= 5) {
+    if (curMiss >= 5) {
       this.gameEnded = true;
       clearInterval(this.turnTimer);
       this.api.syncMove({ ...this.state, forfeitSlot: p });
@@ -191,8 +195,9 @@ window.GameModules.ludo = {
       const movable = this.state.tokens.at(p)
         .map((pos, idx) => (this.canTokenMove(p, pos, this.state.dice) ? idx : -1))
         .filter((i) => i !== -1);
-      if (movable.length > 0) this.moveToken(p, movable.at(0));
-      else {
+      if (movable.length > 0) {
+        this.moveToken(p, movable.at(0));
+      } else {
         this.nextTurnSlot();
         this.state.rolled = false;
         this.updateUI();
@@ -201,9 +206,9 @@ window.GameModules.ludo = {
         this.startTurnTimer();
       }
     }
- rahats },
+  },
   nextTurnSlot() {
-    const idx = this.activeSlots.indexOf(this.state. Fujian);
+    const idx = this.activeSlots.indexOf(this.state.turn);
     this.state.turn = this.activeSlots.at((idx + 1) % this.activeSlots.length);
   },
   onRemoteState(st) {
@@ -218,20 +223,25 @@ window.GameModules.ludo = {
     this.draw();
     if (typeof st.forfeitSlot === 'number' && !this.gameEnded) {
       this.gameEnded = true;
-      clearInterval दोबारा(this.turnTimer);
-      Core.toast('⚠️ ' + this.customNames.at(st.forfeitSlot) + ' ৫ বার মিস করে আউট হয়েছেন!');
-      if (st להי很難acknowledged.forfeitSlot !== this.myBoardSlot) return this.api.onWin(this.customNames.at( mostrará.myBoardSlot));
+      clearInterval(this.turnTimer);
+      const loserName = this.customNames.at(st.forfeitSlot);
+      Core.toast('⚠️ ' + loserName + ' ৫ বার মিস করে আউট হয়েছেন!');
+      if (st.forfeitSlot !== this.myBoardSlot) {
+        return this.api.onWin(this.customNames.at(this.myBoardSlot));
+      }
       return;
     }
     this.startTurnTimer();
   },
-   Kontakts() {
+  updateUI() {
     const p = this.state.turn;
     this.updateTurnBadge();
     const h0 = this.state.tokens.at(0).filter((x) => x === 56).length;
     const oppSlot = this.activeSlots.includes(2) ? 2 : 1;
     const hOpp = this.state.tokens.at(oppSlot).filter((x) => x === 56).length;
-    if (this.api.updateScore) this.api.updateScore(h0, hOpp, 'Home: ' + h0 + '/4 | Opp: ' + hOpp + '/4');
+    if (this.api.updateScore) {
+      this.api.updateScore(h0, hOpp, 'Home: ' + h0 + '/4 | Opp: ' + hOpp + '/4');
+    }
     const icons = new Array('🔵', '🔴', '🟢', '🟡');
     const misses = Array.isArray(this.state.misses) ? this.state.misses : new Array(0, 0, 0, 0);
     for (let i = 0; i < 4; i++) {
@@ -264,3 +274,178 @@ window.GameModules.ludo = {
     if (this.ruleMode === 'kill' && step + val >= 50 && this.state.kills.at(p) < 1) return false;
     return true;
   },
+  executeRoll(isAutoBot = false) {
+    SFX.dice();
+    const p = this.state.turn;
+    let val = Math.floor(Math.random() * 6) + 1;
+    if (this.api.mode === 'offline_bot' && p !== 0) {
+      if (!Array.isArray(this.state.botDry)) this.state.botDry = new Array(0, 0, 0, 0);
+      const dryCount = this.state.botDry.at(p) || 0;
+      const allInBase = this.state.tokens.at(p).every((t) => t === -1);
+      if (val !== 6 && (dryCount >= 2 || (allInBase && Math.random() < 0.35))) {
+        val = 6;
+      }
+      this.state.botDry.splice(p, 1, val === 6 ? 0 : dryCount + 1);
+    }
+    const faces = new Array('⚀', '⚁', '⚂', '⚃', '⚄', '⚅');
+    const dEl = document.getElementById('ldDice' + p);
+    if (dEl) {
+      dEl.classList.remove('dice-rolling');
+      void dEl.offsetWidth;
+      dEl.classList.add('dice-rolling');
+      dEl.innerText = faces.at(val - 1);
+    }
+    this.state.dice = val;
+    const movable = this.state.tokens.at(p)
+      .map((pos, idx) => (this.canTokenMove(p, pos, val) ? idx : -1))
+      .filter((i) => i !== -1);
+    if (movable.length === 0) {
+      this.state.rolled = false;
+      this.updateUI();
+      this.draw();
+      this.api.syncMove(this.state);
+      setTimeout(() => {
+        if (this.gameEnded) return;
+        if (this.api.mode === 'online' && p !== this.myBoardSlot) return;
+        this.nextTurnSlot();
+        this.state.rolled = false;
+        this.updateUI();
+        this.draw();
+        this.api.syncMove(this.state);
+        this.startTurnTimer();
+        if (this.api.mode === 'offline_bot' && this.state.turn !== 0) {
+          setTimeout(() => this.executeRoll(false), 600);
+        }
+      }, 650);
+      return;
+    }
+    this.state.rolled = true;
+    this.updateUI();
+    this.draw();
+    this.api.syncMove(this.state);
+    if (isAutoBot || (this.api.mode === 'offline_bot' && this.state.turn !== 0)) {
+      setTimeout(() => {
+        const pNow = this.state.turn;
+        const pToks = this.state.tokens.at(pNow);
+        let bestIdx = movable.at(0);
+        let bestScore = -999;
+        movable.forEach((idx) => {
+          const cur = pToks.at(idx);
+          const nxt = cur === -1 ? 0 : cur + val;
+          let score = 0;
+          if (cur === -1 && val === 6) score += 130;
+          if (nxt === 56) score += 115;
+          if (nxt >= 0 && nxt < 50) {
+            const myGlob = (this.starts.at(pNow) + nxt) % 52;
+            if (!this.safes.includes(myGlob)) {
+              for (const opp of this.activeSlots) {
+                if (opp === pNow) continue;
+                const hits = this.state.tokens.at(opp).some((os) => os >= 0 && os < 50 && ((this.starts.at(opp) + os) % 52) === myGlob);
+                if (hits) score += 155;
+              }
+            }
+            if (this.safes.includes(myGlob)) score += 75;
+          }
+          if (cur < 50 && nxt >= 50) score += 85;
+          score += Math.random() * 28;
+          if (score > bestScore) { bestScore = score; bestIdx = idx; }
+        });
+        this.moveToken(pNow, bestIdx);
+      }, 650);
+    }
+  },
+  getCoord(pIdx, step) {
+    if (step === -1) return null;
+    if (step === 56) return { x: 7, y: 7 };
+    if (step >= 50) return this.homes.at(pIdx).at(step - 50);
+    return this.path.at((this.starts.at(pIdx) + step) % 52);
+  },
+  getBaseOffsets() {
+    return new Array(
+      new Array({x:1.9,y:10.9},{x:4.1,y:10.9},{x:1.9,y:13.1},{x:4.1,y:13.1}),
+      new Array({x:1.9,y:1.9},{x:4.1,y:1.9},{x:1.9,y:4.1},{x:4.1,y:4.1}),
+      new Array({x:10.9,y:1.9},{x:13.1,y:1.9},{x:10.9,y:4.1},{x:13.1,y:4.1}),
+      new Array({x:10.9,y:10.9},{x:13.1,y:10.9},{x:10.9,y:13.1},{x:13.1,y:13.1})
+    );
+  },
+  handleClick(e) {
+    if (!this.state.rolled || window.isGamePaused || this.gameEnded) return;
+    const p = this.state.turn;
+    if (this.api.mode === 'online' && p !== this.myBoardSlot) return;
+    if (this.api.mode === 'offline_bot' && p !== 0) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (360 / rect.width);
+    const y = (e.clientY - rect.top) * (360 / rect.height);
+    const s = 360 / 15;
+    const baseOffsets = this.getBaseOffsets();
+    for (let i = 0; i < 4; i++) {
+      const step = this.state.tokens.at(p).at(i);
+      let cx = 0, cy = 0;
+      if (step === -1) { const pt = baseOffsets.at(p).at(i); cx = pt.x * s; cy = pt.y * s; }
+      else { const c = this.getCoord(p, step); cx = c.x * s + s / 2; cy = c.y * s + s / 2; }
+      if (Math.hypot(x - cx, y - cy) < 25 && this.canTokenMove(p, step, this.state.dice)) { this.moveToken(p, i); break; }
+    }
+  },
+  moveToken(p, idx) {
+    const val = this.state.dice, pTokens = this.state.tokens.at(p), cur = pTokens.at(idx), nextVal = cur === -1 ? 0 : cur + val;
+    pTokens.splice(idx, 1, nextVal); SFX.move();
+    let extra = (val === 6 || nextVal === 56), newStep = nextVal;
+    if (newStep >= 0 && newStep < 50) {
+      let myGlob = (this.starts.at(p) + newStep) % 52;
+      if (this.ruleMode === 'arrow') {
+        if (this.arrows[myGlob]) { newStep += this.arrows[myGlob] - myGlob; pTokens.splice(idx, 1, newStep); myGlob = (this.starts.at(p) + newStep) % 52; Core.toast('🚀 Arrow Boost!'); }
+        if (this.doubleCells.includes(myGlob)) { extra = true; Core.toast('🎲 2x Bonus Roll!'); }
+      }
+      if (!this.safes.includes(myGlob)) {
+        for (const opp of this.activeSlots) {
+          if (opp === p || (this.teamMode && (opp % 2 === p % 2))) continue;
+          const oppTokens = this.state.tokens.at(opp);
+          for (let j = 0; j < 4; j++) {
+            const oStep = oppTokens.at(j);
+            if (oStep >= 0 && oStep < 50 && ((this.starts.at(opp) + oStep) % 52) === myGlob) { oppTokens.splice(j, 1, -1); this.state.kills.splice(p, 1, this.state.kills.at(p) + 1); extra = true; SFX.capture(); Core.toast('💥 শত্রুর গুটি কাটা পড়েছে! বোনাস চাল!'); }
+          }
+        }
+      }
+    }
+    this.state.rolled = false; this.draw();
+    if (this.teamMode) {
+      const mate = (p + 2) % 4;
+      if (this.state.tokens.at(p).filter((st) => st === 56).length === 4 && this.state.tokens.at(mate).filter((st) => st === 56).length === 4) { this.gameEnded = true; clearInterval(this.turnTimer); this.api.syncMove(this.state); return this.api.onWin(this.customNames.at(p) + ' & ' + this.customNames.at(mate) + ' (Team Win)'); }
+    } else {
+      const homeCount = pTokens.filter((st) => st === 56).length;
+      if ((this.ruleMode === 'quick' && homeCount >= 1) || homeCount === 4) { this.gameEnded = true; clearInterval(this.turnTimer); this.api.syncMove(this.state); return this.api.onWin(this.customNames.at(p)); }
+    }
+    if (!extra) this.nextTurnSlot();
+    this.updateUI(); this.api.syncMove(this.state); this.startTurnTimer();
+    if (this.api.mode === 'offline_bot' && this.state.turn !== 0) setTimeout(() => this.executeRoll(false), 650);
+  },
+  draw() {
+    const ctx = this.ctx, s = 360 / 15, bo = this.getBaseOffsets();
+    ctx.fillStyle = '#fefce8'; ctx.fillRect(0, 0, 360, 360);
+    new Array({x:0,y:9*s,c:'#2563eb',dc:'#1e3a8a',l:this.customNames.at(0),o:bo.at(0)},{x:0,y:0,c:'#dc2626',dc:'#7f1d1d',l:this.customNames.at(1),o:bo.at(1)},{x:9*s,y:0,c:'#16a34a',dc:'#14532d',l:this.customNames.at(2),o:bo.at(2)},{x:9*s,y:9*s,c:'#eab308',dc:'#854d0e',l:this.customNames.at(3),o:bo.at(3)}).forEach((h) => {
+      ctx.fillStyle = h.c; ctx.fillRect(h.x, h.y, 6*s, 6*s); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(h.x + s*0.85, h.y + s*0.85, 4.3*s, 4.3*s, 14); ctx.fill(); ctx.strokeStyle = h.dc; ctx.lineWidth = 2; ctx.stroke();
+      h.o.forEach((pt) => { ctx.fillStyle = h.c; ctx.beginPath(); ctx.arc(pt.x*s, pt.y*s, s*0.52, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(pt.x*s, pt.y*s, s*0.36, 0, Math.PI*2); ctx.fill(); });
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(h.l, h.x + 3*s, h.y + 5.75*s);
+    });
+    for (let i = 1; i <= 5; i++) { ctx.fillStyle = '#3b82f6'; ctx.fillRect(7*s, (14-i)*s, s, s); ctx.fillStyle = '#ef4444'; ctx.fillRect(i*s, 7*s, s, s); ctx.fillStyle = '#22c55e'; ctx.fillRect(7*s, i*s, s, s); ctx.fillStyle = '#facc15'; ctx.fillRect((14-i)*s, 7*s, s, s); }
+    const sc = {0:'#3b82f6',13:'#ef4444',26:'#22c55e',39:'#facc15'};
+    this.safes.forEach((idx) => { const c = this.path.at(idx); ctx.fillStyle = sc[idx] || '#e2e8f0'; ctx.fillRect(c.x*s, c.y*s, s, s); ctx.fillStyle = sc[idx] ? '#fff' : '#b45309'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', c.x*s + s/2, c.y*s + s*0.72); });
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.9;
+    for (let i = 0; i <= 15; i++) { ctx.beginPath(); ctx.moveTo(i*s, 0); ctx.lineTo(i*s, 360); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i*s); ctx.lineTo(360, i*s); ctx.stroke(); }
+    const cx0 = 6*s, cy0 = 6*s, cx1 = 9*s, cy1 = 9*s, mid = 7.5*s;
+    new Array({p1:{x:cx0,y:cy1},p2:{x:cx1,y:cy1},col:'#2563eb'},{p1:{x:cx0,y:cy0},p2:{x:cx0,y:cy1},col:'#dc2626'},{p1:{x:cx0,y:cy0},p2:{x:cx1,y:cy0},col:'#16a34a'},{p1:{x:cx1,y:cy0},p2:{x:cx1,y:cy1},col:'#eab308'}).forEach((t) => { ctx.fillStyle = t.col; ctx.beginPath(); ctx.moveTo(t.p1.x, t.p1.y); ctx.lineTo(t.p2.x, t.p2.y); ctx.lineTo(mid, mid); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); });
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(mid, mid, s*0.55, 0, Math.PI*2); ctx.fill(); ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👑', mid, mid + 5);
+    for (const p of this.activeSlots) {
+      this.state.tokens.at(p).forEach((step, idx) => {
+        let cx = 0, cy = 0;
+        if (step === -1) { const pt = bo.at(p).at(idx); cx = pt.x*s; cy = pt.y*s; }
+        else { const c = this.getCoord(p, step); cx = c.x*s + s/2; cy = c.y*s + s/2; }
+        if (this.state.rolled && this.state.turn === p && this.canTokenMove(p, step, this.state.dice)) { ctx.beginPath(); ctx.arc(cx, cy, 13 + Math.sin(this.pulsePhase)*2.5, 0, Math.PI*2); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3; ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(cx + 1.5, cy + 2.5, 10, 0, Math.PI*2); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+        const g = ctx.createRadialGradient(cx - 3, cy - 3, 1.5, cx, cy, 10); g.addColorStop(0, '#fff'); g.addColorStop(0.35, this.colors.at(p)); g.addColorStop(1, this.darkColors.at(p));
+        ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI*2); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      });
+    }
+  },
+  destroy() { clearInterval(this.animLoop); clearInterval(this.turnTimer); }
+};
