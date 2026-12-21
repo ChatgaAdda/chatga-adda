@@ -9,7 +9,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*' },
-  transports: new Array('polling', 'websocket'),
+  transports: ['polling', 'websocket'],
   pingInterval: 10000,
   pingTimeout: 8000
 });
@@ -34,8 +34,8 @@ const defaultConfig = {
   whatsappUrl: 'https://wa.me/8801871682222',
   whatsappDisplay: '01871682222',
   telegramUrl: 'https://t.me/ShykatAllinOneBot',
-  notice: '🎮 স্বাগতম Chatga Adda-তে! ৪০টি প্রিমিয়াম গেম খেলুন ফ্রি অফলাইন ও অনলাইনে! 📲 অফলাইন অ্যাপ (APK) ডাউনলোড করতে নিচে Scroll করুন ⬇',
-  gameOrder: new Array()
+  notice: '🎮 স্বাগতম Chatga Adda-তে! ৪০টি প্রিমিয়াম গেম খেলুন ফ্রি অফলাইন ও অনলাইনে! 🎁 প্রতিদিন ফ্রি কয়েন বোনাস নিন!',
+  gameOrder: []
 };
 
 let siteConfig = { ...defaultConfig };
@@ -89,16 +89,16 @@ function sendAutoBackupToTelegram(reason) {
     caption: '💾 Chatga Adda Auto-Backup\n📌 কারণ: ' + reason + '\n👥 মোট প্লেয়ার: ' + players.size + ' জন'
   }).catch(() => {});
 }
-
 function getOrCreatePlayer(playerId, name, clientCoins = null, clientWins = null) {
   if (!players.has(playerId)) {
-    const restoredCoins = (typeof clientCoins === 'number' && clientCoins >= 0) ? clientCoins : 500;
-    const restoredWins = (typeof clientWins === 'number' && clientWins >= 0) ? clientWins : 0;
+    const safeCoins = (typeof clientCoins === 'number' && clientCoins >= 0 && clientCoins <= 500) ? clientCoins : 500;
+    const safeWins = (typeof clientWins === 'number' && clientWins >= 0 && clientWins <= 100) ? clientWins : 0;
     players.set(playerId, {
       id: playerId,
       name: name || 'Chittagong Star',
-      coins: restoredCoins,
-      wins: restoredWins
+      coins: safeCoins,
+      wins: safeWins,
+      lastBonusDate: ''
     });
     saveDataToDisk();
   } else {
@@ -144,13 +144,8 @@ function awardRoomVictory(room, winnerPlayerId, reasonText) {
   rooms.delete(room.code);
 }
 
-app.get('/ping', (req, res) => {
-  res.status(200).send('pong');
-});
-
-app.get('/api/config', (req, res) => {
-  res.json(siteConfig);
-});
+app.get('/ping', (req, res) => res.status(200).send('pong'));
+app.get('/api/config', (req, res) => res.json(siteConfig));
 
 app.post('/api/order', (req, res) => {
   const { playerId, playerName, coins, price, method, senderNumber, trxId } = req.body;
@@ -192,10 +187,10 @@ app.post('/api/order', (req, res) => {
       '🕒 সময়: ' + orderObj.createdAt;
     bot.sendMessage(ADMIN_ID, msg, {
       reply_markup: {
-        inline_keyboard: new Array(new Array(
+        inline_keyboard: [[
           { text: '✅ Approve Coins', callback_data: 'approve_' + orderId },
           { text: '❌ Reject', callback_data: 'reject_' + orderId }
-        ))
+        ]]
       }
     }).catch((e) => console.error('TG Send Error:', e.message));
   }
@@ -212,55 +207,51 @@ io.on('connection', (socket) => {
     io.emit('online_count', onlineSockets.size);
   });
 
+  socket.on('claim_daily_bonus', ({ playerId }) => {
+    if (!playerId || !players.has(playerId)) return;
+    const p = players.get(playerId);
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    if (p.lastBonusDate === today) {
+      return socket.emit('room_error', 'আজকের ডেইলি বোনাস ইতিমধ্যে নেওয়া হয়েছে! আগামীকাল আবার আসুন।');
+    }
+    p.lastBonusDate = today;
+    p.coins += 50;
+    saveDataToDisk();
+    socket.emit('player_sync', p);
+    socket.emit('coins_approved', { coins: 50, total: p.coins });
+  });
+
   socket.on('update_profile', ({ playerId, name }) => {
     if (!playerId || !name) return;
-    const p = getOrCreatePlayer(playerId, name.trim());
+    const p = getOrCreatePlayer(playerId, name.trim().slice(0, 16));
     saveDataToDisk();
     socket.emit('player_sync', p);
   });
 
   socket.on('create_room', ({ playerId, playerName, gameId, maxPlayers, teamMode, durationMin }) => {
     const p = getOrCreatePlayer(playerId, playerName);
-    if (p.coins < 50) {
-      return socket.emit('room_error', 'অনলাইন ম্যাচ খেলতে কমপক্ষে ৫০ কয়েন লাগবে!');
-    }
+    if (p.coins < 50) return socket.emit('room_error', 'অনলাইন ম্যাচ খেলতে কমপক্ষে ৫০ কয়েন লাগবে!');
     p.coins -= 50;
     saveDataToDisk();
     socket.emit('player_sync', p);
 
     let code;
-    do {
-      code = String(Math.floor(1000 + Math.random() * 9000));
-    } while (rooms.has(code));
+    do { code = String(Math.floor(1000 + Math.random() * 9000)); } while (rooms.has(code));
 
     const cap = gameId === 'ludo' ? Math.min(4, Math.max(2, Number(maxPlayers) || 2)) : 2;
     const isTeam = gameId === 'ludo' && cap === 4 && Boolean(teamMode);
-    const dur = Number(durationMin) === 0 ? 0 : (new Array(2, 5, 10).includes(Number(durationMin)) ? Number(durationMin) : 2);
+    const dur = Number(durationMin) === 0 ? 0 : ([2, 5, 10].includes(Number(durationMin)) ? Number(durationMin) : 2);
 
     const room = {
-      code,
-      gameId,
-      entryFee: 50,
-      maxPlayers: cap,
-      teamMode: isTeam,
-      durationMin: dur,
-      started: false,
-      rewarded: false,
-      players: new Array({ id: playerId, name: p.name, slot: 0, socketId: socket.id }),
+      code, gameId, entryFee: 50, maxPlayers: cap, teamMode: isTeam, durationMin: dur,
+      started: false, rewarded: false,
+      players: [{ id: playerId, name: p.name, slot: 0, socketId: socket.id }],
       state: null
     };
     rooms.set(code, room);
     socket.join(code);
     socket.currentRoom = code;
-    socket.emit('room_created', {
-      code,
-      slot: 0,
-      gameId,
-      maxPlayers: cap,
-      teamMode: isTeam,
-      durationMin: dur,
-      players: room.players
-    });
+    socket.emit('room_created', { code, slot: 0, gameId, maxPlayers: cap, teamMode: isTeam, durationMin: dur, players: room.players });
   });
 
   socket.on('cancel_room', ({ playerId, code }) => {
@@ -279,44 +270,28 @@ io.on('connection', (socket) => {
       saveDataToDisk();
     } else if (room.started && !room.rewarded) {
       const survivor = room.players.find((pl) => pl.id !== playerId);
-      if (survivor) {
-        awardRoomVictory(room, survivor.id, 'প্রতিপক্ষ গেম থেকে বের হয়ে যাওয়ায় আপনি বিজয়ী!');
-      } else {
-        rooms.delete(cleanCode);
-      }
+      if (survivor) awardRoomVictory(room, survivor.id, 'প্রতিপক্ষ গেম থেকে বের হয়ে যাওয়ায় আপনি বিজয়ী!');
+      else rooms.delete(cleanCode);
     }
   });
 
   socket.on('join_room', ({ playerId, playerName, code }) => {
     const cleanCode = String(code || '').trim();
     const room = rooms.get(cleanCode);
-    if (!room) {
-      return socket.emit('room_error', 'ভুল রুম কোড! সঠিক ৪ ডিজিটের কোড দিন।');
-    }
+    if (!room) return socket.emit('room_error', 'ভুল রুম কোড! সঠিক ৪ ডিজিটের কোড দিন।');
     const existing = room.players.find((pl) => pl.id === playerId);
     if (existing) {
       existing.socketId = socket.id;
       socket.join(cleanCode);
       socket.currentRoom = cleanCode;
       return socket.emit('room_joined', {
-        code: cleanCode,
-        gameId: room.gameId,
-        slot: existing.slot,
-        maxPlayers: room.maxPlayers,
-        teamMode: room.teamMode,
-        durationMin: room.durationMin,
-        started: room.started,
-        players: room.players,
-        state: room.state
+        code: cleanCode, gameId: room.gameId, slot: existing.slot, maxPlayers: room.maxPlayers,
+        teamMode: room.teamMode, durationMin: room.durationMin, started: room.started, players: room.players, state: room.state
       });
     }
-    if (room.players.length >= room.maxPlayers) {
-      return socket.emit('room_error', 'এই রুমটি ইতিমধ্যে পূর্ণ হয়ে গেছে!');
-    }
+    if (room.players.length >= room.maxPlayers) return socket.emit('room_error', 'এই রুমটি ইতিমধ্যে পূর্ণ হয়ে গেছে!');
     const p = getOrCreatePlayer(playerId, playerName);
-    if (p.coins < room.entryFee) {
-      return socket.emit('room_error', 'ম্যাচে জয়েন করতে ' + room.entryFee + ' কয়েন প্রয়োজন!');
-    }
+    if (p.coins < room.entryFee) return socket.emit('room_error', 'ম্যাচে জয়েন করতে ' + room.entryFee + ' কয়েন প্রয়োজন!');
     p.coins -= room.entryFee;
     saveDataToDisk();
     socket.emit('player_sync', p);
@@ -325,20 +300,11 @@ io.on('connection', (socket) => {
     room.players.push({ id: playerId, name: p.name, slot, socketId: socket.id });
     socket.join(cleanCode);
     socket.currentRoom = cleanCode;
-    if (room.players.length >= room.maxPlayers) {
-      room.started = true;
-    }
+    if (room.players.length >= room.maxPlayers) room.started = true;
 
     io.to(cleanCode).emit('room_joined', {
-      code: cleanCode,
-      gameId: room.gameId,
-      slot,
-      maxPlayers: room.maxPlayers,
-      teamMode: room.teamMode,
-      durationMin: room.durationMin,
-      started: room.started,
-      players: room.players,
-      state: room.state
+      code: cleanCode, gameId: room.gameId, slot, maxPlayers: room.maxPlayers,
+      teamMode: room.teamMode, durationMin: room.durationMin, started: room.started, players: room.players, state: room.state
     });
   });
 
@@ -355,72 +321,55 @@ io.on('connection', (socket) => {
   socket.on('room_pause', ({ code, paused, byName }) => {
     const cleanCode = String(code || '').trim();
     if (!rooms.has(cleanCode)) return;
-    socket.to(cleanCode).emit('room_pause_sync', {
-      paused: Boolean(paused),
-      byName: String(byName || 'Opponent')
-    });
+    socket.to(cleanCode).emit('room_pause_sync', { paused: Boolean(paused), byName: String(byName || 'Opponent') });
   });
 
   socket.on('room_chat', ({ code, sender, text, isEmoji }) => {
     const cleanCode = String(code || '').trim();
     if (!rooms.has(cleanCode) || !text) return;
-    const cleanText = String(text).trim().slice(0, 60);
     io.to(cleanCode).emit('room_chat_msg', {
       sender: String(sender || 'Player').slice(0, 16),
-      text: cleanText,
+      text: String(text).trim().slice(0, 60),
       isEmoji: Boolean(isEmoji)
     });
   });
 
   socket.on('voice_signal', ({ code, targetSocketId, signal }) => {
-    if (targetSocketId) {
-      io.to(targetSocketId).emit('voice_signal', {
-        fromSocketId: socket.id,
-        signal
-      });
-    } else if (code) {
-      socket.to(String(code).trim()).emit('voice_signal', {
-        fromSocketId: socket.id,
-        signal
-      });
-    }
+    if (targetSocketId) io.to(targetSocketId).emit('voice_signal', { fromSocketId: socket.id, signal });
+    else if (code) socket.to(String(code).trim()).emit('voice_signal', { fromSocketId: socket.id, signal });
   });
+
   socket.on('p2p_signal', ({ code, targetSocketId, signal }) => {
-    if (targetSocketId) {
-      io.to(targetSocketId).emit('p2p_signal', {
-        fromSocketId: socket.id,
-        signal
-      });
-    } else if (code) {
-      socket.to(String(code).trim()).emit('p2p_signal', {
-        fromSocketId: socket.id,
-        signal
-      });
-    }
+    if (targetSocketId) io.to(targetSocketId).emit('p2p_signal', { fromSocketId: socket.id, signal });
+    else if (code) socket.to(String(code).trim()).emit('p2p_signal', { fromSocketId: socket.id, signal });
   });
 
   socket.on('claim_win', ({ playerId, code }) => {
-    if (code && rooms.has(code)) {
-      const room = rooms.get(code);
-      awardRoomVictory(room, playerId, 'ম্যাচ জয়ী!');
-    } else {
+    if (code && rooms.has(code)) awardRoomVictory(rooms.get(code), playerId, 'ম্যাচ জয়ী!');
+    else if (players.has(playerId)) {
       const p = players.get(playerId);
-      if (p) {
-        p.wins += 1;
-        saveDataToDisk();
-        socket.emit('player_sync', p);
-      }
+      p.wins += 1;
+      saveDataToDisk();
+      socket.emit('player_sync', p);
     }
   });
 
   socket.on('disconnect', () => {
     if (socket.currentRoom && rooms.has(socket.currentRoom)) {
       const room = rooms.get(socket.currentRoom);
-      if (room.started && !room.rewarded) {
+      if (!room.started && !room.rewarded) {
+        room.players.forEach((pl) => {
+          if (players.has(pl.id)) {
+            const member = players.get(pl.id);
+            member.coins += room.entryFee;
+            io.to(pl.socketId).emit('player_sync', member);
+          }
+        });
+        rooms.delete(socket.currentRoom);
+        saveDataToDisk();
+      } else if (room.started && !room.rewarded) {
         const survivor = room.players.find((pl) => pl.socketId !== socket.id);
-        if (survivor) {
-          awardRoomVictory(room, survivor.id, 'প্রতিপক্ষ ডিসকানেক্ট হওয়ায় আপনি বিজয়ী!');
-        }
+        if (survivor) awardRoomVictory(room, survivor.id, 'প্রতিপক্ষ ডিসকানেক্ট হওয়ায় আপনি বিজয়ী!');
       }
     }
     if (socket.playerId && onlineSockets.get(socket.playerId) === socket.id) {
@@ -435,114 +384,76 @@ if (bot) {
     return String(chatId) === ADMIN_ID;
   };
 
-  const ALL_GAMES_META = new Array(
-    { id: 'ludo', name: 'Ludo Star Royal' },
-    { id: 'snake', name: 'Nokia Classic Snake' },
-    { id: 'hockey', name: 'Neon Air Hockey' },
-    { id: 'carrom', name: 'Chicken Jump' },
-    { id: 'tank', name: 'Tank Battle' },
-    { id: 'pong', name: 'Ping Pong Battle' },
-    { id: 'penalty', name: 'Penalty Shootout Pro' },
-    { id: 'dots', name: 'Chattogram Hill Run' },
-    { id: 'tictactoe', name: 'Tic-Tac-Toe Neon' },
-    { id: 'sumo', name: 'Archer Duel 3D' },
-    { id: 'bounce', name: 'Nokia Bounce World' },
-    { id: 'spaceimpact', name: 'Space Impact Pro' },
-    { id: 'brick', name: 'Brick Breaker DX' },
-    { id: 'knife', name: 'Knife Hit 2P' },
-    { id: 'colorswitch', name: 'Color Switch' },
-    { id: 'flappy', name: 'Beach Ball Volley' },
-    { id: 'memory', name: 'Memory Match' },
-    { id: 'fruit', name: '2-Over Cricket Pro' },
-    { id: 'stack', name: 'Stack Tower' },
-    { id: 'tug', name: 'Tug of War Pro' },
-    { id: 'tankbattle', name: 'Tank War 3D' },
-    { id: 'brickblast', name: 'Brick Blast Volley' },
-    { id: 'moneygrabber', name: 'Gold Miner 1v1' },
-    { id: 'fruitduel', name: 'Fruit Duel 1v1' },
-    { id: 'pool', name: '8-Ball Pool Pro' },
-    { id: 'blockfit', name: 'Falling Wall Fit' },
-    { id: 'basketball', name: 'Hoop Battle 1v1' },
-    { id: 'archery', name: 'Archery Target Pro' },
-    { id: 'darts', name: '301 Darts Pro' },
-    { id: 'bowling', name: 'Cornhole Toss Pro' },
-    { id: 'flappybird', name: 'Sky Bird 1v1' },
-    { id: 'airhockey', name: 'Spike Attacks' },
-    { id: 'carrompro', name: 'Carrom Striker Pro' },
-    { id: 'knifehit', name: 'Knife Master 1v1' },
-    { id: 'connect4', name: 'Connect 4 Pro' },
-    { id: 'cyberpong', name: 'Cyber Pong 1v1' },
-    { id: 'towerstack', name: 'Tower Stack 3D' },
-    { id: 'dotboxes', name: 'Dots & Boxes Pro' },
-    { id: 'memoryflip', name: 'Memory Duel 1v1' },
-    { id: 'penaltykick', name: 'Penalty Kick 1v1' }
-  );
+  const ALL_GAMES_META = [
+    { id: 'ludo', name: 'Ludo Star Royal' }, { id: 'snake', name: 'Nokia Classic Snake' },
+    { id: 'hockey', name: 'Neon Air Hockey' }, { id: 'carrom', name: 'Chicken Jump' },
+    { id: 'tank', name: 'Tank Battle' }, { id: 'pong', name: 'Ping Pong Battle' },
+    { id: 'penalty', name: 'Penalty Shootout Pro' }, { id: 'dots', name: 'Chattogram Hill Run' },
+    { id: 'tictactoe', name: 'Tic-Tac-Toe Neon' }, { id: 'sumo', name: 'Archer Duel 3D' },
+    { id: 'bounce', name: 'Nokia Bounce World' }, { id: 'spaceimpact', name: 'Space Impact Pro' },
+    { id: 'brick', name: 'Brick Breaker DX' }, { id: 'knife', name: 'Knife Hit 2P' },
+    { id: 'colorswitch', name: 'Color Switch' }, { id: 'flappy', name: 'Beach Ball Volley' },
+    { id: 'memory', name: 'Memory Match' }, { id: 'fruit', name: '2-Over Cricket Pro' },
+    { id: 'stack', name: 'Stack Tower' }, { id: 'tug', name: 'Tug of War Pro' },
+    { id: 'tankbattle', name: 'Tank War 3D' }, { id: 'brickblast', name: 'Brick Blast Volley' },
+    { id: 'moneygrabber', name: 'Gold Miner 1v1' }, { id: 'fruitduel', name: 'Fruit Duel 1v1' },
+    { id: 'pool', name: '8-Ball Pool Pro' }, { id: 'blockfit', name: 'Falling Wall Fit' },
+    { id: 'basketball', name: 'Hoop Battle 1v1' }, { id: 'archery', name: 'Archery Target Pro' },
+    { id: 'darts', name: '301 Darts Pro' }, { id: 'bowling', name: 'Cornhole Toss Pro' },
+    { id: 'flappybird', name: 'Sky Bird 1v1' }, { id: 'airhockey', name: 'Spike Attacks' },
+    { id: 'carrompro', name: 'Carrom Striker Pro' }, { id: 'knifehit', name: 'Knife Master 1v1' },
+    { id: 'connect4', name: 'Connect 4 Pro' }, { id: 'cyberpong', name: 'Cyber Pong 1v1' },
+    { id: 'towerstack', name: 'Tower Stack 3D' }, { id: 'dotboxes', name: 'Dots & Boxes Pro' },
+    { id: 'memoryflip', name: 'Memory Duel 1v1' }, { id: 'penaltykick', name: 'Penalty Kick 1v1' }
+  ];
   const ALL_GAME_IDS = ALL_GAMES_META.map((g) => g.id);
 
   function getOrderedGameList() {
-    const saved = Array.isArray(siteConfig.gameOrder) ? siteConfig.gameOrder : new Array();
+    const saved = Array.isArray(siteConfig.gameOrder) ? siteConfig.gameOrder : [];
     const list = saved.filter((id) => ALL_GAME_IDS.includes(id));
     ALL_GAME_IDS.forEach((id) => { if (!list.includes(id)) list.push(id); });
     return list;
   }
 
   bot.onText(/^\/(start|help)$/, (msg) => {
-    if (!isAdmin(msg)) {
-      return bot.sendMessage(msg.chat.id, '🇧🇩 স্বাগতম Chatga Adda (চাটগাঁ আড্ডা)-তে! ওয়েবসাইট ভিজিট করে ৪০টি মজার গেম খেলুন।');
-    }
+    if (!isAdmin(msg)) return bot.sendMessage(msg.chat.id, '🇧🇩 স্বাগতম Chatga Adda (চাটগাঁ আড্ডা)-তে! ওয়েবসাইট ভিজিট করে ৪০টি মজার গেম খেলুন।');
     const helpText =
-      '👑 Chatga Adda (চাটগাঁ আড্ডা) — অ্যাডমিন কন্ট্রোল\n' +
-      '━━━━━━━━━━━━━━━━━━━━\n' +
-      '💳 বর্তমান পেমেন্ট নম্বর:\n' +
-      '• bKash: ' + siteConfig.bkash + '\n' +
-      '• Nagad: ' + siteConfig.nagad + '\n' +
-      '• Rocket: ' + siteConfig.rocket + '\n\n' +
-      '🛠 অ্যাডমিন কমান্ডসমূহ:\n' +
-      '• /games — ৪০টি গেমের সিরিয়াল লিস্ট দেখুন\n' +
-      '• /move <gameId> <number> — গেম আগে-পরে সাজান\n' +
-      '• /resetorder — গেম সিরিয়াল রিসেট করুন\n' +
-      '• /setnumbers <bkash> <nagad> <rocket>\n' +
-      '• /setpromo <site1> <url1> <site2> <url2>\n' +
-      '• /setsupport <whatsappUrl> <telegramUrl>\n' +
-      '• /notice <message> অথবা /notice off\n' +
-      '• /addcoins <playerId> <amount>\n' +
-      '• /backup — এখনই ব্যাকআপ ফাইল নিন\n' +
-      '• /restore — ব্যাকআপ ফাইলে রিপ্লাই দিয়ে ডেটা রিস্টোর করুন\n' +
-      '• /stats — লাইভ প্লেয়ার ও অর্ডার স্ট্যাটাস';
+      '👑 Chatga Adda — অ্যাডমিন কন্ট্রোল\n━━━━━━━━━━━━━━━━━━━━\n' +
+      '• /games — ৪০টি গেমের সিরিয়াল\n• /move <gameId> <number>\n• /resetorder\n' +
+      '• /setnumbers <bkash> <nagad> <rocket>\n• /setpromo <s1> <u1> <s2> <u2>\n' +
+      '• /setsupport <waUrl> <tgUrl>\n• /notice <msg|off>\n' +
+      '• /addcoins <playerId> <amount>\n• /backup | /restore | /stats';
     bot.sendMessage(ADMIN_ID, helpText);
   });
 
   bot.onText(/^\/games$/, (msg) => {
     if (!isAdmin(msg)) return;
-    const list = getOrderedGameList();
-    const lines = list.map((id, idx) => {
+    const lines = getOrderedGameList().map((id, idx) => {
       const meta = ALL_GAMES_META.find((g) => g.id === id);
       return (idx + 1) + '. ' + id + ' — ' + (meta ? meta.name : id);
     }).join('\n');
-    bot.sendMessage(ADMIN_ID, '🎮 বর্তমান ৪০টি গেমের সিরিয়াল ও নাম:\n━━━━━━━━━━━━━━━━━━━━\n' + lines + '\n\n💡 পজিশন বদলাতে লিখুন: /move <gameId> <number>\nউদাহরণ: /move dots 1');
+    bot.sendMessage(ADMIN_ID, '🎮 ৪০টি গেমের সিরিয়াল:\n' + lines);
   });
 
   bot.onText(/^\/move\s+(\S+)\s+(\d+)$/, (msg, match) => {
     if (!isAdmin(msg)) return;
     const gid = match.at(1).trim().toLowerCase();
     const targetPos = Math.max(1, Math.min(40, Number(match.at(2)))) - 1;
-    if (!ALL_GAME_IDS.includes(gid)) {
-      return bot.sendMessage(ADMIN_ID, '⚠️ ভুল Game ID! সঠিক আইডি দেখতে /games লিখুন।');
-    }
+    if (!ALL_GAME_IDS.includes(gid)) return bot.sendMessage(ADMIN_ID, '⚠️ ভুল Game ID!');
     const list = getOrderedGameList().filter((id) => id !== gid);
     list.splice(targetPos, 0, gid);
     siteConfig.gameOrder = list;
     saveDataToDisk();
     io.emit('config_update', siteConfig);
-    bot.sendMessage(ADMIN_ID, '✅ "' + gid + '" গেমটি এখন ' + (targetPos + 1) + ' নম্বরে সেট করা হয়েছে!');
+    bot.sendMessage(ADMIN_ID, '✅ "' + gid + '" গেমটি ' + (targetPos + 1) + ' নম্বরে সেট হয়েছে!');
   });
 
   bot.onText(/^\/resetorder$/, (msg) => {
     if (!isAdmin(msg)) return;
-    siteConfig.gameOrder = new Array();
+    siteConfig.gameOrder = [];
     saveDataToDisk();
     io.emit('config_update', siteConfig);
-    bot.sendMessage(ADMIN_ID, '🔄 সব গেমের সিরিয়াল আগের মতো রিসেট করা হয়েছে!');
+    bot.sendMessage(ADMIN_ID, '🔄 গেমের সিরিয়াল রিসেট হয়েছে!');
   });
 
   bot.onText(/^\/backup$/, (msg) => {
@@ -554,54 +465,39 @@ if (bot) {
   bot.onText(/^\/restore$/, async (msg) => {
     if (!isAdmin(msg)) return;
     const doc = msg.reply_to_message && msg.reply_to_message.document;
-    if (!doc) {
-      return bot.sendMessage(ADMIN_ID, '⚠️ আগের পাঠানো data.json ব্যাকআপ ফাইলটিতে Reply করে /restore লিখুন।');
-    }
+    if (!doc) return bot.sendMessage(ADMIN_ID, '⚠️ data.json ফাইলে Reply করে /restore লিখুন।');
     try {
-      const fileLink = await bot.getFileLink(doc.file_id);
-      const res = await fetch(fileLink);
+      const res = await fetch(await bot.getFileLink(doc.file_id));
       const raw = await res.json();
       if (raw.siteConfig) siteConfig = { ...defaultConfig, ...raw.siteConfig };
-      if (Array.isArray(raw.players)) {
-        raw.players.forEach((p) => players.set(p.id, p));
-      }
+      if (Array.isArray(raw.players)) raw.players.forEach((p) => players.set(p.id, p));
       if (raw.orderSeq) orderSeq = raw.orderSeq;
       if (raw.totalApprovedOrders) totalApprovedOrders = raw.totalApprovedOrders;
       saveDataToDisk();
       io.emit('config_update', siteConfig);
       bot.sendMessage(ADMIN_ID, '✅ ব্যাকআপ রিস্টোর সফল হয়েছে! মোট প্লেয়ার: ' + players.size + ' জন');
-    } catch (e) {
-      bot.sendMessage(ADMIN_ID, '❌ রিস্টোর ব্যর্থ হয়েছে: ' + e.message);
-    }
+    } catch (e) { bot.sendMessage(ADMIN_ID, '❌ রিস্টোর ব্যর্থ: ' + e.message); }
   });
 
   bot.onText(/^\/setnumbers\s+(\S+)\s+(\S+)\s+(\S+)$/, (msg, match) => {
     if (!isAdmin(msg)) return;
-    siteConfig.bkash = match.at(1);
-    siteConfig.nagad = match.at(2);
-    siteConfig.rocket = match.at(3);
-    saveDataToDisk();
-    io.emit('config_update', siteConfig);
-    bot.sendMessage(ADMIN_ID, '✅ পেমেন্ট নম্বর আপডেট ও সেভ হয়েছে!');
+    siteConfig.bkash = match.at(1); siteConfig.nagad = match.at(2); siteConfig.rocket = match.at(3);
+    saveDataToDisk(); io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, '✅ পেমেন্ট নম্বর আপডেট হয়েছে!');
   });
 
   bot.onText(/^\/setpromo\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$/, (msg, match) => {
     if (!isAdmin(msg)) return;
-    siteConfig.promo1Name = match.at(1);
-    siteConfig.promo1Url = match.at(2);
-    siteConfig.promo2Name = match.at(3);
-    siteConfig.promo2Url = match.at(4);
-    saveDataToDisk();
-    io.emit('config_update', siteConfig);
-    bot.sendMessage(ADMIN_ID, '✅ পার্টনার প্রমোশন ব্যানার আপডেট হয়েছে!');
+    siteConfig.promo1Name = match.at(1); siteConfig.promo1Url = match.at(2);
+    siteConfig.promo2Name = match.at(3); siteConfig.promo2Url = match.at(4);
+    saveDataToDisk(); io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, '✅ প্রমোশন ব্যানার আপডেট হয়েছে!');
   });
 
   bot.onText(/^\/setsupport\s+(\S+)\s+(\S+)$/, (msg, match) => {
     if (!isAdmin(msg)) return;
-    siteConfig.whatsappUrl = match.at(1);
-    siteConfig.telegramUrl = match.at(2);
-    saveDataToDisk();
-    io.emit('config_update', siteConfig);
+    siteConfig.whatsappUrl = match.at(1); siteConfig.telegramUrl = match.at(2);
+    saveDataToDisk(); io.emit('config_update', siteConfig);
     bot.sendMessage(ADMIN_ID, '✅ সাপোর্ট লিংক আপডেট হয়েছে!');
   });
 
@@ -609,8 +505,7 @@ if (bot) {
     if (!isAdmin(msg)) return;
     const text = match.at(1).trim();
     siteConfig.notice = text.toLowerCase() === 'off' ? '' : text;
-    saveDataToDisk();
-    io.emit('config_update', siteConfig);
+    saveDataToDisk(); io.emit('config_update', siteConfig);
     bot.sendMessage(ADMIN_ID, siteConfig.notice ? '✅ লাইভ নোটিশ আপডেট হয়েছে!' : '🔕 লাইভ নোটিশ বন্ধ করা হয়েছে।');
   });
 
@@ -632,55 +527,33 @@ if (bot) {
 
   bot.onText(/^\/stats$/, (msg) => {
     if (!isAdmin(msg)) return;
-    const statsMsg =
-      '📊 Chatga Adda লাইভ স্ট্যাটাস\n' +
-      '🟢 অনলাইন প্লেয়ার: ' + onlineSockets.size + ' জন\n' +
-      '👥 মোট রেজিস্টার্ড প্লেয়ার: ' + players.size + ' জন\n' +
-      '🎮 অ্যাক্টিভ গেম রুম: ' + rooms.size + ' টি\n' +
-      '✅ মোট অ্যাপ্রুভড অর্ডার: ' + totalApprovedOrders + ' টি';
-    bot.sendMessage(ADMIN_ID, statsMsg);
+    bot.sendMessage(ADMIN_ID,
+      '📊 Chatga Adda লাইভ স্ট্যাটাস\n🟢 অনলাইন: ' + onlineSockets.size + ' জন\n👥 মোট প্লেয়ার: ' + players.size +
+      ' জন\n🎮 অ্যাক্টিভ রুম: ' + rooms.size + ' টি\n✅ অ্যাপ্রুভড অর্ডার: ' + totalApprovedOrders + ' টি'
+    );
   });
 
   bot.on('callback_query', (query) => {
     if (!isAdmin(query)) return;
-    const parts = query.data.split('_');
-    const action = parts.at(0);
-    const orderId = parts.at(1);
+    const [action, orderId] = query.data.split('_');
     const ord = orders.get(orderId);
     bot.answerCallbackQuery(query.id);
     if (!ord || ord.status !== 'Pending') {
-      return bot.editMessageText('⚠️ এই অর্ডারটি ইতিপূর্বে প্রসেস করা হয়েছে।', {
-        chat_id: ADMIN_ID,
-        message_id: query.message.message_id
-      });
+      return bot.editMessageText('⚠️ অর্ডারটি ইতিপূর্বে প্রসেস করা হয়েছে।', { chat_id: ADMIN_ID, message_id: query.message.message_id });
     }
     if (action === 'approve') {
-      ord.status = 'Approved';
-      totalApprovedOrders += 1;
+      ord.status = 'Approved'; totalApprovedOrders += 1;
       const p = getOrCreatePlayer(ord.playerId, ord.playerName);
-      p.coins += ord.coins;
-      saveDataToDisk();
+      p.coins += ord.coins; saveDataToDisk();
       sendAutoBackupToTelegram('Order #' + orderId + ' Approved (+' + ord.coins + ' Coins)');
       const sid = onlineSockets.get(ord.playerId);
-      if (sid) {
-        io.to(sid).emit('player_sync', p);
-        io.to(sid).emit('coins_approved', { coins: ord.coins, total: p.coins });
-      }
-      bot.editMessageText(
-        '✅ Approved (#' + orderId + ')\n👤 ' + ord.playerName + ' (' + ord.playerId + ')\n🪙 যোগ হয়েছে: +' + ord.coins + ' Coins (মোট: ' + p.coins + ')',
-        { chat_id: ADMIN_ID, message_id: query.message.message_id }
-      );
+      if (sid) { io.to(sid).emit('player_sync', p); io.to(sid).emit('coins_approved', { coins: ord.coins, total: p.coins }); }
+      bot.editMessageText('✅ Approved (#' + orderId + ')\n👤 ' + ord.playerName + '\n🪙 +' + ord.coins + ' Coins', { chat_id: ADMIN_ID, message_id: query.message.message_id });
     } else if (action === 'reject') {
-      ord.status = 'Rejected';
-      saveDataToDisk();
-      bot.editMessageText(
-        '❌ Rejected (#' + orderId + ')\n👤 ' + ord.playerName + ' (' + ord.playerId + ') — পেমেন্ট বাতিল করা হয়েছে।',
-        { chat_id: ADMIN_ID, message_id: query.message.message_id }
-      );
+      ord.status = 'Rejected'; saveDataToDisk();
+      bot.editMessageText('❌ Rejected (#' + orderId + ')\n👤 ' + ord.playerName, { chat_id: ADMIN_ID, message_id: query.message.message_id });
     }
   });
 }
 
-server.listen(PORT, () => {
-  console.log('Chatga Adda server running on port ' + PORT);
-});
+server.listen(PORT, () => console.log('Chatga Adda server running on port ' + PORT));
