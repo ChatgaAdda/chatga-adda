@@ -1,7 +1,7 @@
 {
   "name": "chatga-adda",
-  "version": "2.0.0",
-  "description": "Chatga Adda (চাটগাঁ আড্ডা) - 20-in-1 Offline & Online Multiplayer Game Hub",
+  "version": "2.1.0",
+  "description": "Chatga Adda (চাটগাঁ আড্ডা) - 40-in-1 Offline & Online Multiplayer Game Hub",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
