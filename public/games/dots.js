@@ -24,20 +24,31 @@ window.GameModules.dots = {
     this.ctx = this.canvas.getContext('2d');
     this.particles = new Array();
 
-    let sx = 0, sy = 0;
+    let sx = 0, sy = 0, swiped = false;
     this.canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       sx = e.clientX;
       sy = e.clientY;
+      swiped = false;
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (swiped || !sx) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.hypot(dx, dy) >= 18) {
+        swiped = true;
+        const slot = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
+        if (Math.abs(dx) > Math.abs(dy)) this.moveLane(slot, dx > 0 ? 1 : -1);
+        else if (dy < 0) this.jump(slot);
+        else this.slide(slot);
+      }
     });
     this.canvas.addEventListener('pointerup', (e) => {
       e.preventDefault();
-      const slot = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
-      const dx = e.clientX - sx, dy = e.clientY - sy;
-      if (Math.hypot(dx, dy) < 16) return this.jump(slot);
-      if (Math.abs(dx) > Math.abs(dy)) this.moveLane(slot, dx > 0 ? 1 : -1);
-      else if (dy < 0) this.jump(slot);
-      else this.slide(slot);
+      if (!swiped && sx) {
+        const slot = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
+        this.jump(slot);
+      }
+      sx = 0;
     });
 
     this.setupMission(true);
@@ -76,7 +87,7 @@ window.GameModules.dots = {
     if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
-    if (!r || r.stunT > 20) return;
+    if (!r) return;
     SFX.click();
     r.lane = Math.max(0, Math.min(2, r.lane + dir));
     if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'lane', slot, lane: r.lane });
@@ -85,10 +96,10 @@ window.GameModules.dots = {
     if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
-    if (r && r.jumpZ === 0 && r.stunT <= 20) {
+    if (r && r.jumpZ === 0) {
       SFX.move();
-      r.vz = 14.4;
       r.slideT = 0;
+      r.vz = 14.5;
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'jump', slot });
     }
   },
@@ -96,9 +107,9 @@ window.GameModules.dots = {
     if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
-    if (r && r.stunT <= 20) {
+    if (r) {
       SFX.click();
-      r.slideT = 36;
+      r.slideT = 32;
       r.jumpZ = 0;
       r.vz = 0;
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'slide', slot });
@@ -166,10 +177,10 @@ window.GameModules.dots = {
       const activeList = this.isPass2P ? new Array(this.p2Turn) : ((this.isOnline || this.isBot) ? new Array(0, 1) : new Array(0));
       activeList.forEach((idx) => {
         const r = this.runners.at(idx);
-        r.x += (laneX.at(r.lane) - r.x) * 0.28;
-        if (r.jumpZ > 0 || r.vz !== 0) { r.jumpZ += r.vz; r.vz -= 0.72; if (r.jumpZ <= 0) { r.jumpZ = 0; r.vz = 0; } }
-        if (r.slideT > 0) r.slideT--;
-        if (r.stunT > 0) r.stunT--;
+        r.x += (laneX.at(r.lane) - r.x) * 0.42;
+        if (r.jumpZ > 0 || r.vz !== 0) { r.jumpZ += r.vz; r.vz -= 0.75; if (r.jumpZ <= 0) { r.jumpZ = 0; r.vz = 0; } }
+        if (r.slideT > 0) r.slideT = Math.max(0, r.slideT - 1);
+        if (r.stunT > 0) r.stunT = Math.max(0, r.stunT - 1);
         const dynSpd = this.baseSpeed + Math.min(1.6, this.distList.at(idx) / 4000);
         const curSpd = r.stunT > 0 ? dynSpd * 0.55 : dynSpd;
         this.distList.splice(idx, 1, this.distList.at(idx) + curSpd * 0.13);
@@ -180,8 +191,8 @@ window.GameModules.dots = {
 
       if (this.isBot || (this.isOnline && window.onlineAutoBot)) {
         const bSlot = this.isBot ? 1 : this.mySlot, bot = this.runners.at(bSlot);
-        const ob = this.obstacles.find((o) => o.lane === bot.lane && o.z > 0.62 && o.z < 0.84);
-        if (ob && Math.random() < 0.82) {
+        const ob = this.obstacles.find((o) => o.lane === bot.lane && o.z > 0.64 && o.z < 0.88);
+        if (ob && Math.random() < 0.80) {
           if (ob.kind === 'boulder' || ob.kind === 'stream' || ob.kind === 'log') this.jump(bSlot, false);
           else if (ob.kind === 'bamboo') this.slide(bSlot, false);
         }
@@ -196,14 +207,14 @@ window.GameModules.dots = {
 
         for (let i = this.coins.length - 1; i >= 0; i--) {
           const cn = this.coins.at(i); cn.z += 0.017;
-          if (cn.z > 1.1) { this.coins.splice(i, 1); continue; }
-          if (cn.z > 0.84 && cn.z < 0.96) {
+          if (cn.z > 1.12) { this.coins.splice(i, 1); continue; }
+          if (cn.z > 0.85 && cn.z < 1.02) {
             for (const idx of activeList) {
               const r = this.runners.at(idx);
               if (r.lane === cn.lane) {
                 SFX.coin(); r.coins++;
                 this.distList.splice(idx, 1, this.distList.at(idx) + 8);
-                Core.spawnParticles(this.particles, r.x, 415, '#fde047', 8);
+                Core.spawnParticles(this.particles, r.x, 425, '#fde047', 8);
                 this.coins.splice(i, 1); break;
               }
             }
@@ -212,17 +223,17 @@ window.GameModules.dots = {
 
         for (let i = this.obstacles.length - 1; i >= 0; i--) {
           const ob = this.obstacles.at(i); ob.z += 0.017;
-          if (ob.z > 1.12) { this.obstacles.splice(i, 1); continue; }
-          if (ob.z > 0.82 && ob.z < 0.94) {
+          if (ob.z > 1.14) { this.obstacles.splice(i, 1); continue; }
+          if (ob.z > 0.84 && ob.z < 1.03) {
             for (const idx of activeList) {
               const r = this.runners.at(idx);
               if (r.lane !== ob.lane || r.stunT > 0) continue;
-              const dodged = ((ob.kind === 'boulder' || ob.kind === 'stream' || ob.kind === 'log') && r.jumpZ > 22) || (ob.kind === 'bamboo' && r.slideT > 0);
+              const dodged = ((ob.kind === 'boulder' || ob.kind === 'stream' || ob.kind === 'log') && r.jumpZ > 18) || (ob.kind === 'bamboo' && r.slideT > 0);
               if (!dodged) {
-                SFX.capture(); r.stunT = 45;
+                SFX.capture(); r.stunT = 36; r.slideT = 0;
                 const nextHits = (this.hitsList.at(idx) || 0) + 1;
                 this.hitsList.splice(idx, 1, nextHits);
-                Core.spawnParticles(this.particles, r.x, 425, '#ef4444', 18);
+                Core.spawnParticles(this.particles, r.x, 435, '#ef4444', 18);
                 this.obstacles.splice(i, 1);
                 this.updateHUD();
                 if (nextHits >= this.maxHits) {
