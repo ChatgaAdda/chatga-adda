@@ -11,8 +11,10 @@ window.GameModules.dots = {
     this.p2Names = new Array('Player 1', 'Player 2');
     this.distList = new Array(0, 0);
     this.timeSec = new Array(0, 0);
+    this.hitsList = new Array(0, 0);
+    this.maxHits = 5;
     this.gameEnded = false;
-    this.targetDist = 2000;
+    this.targetDist = 6000;
     this.lastSync = 0;
 
     api.stage.innerHTML = `<canvas id="ctgRunCanvas" width="355" height="495" style="width:100%; max-width:375px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
@@ -41,18 +43,19 @@ window.GameModules.dots = {
     this.setupMission(true);
     this.raf = requestAnimationFrame(() => this.loop());
   },
-
   setupMission(resetAll = true) {
     this.roadOffset = 0;
-    this.baseSpeed = 7.4;
+    this.baseSpeed = 6.2;
     this.gameEnded = false;
     if (resetAll) {
       this.p2Turn = 0;
       this.distList = new Array(0, 0);
       this.timeSec = new Array(0, 0);
+      this.hitsList = new Array(0, 0);
     } else {
       this.distList.splice(this.p2Turn, 1, 0);
       this.timeSec.splice(this.p2Turn, 1, 0);
+      this.hitsList.splice(this.p2Turn, 1, 0);
     }
     this.runners = new Array(
       { lane: 1, x: 177.5, jumpZ: 0, vz: 0, slideT: 0, stunT: 0, coins: 0, col: '#10b981' },
@@ -73,7 +76,7 @@ window.GameModules.dots = {
     if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
-    if (!r || r.stunT > 0) return;
+    if (!r || r.stunT > 20) return;
     SFX.click();
     r.lane = Math.max(0, Math.min(2, r.lane + dir));
     if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'lane', slot, lane: r.lane });
@@ -82,9 +85,9 @@ window.GameModules.dots = {
     if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
-    if (r && r.jumpZ === 0 && r.stunT === 0) {
+    if (r && r.jumpZ === 0 && r.stunT <= 20) {
       SFX.move();
-      r.vz = 14.2;
+      r.vz = 14.4;
       r.slideT = 0;
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'jump', slot });
     }
@@ -93,7 +96,7 @@ window.GameModules.dots = {
     if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const r = this.runners.at(slot);
-    if (r && r.stunT === 0) {
+    if (r && r.stunT <= 20) {
       SFX.click();
       r.slideT = 36;
       r.jumpZ = 0;
@@ -106,33 +109,53 @@ window.GameModules.dots = {
     const s = (sec % 60).toFixed(1).padStart(4, '0');
     return `${m}:${s}s`;
   },
-
+  getHearts(idx) {
+    const left = Math.max(0, this.maxHits - (this.hitsList.at(idx) || 0));
+    return '❤️'.repeat(left) + '🖤'.repeat(this.maxHits - left);
+  },
   updateHUD() {
     if (this.isPass2P) {
       const idx = this.p2Turn;
-      this.api.setTurn(`🏃 ${this.p2Names.at(idx)} • ⏱ ${this.fmtTime(this.timeSec.at(idx))}`, idx === 0 ? '#059669' : '#2563eb');
+      this.api.setTurn(`${this.p2Names.at(idx)} • ${this.getHearts(idx)}`, idx === 0 ? '#059669' : '#2563eb');
       this.api.updateScore(Math.floor(this.distList.at(0)), Math.floor(this.distList.at(1)), `P1: ${Math.floor(this.distList.at(0))}m | P2: ${Math.floor(this.distList.at(1))}m`);
     } else if (this.isOnline || this.isBot) {
-      this.api.setTurn(`🏁 Target: ${this.targetDist}m`, '#065f46');
+      const me = this.isOnline ? this.mySlot : 0;
+      const opp = me === 0 ? 1 : 0;
+      this.api.setTurn(`You: ${this.getHearts(me)} | Opp: ${this.maxHits - this.hitsList.at(opp)}❤️`, '#065f46');
       this.api.updateScore(Math.floor(this.distList.at(0)), Math.floor(this.distList.at(1)), `P1: ${Math.floor(this.distList.at(0))}m | P2: ${Math.floor(this.distList.at(1))}m`);
     } else {
-      this.api.setTurn(`⏱ ${this.fmtTime(this.timeSec.at(0))} • 🪙 ${this.runners.at(0).coins}`, '#065f46');
+      this.api.setTurn(`${this.getHearts(0)} • ⏱ ${this.fmtTime(this.timeSec.at(0))}`, '#065f46');
       this.api.updateScore(Math.floor(this.distList.at(0)), 0, `${Math.floor(this.distList.at(0))} / ${this.targetDist}m`);
     }
   },
   onRemoteState(st) {
-    if (!st) return;
+    if (!st || this.gameEnded) return;
+    if (st.type === 'win' && !this.gameEnded) {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      if (st.winnerSlot === this.mySlot) this.api.onWin(st.reason || 'You Won!');
+      else Core.toast('❌ আপনি পরাজিত হয়েছেন! (' + (st.reason || 'Opponent Won') + ')');
+      return;
+    }
     if (st.type === 'lane') this.runners.at(st.slot).lane = st.lane;
     else if (st.type === 'jump') this.jump(st.slot, true);
     else if (st.type === 'slide') this.slide(st.slot, true);
     else if (st.type === 'sync' && this.mySlot === 1) {
       if (Array.isArray(st.distList)) this.distList = st.distList;
       if (Array.isArray(st.timeSec)) this.timeSec = st.timeSec;
+      if (Array.isArray(st.hitsList)) this.hitsList = st.hitsList;
       if (Array.isArray(st.obstacles)) this.obstacles = st.obstacles;
       if (Array.isArray(st.coins)) this.coins = st.coins;
       if (st.r0) Object.assign(this.runners.at(0), st.r0);
       this.updateHUD();
     }
+  },
+  finishOnline(winSlot, reason) {
+    if (this.gameEnded) return;
+    this.gameEnded = true;
+    cancelAnimationFrame(this.raf);
+    this.api.syncMove({ type: 'win', winnerSlot: winSlot, reason });
+    if (winSlot === this.mySlot) this.api.onWin(reason);
   },
   loop() {
     if (!this.canvas || this.gameEnded) return;
@@ -144,47 +167,42 @@ window.GameModules.dots = {
       activeList.forEach((idx) => {
         const r = this.runners.at(idx);
         r.x += (laneX.at(r.lane) - r.x) * 0.28;
-        if (r.jumpZ > 0 || r.vz !== 0) {
-          r.jumpZ += r.vz;
-          r.vz -= 0.72;
-          if (r.jumpZ <= 0) { r.jumpZ = 0; r.vz = 0; }
-        }
+        if (r.jumpZ > 0 || r.vz !== 0) { r.jumpZ += r.vz; r.vz -= 0.72; if (r.jumpZ <= 0) { r.jumpZ = 0; r.vz = 0; } }
         if (r.slideT > 0) r.slideT--;
         if (r.stunT > 0) r.stunT--;
-        const curSpd = r.stunT > 0 ? 3.2 : this.baseSpeed;
-        this.distList.splice(idx, 1, this.distList.at(idx) + curSpd * 0.44);
+        const dynSpd = this.baseSpeed + Math.min(1.6, this.distList.at(idx) / 4000);
+        const curSpd = r.stunT > 0 ? dynSpd * 0.55 : dynSpd;
+        this.distList.splice(idx, 1, this.distList.at(idx) + curSpd * 0.13);
         this.timeSec.splice(idx, 1, this.timeSec.at(idx) + 1 / 60);
       });
       const leadIdx = this.isPass2P ? this.p2Turn : 0;
-      const leadSpd = this.runners.at(leadIdx).stunT > 0 ? 3.2 : this.baseSpeed;
-      this.roadOffset = (this.roadOffset + leadSpd * 1.75) % 42;
+      this.roadOffset = (this.roadOffset + (this.runners.at(leadIdx).stunT > 0 ? 5.5 : 10.5)) % 42;
 
       if (this.isBot || (this.isOnline && window.onlineAutoBot)) {
-        const bSlot = this.isBot ? 1 : this.mySlot;
-        const bot = this.runners.at(bSlot);
-        const ob = this.obstacles.find((o) => o.lane === bot.lane && o.z > 0.60 && o.z < 0.84);
-        if (ob) {
+        const bSlot = this.isBot ? 1 : this.mySlot, bot = this.runners.at(bSlot);
+        const ob = this.obstacles.find((o) => o.lane === bot.lane && o.z > 0.62 && o.z < 0.84);
+        if (ob && Math.random() < 0.82) {
           if (ob.kind === 'boulder' || ob.kind === 'stream' || ob.kind === 'log') this.jump(bSlot, false);
           else if (ob.kind === 'bamboo') this.slide(bSlot, false);
         }
       }
 
       if (!this.isOnline || this.mySlot === 0) {
-        if (this.tick % 32 === 0) {
+        if (this.tick % 30 === 0) {
           const kinds = new Array('boulder', 'bamboo', 'log', 'stream');
           this.obstacles.push({ lane: Math.floor(Math.random() * 3), z: 0.05, kind: kinds.at(Math.floor(Math.random() * kinds.length)) });
         }
-        if (this.tick % 18 === 0) this.coins.push({ lane: Math.floor(Math.random() * 3), z: 0.05 });
+        if (this.tick % 19 === 0) this.coins.push({ lane: Math.floor(Math.random() * 3), z: 0.05 });
 
         for (let i = this.coins.length - 1; i >= 0; i--) {
-          const cn = this.coins.at(i); cn.z += 0.018;
+          const cn = this.coins.at(i); cn.z += 0.017;
           if (cn.z > 1.1) { this.coins.splice(i, 1); continue; }
           if (cn.z > 0.84 && cn.z < 0.96) {
             for (const idx of activeList) {
               const r = this.runners.at(idx);
               if (r.lane === cn.lane) {
                 SFX.coin(); r.coins++;
-                this.distList.splice(idx, 1, this.distList.at(idx) + 18);
+                this.distList.splice(idx, 1, this.distList.at(idx) + 8);
                 Core.spawnParticles(this.particles, r.x, 415, '#fde047', 8);
                 this.coins.splice(i, 1); break;
               }
@@ -193,7 +211,7 @@ window.GameModules.dots = {
         }
 
         for (let i = this.obstacles.length - 1; i >= 0; i--) {
-          const ob = this.obstacles.at(i); ob.z += 0.018;
+          const ob = this.obstacles.at(i); ob.z += 0.017;
           if (ob.z > 1.12) { this.obstacles.splice(i, 1); continue; }
           if (ob.z > 0.82 && ob.z < 0.94) {
             for (const idx of activeList) {
@@ -201,9 +219,26 @@ window.GameModules.dots = {
               if (r.lane !== ob.lane || r.stunT > 0) continue;
               const dodged = ((ob.kind === 'boulder' || ob.kind === 'stream' || ob.kind === 'log') && r.jumpZ > 22) || (ob.kind === 'bamboo' && r.slideT > 0);
               if (!dodged) {
-                SFX.capture(); r.stunT = 48;
+                SFX.capture(); r.stunT = 45;
+                const nextHits = (this.hitsList.at(idx) || 0) + 1;
+                this.hitsList.splice(idx, 1, nextHits);
                 Core.spawnParticles(this.particles, r.x, 425, '#ef4444', 18);
-                this.obstacles.splice(i, 1); break;
+                this.obstacles.splice(i, 1);
+                this.updateHUD();
+                if (nextHits >= this.maxHits) {
+                  if (this.isOnline) return this.finishOnline(idx === 0 ? 1 : 0, idx === 0 ? 'P2 জয়ী! (P1 ৫ বার বাধায় পড়েছেন)' : 'P1 জয়ী! (P2 ৫ বার বাধায় পড়েছেন)');
+                  if (this.isPass2P) {
+                    this.gameEnded = true; cancelAnimationFrame(this.raf);
+                    return this.api.onWin(idx === 0 ? '🏃 Player 2 জয়ী! (Player 1 ৫ বার আউট)' : '🏃 Player 1 জয়ী! (Player 2 ৫ বার আউট)');
+                  }
+                  if (this.isBot) {
+                    this.gameEnded = true; cancelAnimationFrame(this.raf);
+                    return this.api.onWin(idx === 0 ? '🤖 Smart Bot জয়ী! (আপনি ৫ বার আউট)' : '🏃 আপনি জয়ী! (Bot ৫ বার আউট)');
+                  }
+                  Core.toast('💥 ৫ বার বাধায় পড়ে আউট হয়েছেন! আবার শুরু হচ্ছে...');
+                  this.setupMission(true); return;
+                }
+                break;
               }
             }
           }
@@ -229,46 +264,40 @@ window.GameModules.dots = {
         } else {
           for (const idx of activeList) {
             if (this.distList.at(idx) >= this.targetDist) {
+              if (this.isOnline) return this.finishOnline(idx, idx === 0 ? 'P1 জয়ী! (6000m First)' : 'P2 জয়ী! (6000m First)');
               this.gameEnded = true; cancelAnimationFrame(this.raf);
-              const label = this.isOnline ? (idx === 0 ? 'P1 (2000m First!)' : 'P2 (2000m First!)') : (idx === 0 ? `আপনি (${this.fmtTime(this.timeSec.at(0))})` : 'Bot AI');
-              return this.api.onWin(label);
+              return this.api.onWin(idx === 0 ? `🏃 আপনি জয়ী! (${this.fmtTime(this.timeSec.at(0))})` : '🤖 Smart Bot জয়ী!');
             }
           }
         }
         if (this.isOnline && now - this.lastSync > 40) {
           this.lastSync = now;
-          this.api.syncMove({ type: 'sync', distList: this.distList, timeSec: this.timeSec, r0: this.runners.at(0), obstacles: this.obstacles, coins: this.coins });
+          this.api.syncMove({ type: 'sync', distList: this.distList, timeSec: this.timeSec, hitsList: this.hitsList, r0: this.runners.at(0), obstacles: this.obstacles, coins: this.coins });
         }
       }
     }
 
-    const ctx = this.ctx;
-    const sky = ctx.createLinearGradient(0, 0, 0, 130);
+    const ctx = this.ctx, sky = ctx.createLinearGradient(0, 0, 0, 130);
     sky.addColorStop(0, '#022c22'); sky.addColorStop(0.55, '#065f46'); sky.addColorStop(1, '#fcd34d');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 355, 130);
+    ctx.fillStyle = '#064e3b'; ctx.beginPath(); ctx.moveTo(0, 125); ctx.lineTo(75, 52); ctx.lineTo(165, 125); ctx.fill();
+    ctx.fillStyle = '#047857'; ctx.beginPath(); ctx.moveTo(115, 125); ctx.lineTo(215, 44); ctx.lineTo(320, 125); ctx.fill();
+    ctx.fillStyle = '#065f46'; ctx.beginPath(); ctx.moveTo(230, 125); ctx.lineTo(315, 62); ctx.lineTo(355, 125); ctx.fill();
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(295, 40, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '18px sans-serif'; ctx.fillText('🦌', 36, 118);
+    ctx.fillText('🕊️', 140 + Math.sin(this.tick * 0.04) * 35, 34);
 
-    ctx.fillStyle = '#064e3b';
-    ctx.beginPath(); ctx.moveTo(0, 125); ctx.lineTo(75, 52); ctx.lineTo(165, 125); ctx.fill();
-    ctx.fillStyle = '#047857';
-    ctx.beginPath(); ctx.moveTo(115, 125); ctx.lineTo(215, 44); ctx.lineTo(320, 125); ctx.fill();
-    ctx.fillStyle = '#065f46';
-    ctx.beginPath(); ctx.moveTo(230, 125); ctx.lineTo(315, 62); ctx.lineTo(355, 125); ctx.fill();
-
-    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(290, 42, 16, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(4,19,15,0.85)'; ctx.fillRect(38, 10, 279, 24);
-    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5; ctx.strokeRect(38, 10, 279, 24);
+    ctx.fillStyle = 'rgba(4,19,15,0.85)'; ctx.fillRect(32, 10, 291, 24);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5; ctx.strokeRect(32, 10, 291, 24);
     ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
-    const curIdx = this.isPass2P ? this.p2Turn : 0;
+    const curIdx = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
     const rem = Math.max(0, Math.round(this.targetDist - this.distList.at(curIdx)));
-    ctx.fillText(this.isPass2P ? `🏔️ ${this.p2Names.at(curIdx)} • বাকি: ${rem}m` : `🏔️ চাটগাঁ পাহাড়ি ট্রেইল • বাকি: ${rem}m`, 177.5, 25);
+    ctx.fillText(`🏔️ বাকি: ${rem}m • লাইফ: ${this.getHearts(curIdx)}`, 177.5, 25);
 
     ctx.fillStyle = '#14532d'; ctx.fillRect(0, 124, 355, 371);
-    ctx.fillStyle = '#334155';
-    ctx.beginPath(); ctx.moveTo(124, 124); ctx.lineTo(231, 124); ctx.lineTo(343, 495); ctx.lineTo(12, 495); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.moveTo(124, 124); ctx.lineTo(231, 124); ctx.lineTo(343, 495); ctx.lineTo(12, 495); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4; ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(253,224,71,0.35)'; ctx.lineWidth = 2;
-    ctx.setLineDash(new Array(14, 18)); ctx.lineDashOffset = -this.roadOffset;
+    ctx.strokeStyle = 'rgba(253,224,71,0.35)'; ctx.lineWidth = 2; ctx.setLineDash(new Array(14, 18)); ctx.lineDashOffset = -this.roadOffset;
     new Array(0.33, 0.67).forEach((r) => { ctx.beginPath(); ctx.moveTo(124 + 107 * r, 124); ctx.lineTo(12 + 331 * r, 495); ctx.stroke(); });
     ctx.setLineDash(new Array());
 
@@ -282,19 +311,10 @@ window.GameModules.dots = {
     this.obstacles.forEach((ob) => {
       const y = 124 + ob.z * 355, x = projX(ob.lane, ob.z), sc = 0.45 + ob.z * 0.96;
       ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
-      if (ob.kind === 'boulder') {
-        ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.arc(0, -10, 25, Math.PI, 0); ctx.fill();
-        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.stroke();
-      } else if (ob.kind === 'bamboo') {
-        ctx.fillStyle = '#15803d'; ctx.fillRect(-34, -64, 7, 68); ctx.fillRect(27, -64, 7, 68);
-        ctx.fillStyle = '#22c55e'; ctx.fillRect(-38, -58, 76, 16);
-      } else if (ob.kind === 'stream') {
-        ctx.fillStyle = '#0284c7'; ctx.fillRect(-34, -10, 68, 20);
-        ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 2; ctx.strokeRect(-34, -10, 68, 20);
-      } else {
-        ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.roundRect(-32, -18, 64, 20, 8); ctx.fill();
-        ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2; ctx.stroke();
-      }
+      if (ob.kind === 'boulder') { ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.arc(0, -10, 25, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.stroke(); }
+      else if (ob.kind === 'bamboo') { ctx.fillStyle = '#15803d'; ctx.fillRect(-34, -64, 7, 68); ctx.fillRect(27, -64, 7, 68); ctx.fillStyle = '#22c55e'; ctx.fillRect(-38, -58, 76, 16); }
+      else if (ob.kind === 'stream') { ctx.fillStyle = '#0284c7'; ctx.fillRect(-34, -10, 68, 20); ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 2; ctx.strokeRect(-34, -10, 68, 20); }
+      else { ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.roundRect(-32, -18, 64, 20, 8); ctx.fill(); ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2; ctx.stroke(); }
       ctx.restore();
     });
 
@@ -318,4 +338,3 @@ window.GameModules.dots = {
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
-
