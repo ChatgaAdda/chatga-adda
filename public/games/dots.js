@@ -191,7 +191,7 @@ window.GameModules.dots = {
   loop() {
     if (!this.canvas || this.gameEnded) return;
     const now = performance.now();
-    const laneX = new Array(97, 177.5, 258);
+    const laneX = [97, 177.5, 258];
     if (!window.isGamePaused) {
       this.tick++;
       const activeList = this.isPass2P ? [this.p2Turn] : ((this.isOnline || this.isBot) ? [0, 1] : [0]);
@@ -217,10 +217,9 @@ window.GameModules.dots = {
           else if (ob.kind === 'bamboo') this.slide(bSlot, false);
         }
       }
-
       if (!this.isOnline || this.mySlot === 0) {
         if (this.tick % 30 === 0) {
-          const kinds = new Array('boulder', 'bamboo', 'log', 'stream');
+          const kinds = ['boulder', 'bamboo', 'log', 'stream'];
           this.obstacles.push({ lane: Math.floor(Math.random() * 3), z: 0.05, kind: kinds.at(Math.floor(Math.random() * kinds.length)) });
         }
         if (this.tick % 19 === 0) this.coins.push({ lane: Math.floor(Math.random() * 3), z: 0.05 });
@@ -315,9 +314,9 @@ window.GameModules.dots = {
     ctx.fillStyle = '#14532d'; ctx.fillRect(0, 124, 355, 371);
     ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.moveTo(124, 124); ctx.lineTo(231, 124); ctx.lineTo(343, 495); ctx.lineTo(12, 495); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.strokeStyle = 'rgba(253,224,71,0.35)'; ctx.lineWidth = 2; ctx.setLineDash(new Array(14, 18)); ctx.lineDashOffset = -this.roadOffset;
-    new Array(0.33, 0.67).forEach((r) => { ctx.beginPath(); ctx.moveTo(124 + 107 * r, 124); ctx.lineTo(12 + 331 * r, 495); ctx.stroke(); });
-    ctx.setLineDash(new Array());
+    ctx.strokeStyle = 'rgba(253,224,71,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([14, 18]); ctx.lineDashOffset = -this.roadOffset;
+    [0.33, 0.67].forEach((r) => { ctx.beginPath(); ctx.moveTo(124 + 107 * r, 124); ctx.lineTo(12 + 331 * r, 495); ctx.stroke(); });
+    ctx.setLineDash([]);
 
     const projX = (lane, z) => (142 + lane * 35.5) + (laneX.at(lane) - (142 + lane * 35.5)) * z;
     this.coins.forEach((cn) => {
