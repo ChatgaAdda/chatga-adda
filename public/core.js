@@ -937,21 +937,29 @@ const Core = {
       }
     } catch (e) { this.toast('❌ অফলাইনে অর্ডার করা যাবে না!'); }
   },
+  claimDailyBonus() {
+    SFX.click();
+    if (!navigator.onLine) return this.toast('⚠️ ডেইলি বোনাস নিতে ইন্টারনেট সংযোগ প্রয়োজন!');
+    socket.emit('claim_daily_bonus', { playerId: this.saveData.id });
+  },
   renderLobbyGrid() {
     const grid = document.getElementById('gamesGrid');
-    const order = Array.isArray(this.config.gameOrder) ? this.config.gameOrder : new Array();
-    const sorted = GAMES_LIST.slice().sort((a, b) => {
+    const qInp = document.getElementById('gameSearchInp');
+    const q = qInp ? qInp.value.trim().toLowerCase() : '';
+    const order = Array.isArray(this.config.gameOrder) ? this.config.gameOrder : [];
+    const filtered = GAMES_LIST.filter((g) => !q || g.name.toLowerCase().includes(q) || g.sub.toLowerCase().includes(q));
+    const sorted = filtered.slice().sort((a, b) => {
       const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
       if (ia === -1 && ib === -1) return 0; if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib;
     });
-    grid.innerHTML = sorted.map((g) =>
+    grid.innerHTML = sorted.length ? sorted.map((g) =>
       '<div class="game-card" onclick="Core.openGameMode(\'' + g.id + '\')">' +
       '<span class="game-badge">' + g.badge + '</span>' +
       '<span class="game-icon">' + g.icon + '</span>' +
       '<div class="game-name">' + g.name + '</div>' +
       '<div class="game-sub">' + g.sub + '</div>' +
       '</div>'
-    ).join('');
+    ).join('') : '<div style="grid-column:1/-1; text-align:center; padding:20px; color:#94a3b8;">😔 কোনো গেম পাওয়া যায়নি!</div>';
   },
   openGameMode(gameId) {
     SFX.click(); this.selectedGameId = gameId;
@@ -1179,13 +1187,16 @@ window.addEventListener('DOMContentLoaded', () => {
     supBtn.style.touchAction = 'none';
     const closeBadge = document.createElement('span');
     closeBadge.innerText = '✕';
-    closeBadge.title = '১০ মিনিটের জন্য বন্ধ করুন';
+    closeBadge.title = '২ মিনিটের জন্য বন্ধ করুন';
     closeBadge.style.cssText = 'position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; background:#0f172a; color:#fde047; border:1.5px solid #fde047; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:70;';
     closeBadge.onclick = (e) => {
       e.stopPropagation();
-      localStorage.setItem('ca_sup_hide_until', String(Date.now() + 10 * 60 * 1000));
+      localStorage.setItem('ca_sup_hide_until', String(Date.now() + 2 * 60 * 1000));
       supBtn.style.display = 'none';
-      Core.toast('🔕 সাপোর্ট বাটন ১০ মিনিটের জন্য বন্ধ করা হয়েছে');
+      Core.toast('🔕 সাপোর্ট বাটন ২ মিনিটের জন্য বন্ধ করা হয়েছে');
+      setTimeout(() => {
+        if (!document.body.classList.contains('in-arena')) supBtn.style.display = 'flex';
+      }, 2 * 60 * 1000);
     };
     supBtn.appendChild(closeBadge);
     let dragging = false;
