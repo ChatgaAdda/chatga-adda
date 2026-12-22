@@ -9,8 +9,8 @@ window.GameModules.carrom = {
     this.mySlot = api.mySlot || 0;
     this.p2Turn = 0;
     this.waitingForP2 = false;
-    this.p2Names = ['Saikat', 'Bijoy'];
-    this.scores =;
+    this.p2Names = new Array('Saikat', 'Bijoy');
+    this.scores = new Array(0, 0);
     this.gameEnded = false;
     this.lastSync = 0;
 
@@ -56,7 +56,6 @@ window.GameModules.carrom = {
     this.setupSky(true);
     this.raf = requestAnimationFrame(() => this.loop());
   },
-
   startBijoyTurn() {
     SFX.click();
     this.waitingForP2 = false;
@@ -109,21 +108,21 @@ window.GameModules.carrom = {
     if (resetAll) {
       this.p2Turn = 0;
       this.waitingForP2 = false;
-      this.scores =;
+      this.scores = new Array(0, 0);
       const box = document.getElementById('chkP2ReadyBox');
       if (box) box.style.display = 'none';
     } else {
       this.scores.splice(this.p2Turn, 1, 0);
     }
-    this.chicks = [
+    this.chicks = new Array(
       { x: 177.5, y: 340, vy: -10.5, alive: true, worldY: 340, minWorldY: 340, bonus: 0, icon: '🐥' },
       { x: 177.5, y: 340, vy: -10.5, alive: true, worldY: 340, minWorldY: 340, bonus: 0, icon: '🐓' }
-    ];
+    );
     if (this.isOnline || this.isBot) {
       this.chicks.at(0).x = 115;
       this.chicks.at(1).x = 240;
     }
-    this.plats = [{ x: 35, y: 395, w: 285, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false }];
+    this.plats = new Array({ x: 35, y: 395, w: 285, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false });
     for (let i = 1; i <= 10; i++) {
       this.rowNum++;
       this.makeRow(395 - i * 54, this.rowNum);
@@ -131,7 +130,6 @@ window.GameModules.carrom = {
     this.eagle = { x: 45, y: -260, vx: 1.9 };
     this.updateHUD();
   },
-
   updateHUD() {
     const diff = this.getDifficulty();
     if (this.isOnline) {
@@ -185,7 +183,6 @@ window.GameModules.carrom = {
     this.api.syncMove({ type: 'win', winnerSlot: winSlot });
     if (winSlot === this.mySlot) this.api.onWin(reasonTxt);
   },
-
   loop() {
     if (!this.canvas || this.gameEnded) return;
     const now = performance.now();
@@ -294,4 +291,3 @@ window.GameModules.carrom = {
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
-
