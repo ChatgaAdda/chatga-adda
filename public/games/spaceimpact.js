@@ -6,27 +6,27 @@ const SpaceImpactGame = {
     const ctrlBox = api && api.controls ? api.controls : document.getElementById('arenaControls');
     if (!container) return;
     container.innerHTML =
-      '<div style="background:linear-gradient(145deg,#334155,#1e293b); padding:9px; border-radius:16px; border:3px solid #94a3b8; width:348px; margin:0 auto; box-shadow:0 8px 22px rgba(0,0,0,0.65);">' +
+      '<div style="background:linear-gradient(145deg,#334155,#1e293b); padding:9px; border-radius:16px; border:3px solid #94a3b8; width:100%; max-width:356px; margin:0 auto; box-shadow:0 8px 22px rgba(0,0,0,0.65);">' +
         '<div style="display:flex; justify-content:space-between; font-size:10.5px; font-weight:900; color:#fde047; margin-bottom:5px;">' +
           '<span>NOKIA SPACE IMPACT PRO</span>' +
           '<span id="spHud">Stage 1/10 • ❤️3 • ⚡2</span>' +
         '</div>' +
-        '<canvas id="spaceCanvas" width="324" height="215" style="background:#9BBC0F; border:4px solid #0f380f; border-radius:8px; display:block; width:324px; height:215px; margin:0 auto;"></canvas>' +
+        '<canvas id="spaceCanvas" width="324" height="215" style="background:#9BBC0F; border:4px solid #0f380f; border-radius:8px; display:block; width:100%; height:auto; margin:0 auto;"></canvas>' +
       '</div>';
     this.canvas = document.getElementById('spaceCanvas');
     this.ctx = this.canvas.getContext('2d');
     if (ctrlBox) {
       ctrlBox.innerHTML =
-        '<div style="display:flex; justify-content:space-between; align-items:center; gap:14px; padding:2px 4px;">' +
-          '<div style="display:grid; grid-template-columns:repeat(3, 52px); gap:8px;">' +
-            '<div></div><button class="pad-btn" style="height:46px;" ontouchstart="SpaceImpactGame.keys.up=true" ontouchend="SpaceImpactGame.keys.up=false" onmousedown="SpaceImpactGame.keys.up=true" onmouseup="SpaceImpactGame.keys.up=false">▲</button><div></div>' +
-            '<button class="pad-btn" style="height:46px;" ontouchstart="SpaceImpactGame.keys.left=true" ontouchend="SpaceImpactGame.keys.left=false" onmousedown="SpaceImpactGame.keys.left=true" onmouseup="SpaceImpactGame.keys.left=false">◀</button>' +
-            '<button class="pad-btn" style="height:46px;" ontouchstart="SpaceImpactGame.keys.down=true" ontouchend="SpaceImpactGame.keys.down=false" onmousedown="SpaceImpactGame.keys.down=true" onmouseup="SpaceImpactGame.keys.down=false">▼</button>' +
-            '<button class="pad-btn" style="height:46px;" ontouchstart="SpaceImpactGame.keys.right=true" ontouchend="SpaceImpactGame.keys.right=false" onmousedown="SpaceImpactGame.keys.right=true" onmouseup="SpaceImpactGame.keys.right=false">▶</button>' +
-          '</div>' +
-          '<div style="display:flex; flex-direction:column; gap:10px; flex:1;">' +
-            '<button class="fire-btn" style="height:54px; border-radius:16px; font-size:16px;" ontouchstart="SpaceImpactGame.fire()" onclick="SpaceImpactGame.fire()">🔥 FIRE</button>' +
-            '<button class="full-btn btn-gold" style="height:44px; margin:0; font-size:13.5px;" ontouchstart="SpaceImpactGame.fireBeam()" onclick="SpaceImpactGame.fireBeam()">⚡ MEGA LASER</button>' +
+        '<div style="padding:2px 6px 28px;">' +
+          '<button class="full-btn btn-gold" style="height:40px; margin:0 0 12px 0; font-size:13.5px; border-radius:12px;" onpointerdown="SpaceImpactGame.fireBeam()" onclick="SpaceImpactGame.fireBeam()">⚡ MEGA LASER (বিশেষ অস্ত্র)</button>' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:18px;">' +
+            '<div style="display:grid; grid-template-columns:repeat(3, 56px); gap:10px;">' +
+              '<div></div><button class="pad-btn" style="height:48px;" onpointerdown="SpaceImpactGame.keys.up=true" onpointerup="SpaceImpactGame.keys.up=false" onpointerleave="SpaceImpactGame.keys.up=false" onpointercancel="SpaceImpactGame.keys.up=false">▲</button><div></div>' +
+              '<button class="pad-btn" style="height:48px;" onpointerdown="SpaceImpactGame.keys.left=true" onpointerup="SpaceImpactGame.keys.left=false" onpointerleave="SpaceImpactGame.keys.left=false" onpointercancel="SpaceImpactGame.keys.left=false">◀</button>' +
+              '<button class="pad-btn" style="height:48px;" onpointerdown="SpaceImpactGame.keys.down=true" onpointerup="SpaceImpactGame.keys.down=false" onpointerleave="SpaceImpactGame.keys.down=false" onpointercancel="SpaceImpactGame.keys.down=false">▼</button>' +
+              '<button class="pad-btn" style="height:48px;" onpointerdown="SpaceImpactGame.keys.right=true" onpointerup="SpaceImpactGame.keys.right=false" onpointerleave="SpaceImpactGame.keys.right=false" onpointercancel="SpaceImpactGame.keys.right=false">▶</button>' +
+            '</div>' +
+            '<button class="fire-btn" style="width:82px; height:82px; border-radius:50%; font-size:15px; flex-shrink:0;" onpointerdown="SpaceImpactGame.fire()" onclick="SpaceImpactGame.fire()">🔥<br>FIRE</button>' +
           '</div>' +
         '</div>';
     }
@@ -50,7 +50,7 @@ const SpaceImpactGame = {
   updateHUD() {
     if (this.api && this.api.setTurn) this.api.setTurn('Stage ' + this.stage + '/10', '#0f380f');
     if (this.api && this.api.updateScore) {
-      this.api.updateScore(this.scores[0], 0, 'Score: ' + this.scores[0]);
+      this.api.updateScore(this.scores.at(0), 0, 'Score: ' + this.scores.at(0));
     }
     const h = document.getElementById('spHud');
     if (h) h.innerText = 'Stage ' + this.stage + '/10 • ❤️' + this.ship.hp + ' • ⚡' + this.ship.beams;
@@ -74,7 +74,7 @@ const SpaceImpactGame = {
   },
   defeatBoss() {
     SFX.win();
-    this.scores[0] += 250 * this.stage;
+    this.scores.splice(0, 1, this.scores.at(0) + 250 * this.stage);
     this.boss = null;
     if (this.stage < 10) {
       if (this.api && this.api.unlockLevel) this.api.unlockLevel(this.stage + 1);
@@ -101,7 +101,7 @@ const SpaceImpactGame = {
         this.enemies.push({ x: 320, y: 15 + Math.random() * 175, vx: -2.8 - this.stage * 0.22 });
       }
       for (let i = this.bullets.length - 1; i >= 0; i--) {
-        const b = this.bullets[i];
+        const b = this.bullets.at(i);
         b.x += b.vx;
         if (b.x > 324) { this.bullets.splice(i, 1); continue; }
         if (this.boss && b.x > this.boss.x && b.y > this.boss.y && b.y < this.boss.y + 62) {
@@ -111,10 +111,10 @@ const SpaceImpactGame = {
           continue;
         }
         for (let j = this.enemies.length - 1; j >= 0; j--) {
-          const en = this.enemies[j];
+          const en = this.enemies.at(j);
           if (Math.abs(b.x - en.x) < 15 && Math.abs(b.y - en.y) < 15) {
             SFX.coin();
-            this.scores[0] += 25;
+            this.scores.splice(0, 1, this.scores.at(0) + 25);
             this.stageKills++;
             this.enemies.splice(j, 1);
             this.bullets.splice(i, 1);
@@ -124,7 +124,7 @@ const SpaceImpactGame = {
         }
       }
       for (let i = this.enemies.length - 1; i >= 0; i--) {
-        const en = this.enemies[i];
+        const en = this.enemies.at(i);
         en.x += en.vx;
         if (en.x < -15) { this.enemies.splice(i, 1); continue; }
         if (Math.abs(en.x - this.ship.x) < 16 && Math.abs(en.y - this.ship.y) < 14) {
