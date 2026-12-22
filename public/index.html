@@ -38,6 +38,7 @@
         </div>
       </div>
       <div class="prof-right">
+        <button class="btn-bonus-sm" onclick="Core.claimDailyBonus()">🎁 ডেইলি বোনাস</button>
         <button class="btn-gold-sm" onclick="Core.openModal('storeModal')">🛒 কয়েন স্টোর</button>
         <button class="btn-dark-sm" onclick="Core.openModal('joinRoomModal')">🌐 Join Room</button>
       </div>
@@ -63,6 +64,9 @@
     </section>
 
     <div class="section-heading">🎮 ৪০-ইন-১ মেগা গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)</div>
+    <div class="search-wrap">
+      <input id="gameSearchInp" class="game-search-inp" type="text" placeholder="🔍 ৪০টি গেমের মধ্যে পছন্দের গেম খুঁজুন..." oninput="Core.renderLobbyGrid()" />
+    </div>
     <div id="gamesGrid" class="games-grid"></div>
 
     <section class="amarkhata-card">
