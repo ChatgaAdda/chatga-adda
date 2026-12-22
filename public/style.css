@@ -583,3 +583,29 @@ body.in-arena {
   text-align: center;
   max-width: 90%;
 }
+.search-wrap {
+  margin: 8px 12px 4px;
+}
+.game-search-inp {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  background: rgba(4, 19, 15, 0.92);
+  color: #fff;
+  font-size: 13.5px;
+  outline: none;
+}
+.game-search-inp::placeholder {
+  color: #94a3b8;
+}
+.btn-bonus-sm {
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid #34d399;
+  background: linear-gradient(135deg, #059669, #047857);
+  color: #fff;
+}
