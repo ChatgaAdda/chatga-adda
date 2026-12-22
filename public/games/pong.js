@@ -6,13 +6,13 @@ window.GameModules.pong = {
     const isBot = ctx.mode === 'offline_bot';
     const flipView = isOnline && ctx.mySlot === 1;
     let mission = Math.min(20, Math.max(1, ctx.startLevel || 1));
-    let winTarget = isOnline ? 9999 : (2 + Math.ceil(mission / 4));
+    let winTarget = isOnline ? 9999 : 20;
     let s1 = 0, s2 = 0, over = false;
     let lastNetSend = 0, lastPaddleSend = 0;
 
     ctx.stage.innerHTML = `<canvas id="pongCanvas" width="380" height="480" style="width:100%; max-width:365px; height:auto; border-radius:16px; border:2px solid #38bdf8; touch-action:none;"></canvas>`;
     if (!isOnline) {
-      ctx.controls.innerHTML = `<div id="pgMissionTxt" style="font-size:13px; font-weight:900; color:#fde047; padding-bottom:20px;">🏓 Mission ${mission}/20 • Target: ${winTarget} Goals</div>`;
+      ctx.controls.innerHTML = `<div id="pgMissionTxt" style="font-size:13px; font-weight:900; color:#fde047; padding-bottom:20px;">🏓 Mission ${mission}/20 • Target: 20 Goals</div>`;
     } else {
       ctx.controls.innerHTML = '<div style="font-size:12px; font-weight:800; color:#38bdf8; padding-bottom:20px;">⚡ Fast Online Rally • প্যাডেল সরিয়ে গোল করুন!</div>';
     }
@@ -37,8 +37,8 @@ window.GameModules.pong = {
     };
 
     resetBall(1);
-    ctx.setTurn(isOnline ? (ctx.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : `Mission ${mission}/20`, '#0284c7');
-    ctx.updateScore(0, 0, isOnline ? 'P1: 0 | P2: 0' : `P1: 0/${winTarget} | P2: 0`);
+    ctx.setTurn(isOnline ? (ctx.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : 'First to 20 Goals!', '#0284c7');
+    ctx.updateScore(0, 0, isOnline ? 'P1: 0 | P2: 0' : 'P1: 0/20 | P2: 0/20');
 
     const movePaddle = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
@@ -181,7 +181,7 @@ window.GameModules.pong = {
           resetBall(1);
         }
 
-        ctx.updateScore(s1, s2, isOnline ? `P1: ${s1} | P2: ${s2}` : `P1: ${s1}/${winTarget} | P2: ${s2}`);
+        ctx.updateScore(s1, s2, isOnline ? `P1: ${s1} | P2: ${s2}` : `P1: ${s1}/20 | P2: ${s2}/20`);
         if (isOnline && (scored || now - lastNetSend > 22)) {
           lastNetSend = now;
           ctx.syncMove({
@@ -209,21 +209,9 @@ window.GameModules.pong = {
       if (ball.trail.length > 8) ball.trail.shift();
 
       if (!isOnline && (s1 >= winTarget || s2 >= winTarget)) {
-        if (s1 >= winTarget && mission < 20) {
-          SFX.win();
-          ctx.unlockLevel(mission + 1);
-          Core.toast(`🎉 Mission ${mission} Cleared! স্পিড বাড়ছে...`);
-          mission += 1;
-          winTarget = 2 + Math.ceil(mission / 4);
-          s1 = 0; s2 = 0;
-          ctx.setTurn(`Mission ${mission}/20`, '#0284c7');
-          const mEl = document.getElementById('pgMissionTxt');
-          if (mEl) mEl.innerText = `🏓 Mission ${mission}/20 • Target: ${winTarget} Goals`;
-          resetBall(1);
-        } else {
-          over = true;
-          ctx.onWin(s1 >= winTarget ? 'Player 1 (Ping Pong Master!)' : 'Player 2 (Red)');
-        }
+        over = true;
+        if (s1 >= winTarget && mission < 20) ctx.unlockLevel(mission + 1);
+        return ctx.onWin(s1 >= winTarget ? '🔵 Player 1 (Ping Pong Master!)' : (isBot ? '🤖 Smart Bot' : '🔴 Player 2 (Red)'));
       }
 
       c.save();
