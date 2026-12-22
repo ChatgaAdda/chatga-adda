@@ -8,12 +8,23 @@ window.GameModules.carrom = {
     this.isBot = api.mode === 'offline_bot';
     this.mySlot = api.mySlot || 0;
     this.p2Turn = 0;
-    this.p2Names = new Array('Saikat', 'Bijoy');
-    this.scores = new Array(0, 0);
+    this.waitingForP2 = false;
+    this.p2Names = ['Saikat', 'Bijoy'];
+    this.scores =;
     this.gameEnded = false;
     this.lastSync = 0;
 
-    api.stage.innerHTML = `<canvas id="chkCanvas" width="355" height="440" style="width:100%; max-width:375px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
+    api.stage.innerHTML =
+      '<div style="position:relative; width:100%; max-width:375px; margin:0 auto;">' +
+        '<canvas id="chkCanvas" width="355" height="440" style="width:100%; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none; display:block;"></canvas>' +
+        '<div id="chkP2ReadyBox" style="display:none; position:absolute; inset:0; background:rgba(4,19,15,0.92); border-radius:16px; border:2px solid #fde047; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center; z-index:10;">' +
+          '<div style="font-size:40px; margin-bottom:6px;">🐓</div>' +
+          '<div id="chkP1Summary" style="font-size:16px; font-weight:900; color:#fde047; margin-bottom:6px;">Saikat: 0m</div>' +
+          '<div style="font-size:12px; color:#cbd5e1; margin-bottom:16px;">এখন Bijoy-এর পালা! প্রস্তুত হলে নিচের বাটনে চাপ দিন।</div>' +
+          '<button onclick="GameModules.carrom.startBijoyTurn()" style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; border:2px solid #fde047; padding:12px 26px; border-radius:12px; font-size:15px; font-weight:900; cursor:pointer;">▶️ Start Bijoy</button>' +
+        '</div>' +
+      '</div>';
+
     api.controls.innerHTML =
       '<div style="display:flex; justify-content:space-between; gap:20px; padding:4px 6px 28px;">' +
         '<button class="pad-btn" style="flex:1; height:54px; font-size:20px;" onpointerdown="GameModules.carrom.keys.l=true" onpointerup="GameModules.carrom.keys.l=false" onpointerleave="GameModules.carrom.keys.l=false" onpointercancel="GameModules.carrom.keys.l=false">◀ LEFT</button>' +
@@ -26,7 +37,7 @@ window.GameModules.carrom = {
 
     const handleTouch = (e) => {
       e.preventDefault();
-      if (window.isGamePaused || this.gameEnded) return;
+      if (window.isGamePaused || this.gameEnded || this.waitingForP2) return;
       const r = this.canvas.getBoundingClientRect();
       const t = e.touches ? e.touches.item(0) : e;
       const x = (t.clientX - r.left) * (355 / r.width);
@@ -44,6 +55,15 @@ window.GameModules.carrom = {
 
     this.setupSky(true);
     this.raf = requestAnimationFrame(() => this.loop());
+  },
+
+  startBijoyTurn() {
+    SFX.click();
+    this.waitingForP2 = false;
+    this.p2Turn = 1;
+    const box = document.getElementById('chkP2ReadyBox');
+    if (box) box.style.display = 'none';
+    this.setupSky(false);
   },
   getDifficulty() {
     const curScore = this.isPass2P ? this.scores.at(this.p2Turn) : Math.max(this.scores.at(0) || 0, this.scores.at(1) || 0);
@@ -88,20 +108,22 @@ window.GameModules.carrom = {
     this.gameEnded = false;
     if (resetAll) {
       this.p2Turn = 0;
-      this.scores = new Array(0, 0);
+      this.waitingForP2 = false;
+      this.scores =;
+      const box = document.getElementById('chkP2ReadyBox');
+      if (box) box.style.display = 'none';
     } else {
       this.scores.splice(this.p2Turn, 1, 0);
     }
-    this.chicks = new Array(
+    this.chicks = [
       { x: 177.5, y: 340, vy: -10.5, alive: true, worldY: 340, minWorldY: 340, bonus: 0, icon: '🐥' },
-      { x: 177.5, y: 340, vy: -10.5, alive: true, worldY: 340, minWorldY: 340, bonus: 0, icon: '🐥' }
-    );
+      { x: 177.5, y: 340, vy: -10.5, alive: true, worldY: 340, minWorldY: 340, bonus: 0, icon: '🐓' }
+    ];
     if (this.isOnline || this.isBot) {
       this.chicks.at(0).x = 115;
       this.chicks.at(1).x = 240;
-      this.chicks.at(1).icon = '🐓';
     }
-    this.plats = new Array({ x: 35, y: 395, w: 285, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false });
+    this.plats = [{ x: 35, y: 395, w: 285, h: 15, vx: 0, type: 'solid', broken: false, hasEgg: false }];
     for (let i = 1; i <= 10; i++) {
       this.rowNum++;
       this.makeRow(395 - i * 54, this.rowNum);
@@ -109,6 +131,7 @@ window.GameModules.carrom = {
     this.eagle = { x: 45, y: -260, vx: 1.9 };
     this.updateHUD();
   },
+
   updateHUD() {
     const diff = this.getDifficulty();
     if (this.isOnline) {
@@ -162,10 +185,13 @@ window.GameModules.carrom = {
     this.api.syncMove({ type: 'win', winnerSlot: winSlot });
     if (winSlot === this.mySlot) this.api.onWin(reasonTxt);
   },
+
   loop() {
     if (!this.canvas || this.gameEnded) return;
     const now = performance.now();
-    if (!window.isGamePaused) {
+    const activeIndices = this.isPass2P ? [this.p2Turn] : ((this.isOnline || this.isBot) ? [0, 1] : [0]);
+
+    if (!window.isGamePaused && !this.waitingForP2) {
       const activeSlot = this.isPass2P ? this.p2Turn : (this.isOnline ? this.mySlot : 0);
       const myC = this.chicks.at(activeSlot);
       if (myC.alive && this.keys.l) myC.x = Math.max(20, myC.x - 5.4);
@@ -191,7 +217,6 @@ window.GameModules.carrom = {
             }
           }
         }
-        const activeIndices = this.isPass2P ? new Array(this.p2Turn) : ((this.isOnline || this.isBot) ? new Array(0, 1) : new Array(0));
         for (const i of activeIndices) {
           const c = this.chicks.at(i);
           if (!c.alive) continue;
@@ -236,8 +261,16 @@ window.GameModules.carrom = {
           if (!p1.alive && p0.alive) return this.declareOnlineWinner(0, '🐥 P1 জয়ী! (P2 আউট হয়ে গেছেন)');
           if (!p0.alive && !p1.alive) return this.declareOnlineWinner(this.scores.at(0) >= this.scores.at(1) ? 0 : 1, this.scores.at(0) >= this.scores.at(1) ? '🐥 P1 জয়ী!' : '🐓 P2 জয়ী!');
         } else if (this.isPass2P && !this.chicks.at(this.p2Turn).alive) {
-          if (this.p2Turn === 0) { this.p2Turn = 1; Core.toast(`🐥 Saikat: ${this.scores.at(0)}m! এবার Bijoy-এর পালা!`); this.setupSky(false); }
-          else { SFX.win(); cancelAnimationFrame(this.raf); return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? `🐥 Saikat (${this.scores.at(0)}m)` : `🐓 Bijoy (${this.scores.at(1)}m)`); }
+          if (this.p2Turn === 0) {
+            this.waitingForP2 = true;
+            const sEl = document.getElementById('chkP1Summary');
+            if (sEl) sEl.innerText = `🐥 Saikat-এর দূরত্ব: ${this.scores.at(0)}m`;
+            const box = document.getElementById('chkP2ReadyBox');
+            if (box) box.style.display = 'flex';
+          } else {
+            SFX.win(); cancelAnimationFrame(this.raf);
+            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? `🐥 Saikat (${this.scores.at(0)}m)` : `🐓 Bijoy (${this.scores.at(1)}m)`);
+          }
         } else if (!this.isPass2P && !p0.alive) {
           SFX.capture(); cancelAnimationFrame(this.raf); return this.api.onWin(this.isBot ? `🤖 Smart Bot (${this.scores.at(1)}m)` : `🐥 P1 (${this.scores.at(0)}m)`);
         }
@@ -256,9 +289,9 @@ window.GameModules.carrom = {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (this.eagle && this.eagle.y > -30 && this.getDifficulty() >= 1) { ctx.font = '24px sans-serif'; ctx.fillText('🦅', this.eagle.x, this.eagle.y); }
     ctx.font = '28px sans-serif';
-    const drawIndices = this.isPass2P ? new Array(this.p2Turn) : ((this.isOnline || this.isBot) ? new Array(0, 1) : new Array(0));
-    for (const i of drawIndices) { const c = this.chicks.at(i); if (c && c.alive) ctx.fillText(c.icon, c.x, c.y); }
-    this.raf = requestAnimationFrame(() => this.loop());
+    for (const i of activeIndices) { const c = this.chicks.at(i); if (c && c.alive) ctx.fillText(c.icon, c.x, c.y); }
+    if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
+
