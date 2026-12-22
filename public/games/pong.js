@@ -10,25 +10,28 @@ window.GameModules.pong = {
     let s1 = 0, s2 = 0, over = false;
     let lastNetSend = 0, lastPaddleSend = 0;
 
-    ctx.stage.innerHTML = `<canvas id="pongCanvas" width="380" height="500" style="border-radius:16px; border:2px solid #38bdf8; touch-action:none;"></canvas>`;
+    ctx.stage.innerHTML = `<canvas id="pongCanvas" width="380" height="480" style="width:100%; max-width:365px; height:auto; border-radius:16px; border:2px solid #38bdf8; touch-action:none;"></canvas>`;
     if (!isOnline) {
-      ctx.controls.innerHTML = `<div id="pgMissionTxt" style="font-size:13px; font-weight:900; color:#fde047;">🏓 Mission ${mission}/20 • Target: ${winTarget} Goals</div>`;
+      ctx.controls.innerHTML = `<div id="pgMissionTxt" style="font-size:13px; font-weight:900; color:#fde047; padding-bottom:20px;">🏓 Mission ${mission}/20 • Target: ${winTarget} Goals</div>`;
+    } else {
+      ctx.controls.innerHTML = '<div style="font-size:12px; font-weight:800; color:#38bdf8; padding-bottom:20px;">⚡ Fast Online Rally • প্যাডেল সরিয়ে গোল করুন!</div>';
     }
     const canvas = document.getElementById('pongCanvas');
     const c = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
-    const p1 = { x: W / 2 - 42, y: H - 24, w: 84, h: 12 };
-    const p2 = { x: W / 2 - 42, y: 12, w: 84, h: 12 };
-    const ball = { x: W / 2, y: H / 2, r: 8, vx: 3.6, vy: 4.2 };
+    const p1 = { x: W / 2 - 44, y: H - 24, w: 88, h: 13 };
+    const p2 = { x: W / 2 - 44, y: 11, w: 88, h: 13 };
+    const ball = { x: W / 2, y: H / 2, r: 8.5, vx: 4.5, vy: 5.6, trail: new Array() };
     const netBall = { x: W / 2, y: H / 2 };
     const particles = new Array();
 
     const resetBall = (dir = 1) => {
       ball.x = W / 2;
       ball.y = H / 2;
-      const spdBoost = isOnline ? 1 : (1 + mission * 0.025);
-      ball.vx = (Math.random() > 0.5 ? 1 : -1) * (2.6 + Math.random() * 1.4) * spdBoost;
-      ball.vy = dir * 4.2 * spdBoost;
+      ball.trail = new Array();
+      const spdBoost = isOnline ? 1.12 : (1.08 + mission * 0.03);
+      ball.vx = (Math.random() > 0.5 ? 1 : -1) * (3.4 + Math.random() * 1.6) * spdBoost;
+      ball.vy = dir * 5.6 * spdBoost;
       netBall.x = ball.x;
       netBall.y = ball.y;
     };
@@ -46,27 +49,26 @@ window.GameModules.pong = {
       const now = performance.now();
       if (isOnline) {
         if (ctx.mySlot === 0) {
-          p1.x = Math.max(0, Math.min(W - p1.w, nx - p1.w / 2));
-          if (now - lastPaddleSend > 28) {
+          p1.x = Math.max(4, Math.min(W - p1.w - 4, nx - p1.w / 2));
+          if (now - lastPaddleSend > 20) {
             lastPaddleSend = now;
             ctx.syncMove({ type: 'paddle', slot: 0, x: Math.round(p1.x) });
           }
         } else {
-          p2.x = Math.max(0, Math.min(W - p2.w, nx - p2.w / 2));
-          if (now - lastPaddleSend > 28) {
+          p2.x = Math.max(4, Math.min(W - p2.w - 4, nx - p2.w / 2));
+          if (now - lastPaddleSend > 20) {
             lastPaddleSend = now;
             ctx.syncMove({ type: 'paddle', slot: 1, x: Math.round(p2.x) });
           }
         }
       } else {
         if (ny > H / 2 || isBot) {
-          p1.x = Math.max(0, Math.min(W - p1.w, nx - p1.w / 2));
+          p1.x = Math.max(4, Math.min(W - p1.w - 4, nx - p1.w / 2));
         } else {
-          p2.x = Math.max(0, Math.min(W - p2.w, nx - p2.w / 2));
+          p2.x = Math.max(4, Math.min(W - p2.w - 4, nx - p2.w / 2));
         }
       }
     };
-
     canvas.addEventListener('touchstart', (e) => {
       e.preventDefault();
       for (let i = 0; i < e.touches.length; i++) {
@@ -84,6 +86,7 @@ window.GameModules.pong = {
     canvas.addEventListener('mousemove', (e) => {
       if (e.buttons === 1 || isBot || isOnline) movePaddle(e.clientX, e.clientY);
     });
+
     this.onRemoteMove = (st) => {
       if (!st) return;
       if (st.type === 'paddle') {
@@ -99,6 +102,7 @@ window.GameModules.pong = {
           s2 = st.s2;
           ball.x = netBall.x;
           ball.y = netBall.y;
+          ball.trail = new Array();
           ctx.updateScore(s1, s2);
           SFX.goal();
         }
@@ -113,72 +117,72 @@ window.GameModules.pong = {
       }
 
       if (isBot) {
-        const botSpd = Math.min(5.6, 3.0 + mission * 0.12);
+        const botSpd = Math.min(7.2, 4.2 + mission * 0.16);
         const target = ball.x - p2.w / 2;
         p2.x += Math.sign(target - p2.x) * Math.min(Math.abs(target - p2.x), botSpd);
-        p2.x = Math.max(0, Math.min(W - p2.w, p2.x));
+        p2.x = Math.max(4, Math.min(W - p2.w - 4, p2.x));
       } else if (isOnline && window.onlineAutoBot) {
         const myPad = ctx.mySlot === 0 ? p1 : p2;
         const target = ball.x - myPad.w / 2;
-        myPad.x += Math.sign(target - myPad.x) * Math.min(Math.abs(target - myPad.x), 4.5);
-        myPad.x = Math.max(0, Math.min(W - myPad.w, myPad.x));
-        if (now - lastPaddleSend > 40) {
+        myPad.x += Math.sign(target - myPad.x) * Math.min(Math.abs(target - myPad.x), 5.8);
+        myPad.x = Math.max(4, Math.min(W - myPad.w - 4, myPad.x));
+        if (now - lastPaddleSend > 28) {
           lastPaddleSend = now;
           ctx.syncMove({ type: 'paddle', slot: ctx.mySlot, x: Math.round(myPad.x) });
         }
       }
 
       if (!isOnline || ctx.mySlot === 0) {
-        if (Math.abs(ball.vx) < 1.4) ball.vx = (ball.vx >= 0 ? 1 : -1) * 1.8;
-        if (Math.abs(ball.vy) < 3.2) ball.vy = (ball.vy >= 0 ? 1 : -1) * 3.6;
+        if (Math.abs(ball.vx) < 2.2) ball.vx = (ball.vx >= 0 ? 1 : -1) * 2.6;
+        if (Math.abs(ball.vy) < 4.8) ball.vy = (ball.vy >= 0 ? 1 : -1) * 5.2;
 
         ball.x += ball.vx;
         ball.y += ball.vy;
 
-        if (ball.x - ball.r <= 0) {
-          ball.x = ball.r + 1;
+        if (ball.x - ball.r <= 4) {
+          ball.x = ball.r + 5;
           ball.vx = Math.abs(ball.vx);
           SFX.click();
-        } else if (ball.x + ball.r >= W) {
-          ball.x = W - ball.r - 1;
+        } else if (ball.x + ball.r >= W - 4) {
+          ball.x = W - ball.r - 5;
           ball.vx = -Math.abs(ball.vx);
           SFX.click();
         }
-
         if (ball.vy > 0 && ball.y + ball.r >= p1.y && ball.y - ball.r <= p1.y + p1.h && ball.x + ball.r >= p1.x && ball.x - ball.r <= p1.x + p1.w) {
           ball.y = p1.y - ball.r - 1;
-          ball.vy = -Math.min(9.5, Math.abs(ball.vy) * 1.03);
+          ball.vy = -Math.min(12.5, Math.abs(ball.vy) * 1.05);
           const hitOff = (ball.x - (p1.x + p1.w / 2)) / (p1.w / 2);
-          ball.vx = Math.max(-6.5, Math.min(6.5, hitOff * 5.2 + (Math.random() - 0.5) * 0.6));
+          ball.vx = Math.max(-8.2, Math.min(8.2, hitOff * 6.8 + (Math.random() - 0.5) * 0.7));
           SFX.move();
-          Core.spawnParticles(particles, ball.x, p1.y, '#38bdf8', 12);
+          Core.spawnParticles(particles, ball.x, p1.y, '#38bdf8', 15);
         }
 
         if (ball.vy < 0 && ball.y - ball.r <= p2.y + p2.h && ball.y + ball.r >= p2.y && ball.x + ball.r >= p2.x && ball.x - ball.r <= p2.x + p2.w) {
           ball.y = p2.y + p2.h + ball.r + 1;
-          ball.vy = Math.min(9.5, Math.abs(ball.vy) * 1.03);
+          ball.vy = Math.min(12.5, Math.abs(ball.vy) * 1.05);
           const hitOff = (ball.x - (p2.x + p2.w / 2)) / (p2.w / 2);
-          ball.vx = Math.max(-6.5, Math.min(6.5, hitOff * 5.2 + (Math.random() - 0.5) * 0.6));
+          ball.vx = Math.max(-8.2, Math.min(8.2, hitOff * 6.8 + (Math.random() - 0.5) * 0.7));
           SFX.move();
-          Core.spawnParticles(particles, ball.x, p2.y + p2.h, '#f43f5e', 12);
+          Core.spawnParticles(particles, ball.x, p2.y + p2.h, '#f43f5e', 15);
         }
+
         let scored = false;
         if (ball.y > H) {
           s2++;
           scored = true;
           SFX.goal();
-          Core.spawnParticles(particles, ball.x, H - 10, '#f43f5e', 25);
+          Core.spawnParticles(particles, ball.x, H - 10, '#f43f5e', 28);
           resetBall(-1);
         } else if (ball.y < 0) {
           s1++;
           scored = true;
           SFX.goal();
-          Core.spawnParticles(particles, ball.x, 10, '#38bdf8', 25);
+          Core.spawnParticles(particles, ball.x, 10, '#38bdf8', 28);
           resetBall(1);
         }
 
         ctx.updateScore(s1, s2, isOnline ? `P1: ${s1} | P2: ${s2}` : `P1: ${s1}/${winTarget} | P2: ${s2}`);
-        if (isOnline && (scored || now - lastNetSend > 35)) {
+        if (isOnline && (scored || now - lastNetSend > 22)) {
           lastNetSend = now;
           ctx.syncMove({
             type: 'ball',
@@ -193,19 +197,22 @@ window.GameModules.pong = {
       } else {
         ball.x += ball.vx;
         ball.y += ball.vy;
-        ball.x += (netBall.x - ball.x) * 0.35;
-        ball.y += (netBall.y - ball.y) * 0.35;
+        ball.x += (netBall.x - ball.x) * 0.55;
+        ball.y += (netBall.y - ball.y) * 0.55;
         if (ball.vy < 0 && ball.y - ball.r <= p2.y + p2.h && ball.y + ball.r >= p2.y && ball.x + ball.r >= p2.x && ball.x - ball.r <= p2.x + p2.w) {
           ball.y = p2.y + p2.h + ball.r + 1;
           ball.vy = Math.abs(ball.vy);
         }
       }
 
+      ball.trail.push({ x: ball.x, y: ball.y });
+      if (ball.trail.length > 8) ball.trail.shift();
+
       if (!isOnline && (s1 >= winTarget || s2 >= winTarget)) {
         if (s1 >= winTarget && mission < 20) {
           SFX.win();
           ctx.unlockLevel(mission + 1);
-          Core.toast(`🎉 Mission ${mission} Cleared! পরবর্তী মিশন শুরু...`);
+          Core.toast(`🎉 Mission ${mission} Cleared! স্পিড বাড়ছে...`);
           mission += 1;
           winTarget = 2 + Math.ceil(mission / 4);
           s1 = 0; s2 = 0;
@@ -220,30 +227,32 @@ window.GameModules.pong = {
       }
 
       c.save();
-      if (flipView) {
-        c.translate(W, H);
-        c.rotate(Math.PI);
-      }
+      if (flipView) { c.translate(W, H); c.rotate(Math.PI); }
 
-      c.fillStyle = '#06101f';
-      c.fillRect(0, 0, W, H);
-      c.strokeStyle = 'rgba(56,189,248,0.22)';
-      c.setLineDash(new Array(8, 8));
-      c.beginPath();
-      c.moveTo(0, H / 2);
-      c.lineTo(W, H / 2);
-      c.stroke();
-      c.setLineDash(new Array());
+      const bg = c.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#071326'); bg.addColorStop(0.5, '#0b1d3a'); bg.addColorStop(1, '#071326');
+      c.fillStyle = bg; c.fillRect(0, 0, W, H);
 
-      c.fillStyle = '#38bdf8';
-      c.fillRect(p1.x, p1.y, p1.w, p1.h);
-      c.fillStyle = '#f43f5e';
-      c.fillRect(p2.x, p2.y, p2.w, p2.h);
+      c.strokeStyle = 'rgba(56,189,248,0.45)'; c.lineWidth = 3;
+      c.strokeRect(3, 3, W - 6, H - 6);
 
-      c.fillStyle = '#fde047';
-      c.beginPath();
-      c.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
-      c.fill();
+      c.strokeStyle = 'rgba(253,224,71,0.28)'; c.lineWidth = 2; c.setLineDash(new Array(10, 8));
+      c.beginPath(); c.moveTo(4, H / 2); c.lineTo(W - 4, H / 2); c.stroke(); c.setLineDash(new Array());
+      c.beginPath(); c.arc(W / 2, H / 2, 46, 0, Math.PI * 2); c.stroke();
+
+      c.fillStyle = '#38bdf8'; c.beginPath(); c.roundRect(p1.x, p1.y, p1.w, p1.h, 6); c.fill();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.stroke();
+
+      c.fillStyle = '#f43f5e'; c.beginPath(); c.roundRect(p2.x, p2.y, p2.w, p2.h, 6); c.fill();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.stroke();
+
+      ball.trail.forEach((tr, ti) => {
+        c.fillStyle = `rgba(253, 224, 71, ${(ti + 1) * 0.06})`;
+        c.beginPath(); c.arc(tr.x, tr.y, ball.r * ((ti + 1) / 9), 0, Math.PI * 2); c.fill();
+      });
+
+      c.fillStyle = '#fde047'; c.beginPath(); c.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.stroke();
 
       Core.updateAndDrawParticles(c, particles);
       c.restore();
