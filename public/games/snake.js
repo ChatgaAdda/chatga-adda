@@ -4,46 +4,45 @@ window.GameModules.snake = {
     this.api = api;
     this.isOnline = api.mode === 'online';
     this.isBot = api.mode === 'offline_bot';
+    this.isOffline2P = api.mode === 'offline_p2';
     this.mySlot = api.mySlot || 0;
     this.flipView = this.isOnline && this.mySlot === 1;
-    const isOffline2P = api.mode === 'offline_p2';
-    const showTopPad = isOffline2P;
-    const showBotPad = true;
-    const topRot = isOffline2P ? 'rotate(180deg)' : 'none';
+    const showTopPad = this.isOffline2P;
+    const topRot = this.isOffline2P ? 'rotate(180deg)' : 'none';
     const mySlotNum = this.isOnline ? this.mySlot : 0;
 
     api.controls.innerHTML = '';
     api.stage.innerHTML =
       '<div style="width:100%; max-width:368px; margin:0 auto; text-align:center;">' +
         '<select id="snRuleMode" onchange="GameModules.snake.setupLevel(1)" style="display:' + ((this.isOnline || this.isBot) ? 'none' : 'block') + '; width:100%; margin-bottom:6px; background:#0f172a; color:#fde047; border:1.5px solid #f59e0b; padding:6px; border-radius:10px; font-size:11.5px; font-weight:800;">' +
-          '<option value="campaign" ' + (!isOffline2P ? 'selected' : '') + '>🏆 Nokia 1100 Campaign (15 Levels)</option>' +
+          '<option value="campaign" ' + (!this.isOffline2P ? 'selected' : '') + '>🏆 Nokia 1100 Campaign (15 Levels)</option>' +
           '<option value="endless">♾️ Classic Endless Mode</option>' +
           '<option value="box">🌀 Box-Through (No Wall Death)</option>' +
           '<option value="poison">☠️ Poison & Bonus Fruit Mode</option>' +
-          '<option value="duel" ' + (isOffline2P ? 'selected' : '') + '>⚔️ 2-Player Tabletop Duel</option>' +
+          '<option value="duel" ' + (this.isOffline2P ? 'selected' : '') + '>⚔️ 2-Player Tabletop Duel</option>' +
         '</select>' +
-        '<div id="snTopPad" style="display:' + (showTopPad ? 'block' : 'none') + '; transform:' + topRot + '; margin-bottom:6px; background:rgba(15,23,42,0.9); padding:6px; border-radius:14px; border:1.5px solid #ef4444;">' +
+        '<div id="snTopPad" style="display:' + (showTopPad ? 'block' : 'none') + '; transform:' + topRot + '; margin-bottom:6px; background:rgba(15,23,42,0.92); padding:6px; border-radius:14px; border:1.5px solid #ef4444;">' +
           '<div style="font-size:11px; font-weight:900; color:#fca5a5; margin-bottom:4px;">🔴 P2 Score: <span id="snS1">0</span></div>' +
-          '<div style="display:grid; grid-template-columns:repeat(3, 68px); gap:18px; justify-content:center;">' +
-            '<div></div><button class="pad-btn" style="height:46px;" onpointerdown="GameModules.snake.dir(1,0,-1)">▲</button><div></div>' +
-            '<button class="pad-btn" style="height:46px;" onpointerdown="GameModules.snake.dir(1,-1,0)">◀</button>' +
-            '<button class="pad-btn" style="height:46px;" onpointerdown="GameModules.snake.dir(1,0,1)">▼</button>' +
-            '<button class="pad-btn" style="height:46px;" onpointerdown="GameModules.snake.dir(1,1,0)">▶</button>' +
+          '<div style="display:grid; grid-template-columns:repeat(3, 66px); gap:14px; justify-content:center;">' +
+            '<div></div><button class="pad-btn" style="height:44px; font-size:20px;" onpointerdown="GameModules.snake.dir(1,0,-1)">▲</button><div></div>' +
+            '<button class="pad-btn" style="height:44px; font-size:20px;" onpointerdown="GameModules.snake.dir(1,-1,0)">◀</button>' +
+            '<button class="pad-btn" style="height:44px; font-size:20px;" onpointerdown="GameModules.snake.dir(1,0,1)">▼</button>' +
+            '<button class="pad-btn" style="height:44px; font-size:20px;" onpointerdown="GameModules.snake.dir(1,1,0)">▶</button>' +
           '</div>' +
         '</div>' +
-        '<div style="background:linear-gradient(145deg,#334155,#1e293b); padding:6px; border-radius:14px; border:2.5px solid #94a3b8; box-shadow:0 8px 20px rgba(0,0,0,0.6);">' +
-          '<canvas id="nokiaCanvas" width="320" height="270" style="width:100%; background:#9BBC0F; border:3px solid #0f380f; border-radius:8px; display:block; margin:0 auto;"></canvas>' +
+        '<div style="background:linear-gradient(145deg,#1e293b,#0f172a); padding:6px; border-radius:14px; border:2.5px solid #f59e0b; box-shadow:0 8px 20px rgba(0,0,0,0.6);">' +
+          '<canvas id="nokiaCanvas" width="320" height="264" style="width:100%; background:#9BBC0F; border:3px solid #0f380f; border-radius:8px; display:block; margin:0 auto;"></canvas>' +
         '</div>' +
-        '<div id="snBotPad" style="display:' + (showBotPad ? 'block' : 'none') + '; margin-top:8px; background:rgba(15,23,42,0.92); padding:10px; border-radius:16px; border:1.5px solid #10b981;">' +
-          '<div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:900; color:#86efac; margin-bottom:8px;">' +
+        '<div id="snBotPad" style="display:block; margin-top:6px; margin-bottom:24px; background:rgba(15,23,42,0.92); padding:8px; border-radius:16px; border:1.5px solid #10b981;">' +
+          '<div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:900; color:#86efac; margin-bottom:6px;">' +
             '<span>' + (this.isOnline ? (this.mySlot === 0 ? '🟢 P1 (You): ' : '🔴 P2 (You): ') : '🟢 P1 Score: ') + '<span id="snS0" style="color:#fde047;">0</span></span>' +
             '<span id="snLvlTxt" style="color:#fde047;">Level 1/15</span>' +
           '</div>' +
-          '<div style="display:grid; grid-template-columns:repeat(3, 76px); gap:24px; justify-content:center;">' +
-            '<div></div><button class="pad-btn" style="height:54px; font-size:24px;" onpointerdown="GameModules.snake.dir(' + mySlotNum + ',0,-1)">▲</button><div></div>' +
-            '<button class="pad-btn" style="height:54px; font-size:24px;" onpointerdown="GameModules.snake.dir(' + mySlotNum + ',-1,0)">◀</button>' +
-            '<button class="pad-btn" style="height:54px; font-size:24px;" onpointerdown="GameModules.snake.dir(' + mySlotNum + ',0,1)">▼</button>' +
-            '<button class="pad-btn" style="height:54px; font-size:24px;" onpointerdown="GameModules.snake.dir(' + mySlotNum + ',1,0)">▶</button>' +
+          '<div style="display:grid; grid-template-columns:repeat(3, 72px); gap:18px; justify-content:center;">' +
+            '<div></div><button class="pad-btn" style="height:48px; font-size:22px;" onpointerdown="GameModules.snake.dir(' + mySlotNum + ',0,-1)">▲</button><div></div>' +
+            '<button class="pad-btn" style="height:48px; font-size:22px;" onpointerdown="GameModules.snake.dir(' + mySlotNum + ',-1,0)">◀</button>' +
+            '<button class="pad-btn" style="height:48px; font-size:22px;" onpointerdown="GameModules.snake.dir(' + mySlotNum + ',0,1)">▼</button>' +
+            '<button class="pad-btn" style="height:48px; font-size:22px;" onpointerdown="GameModules.snake.dir(' + mySlotNum + ',1,0)">▶</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -52,9 +51,10 @@ window.GameModules.snake = {
     this.cols = 20;
     this.rows = 18;
     this.tileW = 320 / this.cols;
-    this.tileH = 270 / this.rows;
+    this.tileH = 264 / this.rows;
     this.setupLevel(api.startLevel || 1);
   },
+
   respawnSnake(idx) {
     if (idx === 0) {
       return { body: new Array({x:5,y:14},{x:4,y:14},{x:3,y:14}), d: {x:1,y:0}, nd: {x:1,y:0}, score: this.snakes ? this.snakes.at(0).score : 0, alive: true };
@@ -123,8 +123,9 @@ window.GameModules.snake = {
     if (this.isOnline && pIdx !== this.mySlot) return;
     const s = this.snakes.at(pIdx);
     if (!s || !s.alive || window.isGamePaused) return;
-    const realDx = this.flipView ? -dx : dx;
-    const realDy = this.flipView ? -dy : dy;
+    const shouldInvert = this.flipView || (!this.isOnline && !this.isBot && pIdx === 1);
+    const realDx = shouldInvert ? -dx : dx;
+    const realDy = shouldInvert ? -dy : dy;
     if (s.d.x + realDx === 0 && s.d.y + realDy === 0) return;
     SFX.click();
     s.nd = { x: realDx, y: realDy };
@@ -132,6 +133,7 @@ window.GameModules.snake = {
       this.api.syncMove({ type: 'dir', dx: realDx, dy: realDy });
     }
   },
+
   chooseBotDir(s, otherSnake) {
     const dirs = new Array({x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1});
     const head = s.body.at(0);
@@ -249,42 +251,32 @@ window.GameModules.snake = {
   draw() {
     const ctx = this.ctx, tw = this.tileW, th = this.tileH;
     ctx.save();
-    if (this.flipView) {
-      ctx.translate(320, 270);
-      ctx.rotate(Math.PI);
-    }
-    ctx.fillStyle = '#9BBC0F';
-    ctx.fillRect(0, 0, 320, 270);
-    ctx.strokeStyle = 'rgba(15, 56, 15, 0.1)';
-    ctx.lineWidth = 0.5;
-    for (let x = 0; x <= this.cols; x++) {
-      ctx.beginPath(); ctx.moveTo(x * tw, 0); ctx.lineTo(x * tw, 270); ctx.stroke();
-    }
-    for (let y = 0; y <= this.rows; y++) {
-      ctx.beginPath(); ctx.moveTo(0, y * th); ctx.lineTo(320, y * th); ctx.stroke();
-    }
-    ctx.fillStyle = '#0f380f';
+    if (this.flipView) { ctx.translate(320, 264); ctx.rotate(Math.PI); }
+    const bg = ctx.createLinearGradient(0, 0, 0, 264);
+    bg.addColorStop(0, '#a3e635'); bg.addColorStop(1, '#84cc16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 320, 264);
+    ctx.strokeStyle = 'rgba(15, 56, 15, 0.12)'; ctx.lineWidth = 0.6;
+    for (let x = 0; x <= this.cols; x++) { ctx.beginPath(); ctx.moveTo(x * tw, 0); ctx.lineTo(x * tw, 264); ctx.stroke(); }
+    for (let y = 0; y <= this.rows; y++) { ctx.beginPath(); ctx.moveTo(0, y * th); ctx.lineTo(320, y * th); ctx.stroke(); }
+    ctx.fillStyle = '#1e293b';
     this.walls.forEach((w) => {
-      ctx.fillRect(w.x * tw + 1, w.y * th + 1, tw - 2, th - 2);
+      ctx.beginPath(); ctx.roundRect(w.x * tw + 1, w.y * th + 1, tw - 2, th - 2, 3); ctx.fill();
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1; ctx.stroke();
     });
-    ctx.fillStyle = '#7f1d1d';
-    ctx.beginPath();
-    ctx.arc(this.food.x * tw + tw / 2, this.food.y * th + th / 2, tw * 0.42, 0, Math.PI * 2);
-    ctx.fill();
+    const fx = this.food.x * tw + tw / 2, fy = this.food.y * th + th / 2;
+    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(fx, fy, tw * 0.42, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(fx - 2, fy - 2, 2, 0, Math.PI * 2); ctx.fill();
     if (this.poison) {
-      ctx.strokeStyle = '#7f1d1d';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(this.poison.x * tw + 2, this.poison.y * th + 2, tw - 4, th - 4);
+      ctx.fillStyle = '#7e22ce'; ctx.beginPath(); ctx.arc(this.poison.x * tw + tw / 2, this.poison.y * th + th / 2, tw * 0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
     }
     this.snakes.forEach((s, idx) => {
       if (!s.alive) return;
       s.body.forEach((seg, k) => {
-        ctx.fillStyle = idx === 0 ? (k === 0 ? '#0f380f' : '#306230') : '#7f1d1d';
-        ctx.beginPath();
-        ctx.roundRect(seg.x * tw + 1, seg.y * th + 1, tw - 2, th - 2, k === 0 ? 5 : 3);
-        ctx.fill();
+        ctx.fillStyle = idx === 0 ? (k === 0 ? '#064e3b' : '#15803d') : (k === 0 ? '#7f1d1d' : '#dc2626');
+        ctx.beginPath(); ctx.roundRect(seg.x * tw + 1, seg.y * th + 1, tw - 2, th - 2, k === 0 ? 5 : 4); ctx.fill();
         if (k === 0) {
-          ctx.fillStyle = '#9BBC0F';
+          ctx.fillStyle = '#fef08a';
           ctx.fillRect(seg.x * tw + 3, seg.y * th + 3, 2.5, 2.5);
           ctx.fillRect(seg.x * tw + tw - 5.5, seg.y * th + 3, 2.5, 2.5);
         }
