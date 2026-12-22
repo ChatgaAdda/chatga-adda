@@ -4,19 +4,22 @@ window.GameModules.bounce = {
     this.api = api;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.canvas = document.createElement('canvas');
-    this.canvas.width = 350;
-    this.canvas.height = 290;
+    this.canvas.width = 360;
+    this.canvas.height = 350;
+    this.canvas.style.cssText = 'width:100%; max-width:380px; height:auto;';
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
     api.controls.innerHTML =
-      '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:900; color:#fde047; margin-bottom:8px;">' +
-        '<span id="bnInfo">World 1/15 • Rings: 0/6</span>' +
-        '<span id="bnTimer">⏱ 95s • ❤️3</span>' +
-      '</div>' +
-      '<div style="display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:12px;">' +
-        '<button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.bounce.keys.left=true" ontouchend="GameModules.bounce.keys.left=false" ontouchcancel="GameModules.bounce.keys.left=false" onmousedown="GameModules.bounce.keys.left=true" onmouseup="GameModules.bounce.keys.left=false">◀</button>' +
-        '<button class="pad-btn" style="height:54px; font-size:24px;" ontouchstart="GameModules.bounce.keys.right=true" ontouchend="GameModules.bounce.keys.right=false" ontouchcancel="GameModules.bounce.keys.right=false" onmousedown="GameModules.bounce.keys.right=true" onmouseup="GameModules.bounce.keys.right=false">▶</button>' +
-        '<button class="full-btn btn-gold" style="height:54px; margin:0; font-size:17px; border-radius:16px;" ontouchstart="GameModules.bounce.jump()" onclick="GameModules.bounce.jump()">⬆️ JUMP</button>' +
+      '<div style="padding:2px 6px 28px;">' +
+        '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:900; color:#fde047; margin-bottom:8px;">' +
+          '<span id="bnInfo">World 1/15 • Rings: 0/6</span>' +
+          '<span id="bnTimer">⏱ 95s • ❤️3</span>' +
+        '</div>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:12px;">' +
+          '<button class="pad-btn" style="height:56px; font-size:24px;" onpointerdown="GameModules.bounce.keys.left=true" onpointerup="GameModules.bounce.keys.left=false" onpointerleave="GameModules.bounce.keys.left=false" onpointercancel="GameModules.bounce.keys.left=false">◀</button>' +
+          '<button class="pad-btn" style="height:56px; font-size:24px;" onpointerdown="GameModules.bounce.keys.right=true" onpointerup="GameModules.bounce.keys.right=false" onpointerleave="GameModules.bounce.keys.right=false" onpointercancel="GameModules.bounce.keys.right=false">▶</button>' +
+          '<button class="full-btn btn-gold" style="height:56px; margin:0; font-size:17px; border-radius:16px;" onpointerdown="GameModules.bounce.jump()" onclick="GameModules.bounce.jump()">⬆️ JUMP</button>' +
+        '</div>' +
       '</div>';
     this.keys = { left: false, right: false };
     this.score = 0;
@@ -42,6 +45,7 @@ window.GameModules.bounce = {
     this.running = true;
     this.rafId = requestAnimationFrame((t) => this.loop(t));
   },
+
   loadLevel(idx) {
     this.lvlIdx = Math.min(14, Math.max(0, idx));
     const L = this.lvlIdx + 1;
@@ -149,6 +153,7 @@ window.GameModules.bounce = {
     this.camX = 0;
     this.updateHUD();
   },
+
   updateHUD() {
     const got = this.rings.filter((r) => r.got).length;
     const info = document.getElementById('bnInfo');
@@ -222,7 +227,8 @@ window.GameModules.bounce = {
       if (b.x > this.worldW - b.r - 2) { b.x = this.worldW - b.r - 2; b.vx = 0; }
       b.grounded = false;
       for (const p of this.plats) this.resolveRectCollision(b, p);
-      this.camX = Math.max(0, Math.min(this.worldW - 350, b.x - 135));
+      this.camX = Math.max(0, Math.min(this.worldW - 300, b.x - 115));
+
       let died = false;
       for (const en of this.enemies) {
         en.x += en.vx;
@@ -293,8 +299,9 @@ window.GameModules.bounce = {
     }
     const ctx = this.ctx;
     ctx.fillStyle = this.biome.sky;
-    ctx.fillRect(0, 0, 350, 290);
+    ctx.fillRect(0, 0, 360, 350);
     ctx.save();
+    ctx.scale(1.2, 1.2);
     ctx.translate(-this.camX, 0);
     ctx.fillStyle = this.biome.ground;
     ctx.strokeStyle = '#ffffff';
@@ -356,3 +363,4 @@ window.GameModules.bounce = {
     window.removeEventListener('keyup', this.keyUp);
   }
 };
+
