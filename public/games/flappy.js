@@ -11,26 +11,27 @@ window.GameModules.flappy = {
     this.lastSync = 0;
     this.lastP2Send = 0;
 
-    api.stage.innerHTML = `<canvas id="beachCanvas" width="340" height="410" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     if (api.mode === 'offline_p2') {
-      api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 8px 1fr; gap:6px; align-items:center;">' +
-          '<div style="display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:4px;">' +
-            '<button class="pad-btn" style="height:54px; font-size:18px;" onpointerdown="GameModules.flappy.keys.p1L=true" onpointerup="GameModules.flappy.keys.p1L=false" onpointerleave="GameModules.flappy.keys.p1L=false" onpointercancel="GameModules.flappy.keys.p1L=false">◀</button>' +
-            '<button class="pad-btn" style="height:54px; font-size:18px;" onpointerdown="GameModules.flappy.keys.p1R=true" onpointerup="GameModules.flappy.keys.p1R=false" onpointerleave="GameModules.flappy.keys.p1R=false" onpointercancel="GameModules.flappy.keys.p1R=false">▶</button>' +
-            '<button class="btn-emerald" style="height:54px; border:none; border-radius:12px; font-size:13px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappy.jump(0)">🔵 JUMP</button>' +
+      api.controls.innerHTML = '';
+      api.stage.innerHTML =
+        '<div style="width:100%; max-width:360px; margin:0 auto; display:flex; flex-direction:column; gap:8px; align-items:center;">' +
+          '<div style="width:100%; display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:8px; transform:rotate(180deg);">' +
+            '<button class="pad-btn" style="height:52px; font-size:20px;" onpointerdown="GameModules.flappy.keys.p2R=true" onpointerup="GameModules.flappy.keys.p2R=false" onpointerleave="GameModules.flappy.keys.p2R=false" onpointercancel="GameModules.flappy.keys.p2R=false">◀</button>' +
+            '<button class="pad-btn" style="height:52px; font-size:20px;" onpointerdown="GameModules.flappy.keys.p2L=true" onpointerup="GameModules.flappy.keys.p2L=false" onpointerleave="GameModules.flappy.keys.p2L=false" onpointercancel="GameModules.flappy.keys.p2L=false">▶</button>' +
+            '<button class="btn-royal" style="height:52px; border:2px solid #fde047; border-radius:14px; font-size:14px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappy.jump(1)">🔴 JUMP</button>' +
           '</div>' +
-          '<div style="width:2px; height:50px; background:#f59e0b; margin:0 auto;"></div>' +
-          '<div style="display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:4px;">' +
-            '<button class="pad-btn" style="height:54px; font-size:18px;" onpointerdown="GameModules.flappy.keys.p2L=true" onpointerup="GameModules.flappy.keys.p2L=false" onpointerleave="GameModules.flappy.keys.p2L=false" onpointercancel="GameModules.flappy.keys.p2L=false">◀</button>' +
-            '<button class="pad-btn" style="height:54px; font-size:18px;" onpointerdown="GameModules.flappy.keys.p2R=true" onpointerup="GameModules.flappy.keys.p2R=false" onpointerleave="GameModules.flappy.keys.p2R=false" onpointercancel="GameModules.flappy.keys.p2R=false">▶</button>' +
-            '<button class="btn-royal" style="height:54px; border:none; border-radius:12px; font-size:13px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappy.jump(1)">🔴 JUMP</button>' +
+          '<canvas id="beachCanvas" width="340" height="350" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>' +
+          '<div style="width:100%; display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:8px; margin-bottom:24px;">' +
+            '<button class="pad-btn" style="height:52px; font-size:20px;" onpointerdown="GameModules.flappy.keys.p1L=true" onpointerup="GameModules.flappy.keys.p1L=false" onpointerleave="GameModules.flappy.keys.p1L=false" onpointercancel="GameModules.flappy.keys.p1L=false">◀</button>' +
+            '<button class="pad-btn" style="height:52px; font-size:20px;" onpointerdown="GameModules.flappy.keys.p1R=true" onpointerup="GameModules.flappy.keys.p1R=false" onpointerleave="GameModules.flappy.keys.p1R=false" onpointercancel="GameModules.flappy.keys.p1R=false">▶</button>' +
+            '<button class="btn-emerald" style="height:52px; border:2px solid #fde047; border-radius:14px; font-size:14px; font-weight:900; color:#fff;" onpointerdown="GameModules.flappy.jump(0)">🔵 JUMP</button>' +
           '</div>' +
         '</div>';
     } else {
       const slot = this.isOnline ? this.mySlot : 0;
+      api.stage.innerHTML = `<canvas id="beachCanvas" width="340" height="390" style="width:100%; max-width:355px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
       api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:8px;">' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:10px; padding:2px 6px 26px;">' +
           '<button class="pad-btn" style="height:54px; font-size:20px;" onpointerdown="GameModules.flappy.keys.p1L=true" onpointerup="GameModules.flappy.keys.p1L=false" onpointerleave="GameModules.flappy.keys.p1L=false" onpointercancel="GameModules.flappy.keys.p1L=false">◀</button>' +
           '<button class="pad-btn" style="height:54px; font-size:20px;" onpointerdown="GameModules.flappy.keys.p1R=true" onpointerup="GameModules.flappy.keys.p1R=false" onpointerleave="GameModules.flappy.keys.p1R=false" onpointercancel="GameModules.flappy.keys.p1R=false">▶</button>' +
           `<button class="full-btn btn-gold" style="height:54px; margin:0; font-size:15px;" onpointerdown="GameModules.flappy.jump(${slot})">🏐 JUMP & HIT</button>` +
@@ -41,7 +42,7 @@ window.GameModules.flappy = {
     this.ctx = this.canvas.getContext('2d');
     this.keys = { p1L: false, p1R: false, p2L: false, p2R: false };
     this.particles = new Array();
-    this.netBall = { x: 170, y: 140 };
+    this.netBall = { x: 170, y: 120 };
 
     this.canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -61,23 +62,25 @@ window.GameModules.flappy = {
     this.raf = requestAnimationFrame(() => this.loop());
   },
   setupCourt() {
+    this.groundY = this.canvas ? this.canvas.height - 48 : 342;
+    this.playerFloorY = this.groundY - 17;
     this.targetPts = this.is2P ? 7 : (4 + Math.floor(this.level / 2));
     this.players = new Array(
-      { x: 85, y: 345, vy: 0, r: 22, color: '#38bdf8' },
-      { x: 255, y: 345, vy: 0, r: 22, color: '#f43f5e' }
+      { x: 85, y: this.playerFloorY, vy: 0, r: 22, color: '#38bdf8' },
+      { x: 255, y: this.playerFloorY, vy: 0, r: 22, color: '#f43f5e' }
     );
     this.resetBall(0);
     this.updateHUD();
   },
   resetBall(server) {
-    this.ball = { x: server === 0 ? 85 : 255, y: 140, vx: server === 0 ? 1.8 : -1.8, vy: -1, r: 16, rot: 0 };
+    this.ball = { x: server === 0 ? 85 : 255, y: 120, vx: server === 0 ? 1.8 : -1.8, vy: -1, r: 16, rot: 0 };
     if (this.netBall) { this.netBall.x = this.ball.x; this.netBall.y = this.ball.y; }
   },
   jump(slot, fromRemote = false) {
     if (window.isGamePaused) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const p = this.players.at(slot);
-    if (p && p.y >= 340) {
+    if (p && p.y >= this.playerFloorY - 5) {
       SFX.move();
       p.vy = -8.8;
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'jump', slot, x: Math.round(p.x) });
@@ -122,6 +125,9 @@ window.GameModules.flappy = {
   },
   loop() {
     if (!this.canvas) return;
+    const ch = this.canvas.height;
+    const gY = this.groundY;
+    const netTop = gY - 96;
     const now = performance.now();
     if (!window.isGamePaused) {
       if (this.api.mode === 'offline_p2') {
@@ -152,12 +158,12 @@ window.GameModules.flappy = {
         const maxB = botSlot === 1 ? 316 : 146;
         bot.x += Math.sign(tx - bot.x) * Math.min(3.6 + this.level * 0.16, Math.abs(tx - bot.x));
         bot.x = Math.max(minB, Math.min(maxB, bot.x));
-        if (inBotSide && this.ball.y > 215 && this.ball.vy > 0 && Math.abs(this.ball.x - bot.x) < 38) {
+        if (inBotSide && this.ball.y > gY - 145 && this.ball.vy > 0 && Math.abs(this.ball.x - bot.x) < 38) {
           this.jump(botSlot, !this.isOnline);
         }
       }
 
-      this.players.forEach((p) => { p.vy += 0.42; p.y += p.vy; if (p.y > 345) { p.y = 345; p.vy = 0; } });
+      this.players.forEach((p) => { p.vy += 0.42; p.y += p.vy; if (p.y > this.playerFloorY) { p.y = this.playerFloorY; p.vy = 0; } });
 
       const canSim = !this.isOnline || this.mySlot === 0;
       const b = this.ball;
@@ -167,9 +173,9 @@ window.GameModules.flappy = {
         if (b.x > 334 - b.r) { b.x = 334 - b.r; b.vx = -Math.abs(b.vx); }
         if (b.y < b.r + 8) { b.y = b.r + 8; b.vy = Math.abs(b.vy) * 0.8; }
 
-        if (b.y + b.r > 265 && Math.abs(b.x - 170) < b.r + 5) {
+        if (b.y + b.r > netTop && Math.abs(b.x - 170) < b.r + 5) {
           b.vx = b.x < 170 ? -Math.abs(b.vx) : Math.abs(b.vx);
-          if (b.y < 272) b.vy = -5.5;
+          if (b.y < netTop + 7) b.vy = -5.5;
         }
         this.players.forEach((p, idx) => {
           const dx = b.x - p.x, dy = b.y - p.y, dist = Math.hypot(dx, dy);
@@ -182,11 +188,11 @@ window.GameModules.flappy = {
             Core.spawnParticles(this.particles, b.x, b.y, '#fde047', 10);
           }
         });
-        if (b.y > 362) {
+        if (b.y > gY) {
           SFX.goal();
           const winner = b.x > 170 ? 0 : 1;
           this.scores.splice(winner, 1, this.scores.at(winner) + 1);
-          Core.spawnParticles(this.particles, b.x, 355, '#38bdf8', 22);
+          Core.spawnParticles(this.particles, b.x, gY - 5, '#38bdf8', 22);
           this.updateHUD();
           if (!this.isOnline && this.scores.at(winner) >= this.targetPts) {
             if (!this.is2P && winner === 0 && this.level < 12) {
@@ -204,23 +210,20 @@ window.GameModules.flappy = {
           this.api.syncMove({ type: 'sync', scores: this.scores, ball: { x: Math.round(b.x), y: Math.round(b.y), vx: Number(b.vx.toFixed(2)), vy: Number(b.vy.toFixed(2)), rot: b.rot }, players: this.players.map((pl) => ({ x: Math.round(pl.x), y: Math.round(pl.y) })) });
         }
       } else {
-        b.vy += 0.24;
-        b.x += b.vx;
-        b.y += b.vy;
-        b.x += (this.netBall.x - b.x) * 0.35;
-        b.y += (this.netBall.y - b.y) * 0.35;
+        b.vy += 0.24; b.x += b.vx; b.y += b.vy;
+        b.x += (this.netBall.x - b.x) * 0.35; b.y += (this.netBall.y - b.y) * 0.35;
       }
     }
 
     const ctx = this.ctx;
-    const sky = ctx.createLinearGradient(0, 0, 0, 365);
+    const sky = ctx.createLinearGradient(0, 0, 0, gY + 3);
     sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, 340, 365);
-    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(285, 58, 24, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, 362, 340, 48);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 340, gY + 3);
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(285, 52, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, gY, 340, 48);
 
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(167, 265, 6, 97);
-    ctx.fillStyle = '#ef4444'; ctx.fillRect(165, 262, 10, 8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(167, netTop, 6, 96);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(165, netTop - 3, 10, 8);
 
     this.players.forEach((p) => {
       ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, Math.PI, 0); ctx.fill();
