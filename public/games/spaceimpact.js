@@ -8,7 +8,7 @@ const SpaceImpactGame = {
     container.innerHTML =
       '<div style="background:linear-gradient(145deg,#334155,#1e293b); padding:9px; border-radius:16px; border:3px solid #94a3b8; width:100%; max-width:356px; margin:0 auto; box-shadow:0 8px 22px rgba(0,0,0,0.65);">' +
         '<div style="display:flex; justify-content:space-between; font-size:10.5px; font-weight:900; color:#fde047; margin-bottom:5px;">' +
-          '<span>NOKIA SPACE IMPACT PRO</span>' +
+          '<span>SPACE IMPACT PRO</span>' +
           '<span id="spHud">Stage 1/10 • ❤️3 • ⚡2</span>' +
         '</div>' +
         '<canvas id="spaceCanvas" width="324" height="215" style="background:#9BBC0F; border:4px solid #0f380f; border-radius:8px; display:block; width:100%; height:auto; margin:0 auto;"></canvas>' +
