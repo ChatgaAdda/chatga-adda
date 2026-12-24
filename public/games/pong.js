@@ -6,13 +6,13 @@ window.GameModules.pong = {
     const isBot = ctx.mode === 'offline_bot';
     const flipView = isOnline && ctx.mySlot === 1;
     let mission = Math.min(20, Math.max(1, ctx.startLevel || 1));
-    let winTarget = isOnline ? 9999 : 20;
+    let winTarget = isOnline ? 9999 : 10;
     let s1 = 0, s2 = 0, over = false;
     let lastNetSend = 0, lastPaddleSend = 0;
 
     ctx.stage.innerHTML = `<canvas id="pongCanvas" width="380" height="480" style="width:100%; max-width:365px; height:auto; border-radius:16px; border:2px solid #38bdf8; touch-action:none;"></canvas>`;
     if (!isOnline) {
-      ctx.controls.innerHTML = `<div id="pgMissionTxt" style="font-size:13px; font-weight:900; color:#fde047; padding-bottom:20px;">🏓 Mission ${mission}/20 • Target: 20 Goals</div>`;
+      ctx.controls.innerHTML = `<div id="pgMissionTxt" style="font-size:13px; font-weight:900; color:#fde047; padding-bottom:20px;">🏓 Mission ${mission}/20 • Target: 10 Goals</div>`;
     } else {
       ctx.controls.innerHTML = '<div style="font-size:12px; font-weight:800; color:#38bdf8; padding-bottom:20px;">⚡ Fast Online Rally • প্যাডেল সরিয়ে গোল করুন!</div>';
     }
@@ -37,8 +37,8 @@ window.GameModules.pong = {
     };
 
     resetBall(1);
-    ctx.setTurn(isOnline ? (ctx.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : 'First to 20 Goals!', '#0284c7');
-    ctx.updateScore(0, 0, isOnline ? 'P1: 0 | P2: 0' : 'P1: 0/20 | P2: 0/20');
+    ctx.setTurn(isOnline ? (ctx.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : 'First to 10 Goals!', '#0284c7');
+    ctx.updateScore(0, 0, isOnline ? 'P1: 0 | P2: 0' : 'P1: 0/10 | P2: 0/10');
 
     const movePaddle = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
@@ -181,7 +181,7 @@ window.GameModules.pong = {
           resetBall(1);
         }
 
-        ctx.updateScore(s1, s2, isOnline ? `P1: ${s1} | P2: ${s2}` : `P1: ${s1}/20 | P2: ${s2}/20`);
+        ctx.updateScore(s1, s2, isOnline ? `P1: ${s1} | P2: ${s2}` : `P1: ${s1}/10 | P2: ${s2}/10`);
         if (isOnline && (scored || now - lastNetSend > 22)) {
           lastNetSend = now;
           ctx.syncMove({
