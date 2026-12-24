@@ -9,35 +9,37 @@ window.GameModules.blockfit = {
     this.mySlot = api.mySlot || 0;
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
+    this.gameEnded = false;
     this.lastSync = 0;
+
+    if (api && api.unlockLevel) {
+      for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
+    }
 
     if (this.isPass2P) {
       api.controls.innerHTML = '';
       api.stage.innerHTML =
-        '<div style="width:100%; max-width:360px; margin:0 auto; display:flex; flex-direction:column; gap:8px; align-items:center;">' +
-          '<div style="width:100%; display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:6px; transform:rotate(180deg);">' +
-            '<button class="pad-btn" style="height:48px; font-size:17px;" onpointerdown="GameModules.blockfit.moveX(1,1)">🔴◀</button>' +
-            '<button class="fire-btn" style="height:48px; border-radius:12px; font-size:16px;" onpointerdown="GameModules.blockfit.rotate(1)">🔄</button>' +
-            '<button class="full-btn btn-gold" style="height:48px; margin:0; font-size:16px;" onpointerdown="GameModules.blockfit.dropFast(1)">⬇️</button>' +
-            '<button class="pad-btn" style="height:48px; font-size:17px;" onpointerdown="GameModules.blockfit.moveX(1,-1)">▶🔴</button>' +
+        '<div style="width:100%; max-width:360px; margin:0 auto; display:flex; flex-direction:column; gap:10px; align-items:center;">' +
+          '<div style="width:100%; display:grid; grid-template-columns:1fr 1.35fr 1fr; gap:10px; transform:rotate(180deg);">' +
+            '<button class="pad-btn" style="height:54px; font-size:20px; border-radius:14px;" onpointerdown="GameModules.blockfit.moveX(1,1)">🔴 ◀</button>' +
+            '<button class="fire-btn" style="height:54px; font-size:16px; border-radius:14px;" onpointerdown="GameModules.blockfit.rotate(1)">🔄 ROTATE</button>' +
+            '<button class="pad-btn" style="height:54px; font-size:20px; border-radius:14px;" onpointerdown="GameModules.blockfit.moveX(1,-1)">▶ 🔴</button>' +
           '</div>' +
-          '<canvas id="bfWallCanvas" width="340" height="350" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>' +
-          '<div style="width:100%; display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:6px; margin-bottom:24px;">' +
-            '<button class="pad-btn" style="height:48px; font-size:17px;" onpointerdown="GameModules.blockfit.moveX(0,-1)">🔵◀</button>' +
-            '<button class="fire-btn" style="height:48px; border-radius:12px; font-size:16px;" onpointerdown="GameModules.blockfit.rotate(0)">🔄</button>' +
-            '<button class="full-btn btn-gold" style="height:48px; margin:0; font-size:16px;" onpointerdown="GameModules.blockfit.dropFast(0)">⬇️</button>' +
-            '<button class="pad-btn" style="height:48px; font-size:17px;" onpointerdown="GameModules.blockfit.moveX(0,1)">▶🔵</button>' +
+          '<canvas id="bfWallCanvas" width="340" height="350" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2.5px solid #f59e0b; touch-action:none;"></canvas>' +
+          '<div style="width:100%; display:grid; grid-template-columns:1fr 1.35fr 1fr; gap:10px; margin-bottom:24px;">' +
+            '<button class="pad-btn" style="height:54px; font-size:20px; border-radius:14px;" onpointerdown="GameModules.blockfit.moveX(0,-1)">🔵 ◀</button>' +
+            '<button class="fire-btn" style="height:54px; font-size:16px; border-radius:14px;" onpointerdown="GameModules.blockfit.rotate(0)">🔄 ROTATE</button>' +
+            '<button class="pad-btn" style="height:54px; font-size:20px; border-radius:14px;" onpointerdown="GameModules.blockfit.moveX(0,1)">▶ 🔵</button>' +
           '</div>' +
         '</div>';
     } else {
       const slot = this.isOnline ? this.mySlot : 0;
-      api.stage.innerHTML = `<canvas id="bfWallCanvas" width="340" height="410" style="width:100%; max-width:355px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
+      api.stage.innerHTML = `<canvas id="bfWallCanvas" width="340" height="405" style="width:100%; max-width:355px; height:auto; border-radius:16px; border:2.5px solid #f59e0b; touch-action:none;"></canvas>`;
       api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1.2fr 1fr 1fr; gap:8px; padding:2px 6px 26px;">' +
-          `<button class="pad-btn" style="height:52px; font-size:20px;" onpointerdown="GameModules.blockfit.moveX(${slot},-1)">◀</button>` +
-          `<button class="fire-btn" style="height:52px; border-radius:14px; font-size:15px;" onpointerdown="GameModules.blockfit.rotate(${slot})">🔄 ROTATE</button>` +
-          `<button class="pad-btn" style="height:52px; font-size:20px;" onpointerdown="GameModules.blockfit.moveX(${slot},1)">▶</button>` +
-          `<button class="full-btn btn-gold" style="height:52px; margin:0; font-size:15px;" onpointerdown="GameModules.blockfit.dropFast(${slot})">⬇️ DROP</button>` +
+        '<div style="display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:12px; padding:4px 8px 26px;">' +
+          `<button class="pad-btn" style="height:56px; font-size:22px; border-radius:15px;" onpointerdown="GameModules.blockfit.moveX(${slot},-1)">◀ বামে</button>` +
+          `<button class="fire-btn" style="height:56px; font-size:16px; border-radius:15px;" onpointerdown="GameModules.blockfit.rotate(${slot})">🔄 ROTATE</button>` +
+          `<button class="pad-btn" style="height:56px; font-size:22px; border-radius:15px;" onpointerdown="GameModules.blockfit.moveX(${slot},1)">ডানে ▶</button>` +
         '</div>';
     }
 
@@ -55,11 +57,11 @@ window.GameModules.blockfit = {
     this.setupBoards();
     this.raf = requestAnimationFrame(() => this.loop());
   },
-
   setupBoards() {
     this.cols = 8;
     this.rows = 16;
-    this.targetScore = this.level * 250;
+    this.targetScore = 200 + this.level * 120;
+    this.gameEnded = false;
     this.boards = new Array(
       Array.from({ length: this.rows }, () => Array(this.cols).fill(null)),
       Array.from({ length: this.rows }, () => Array(this.cols).fill(null))
@@ -85,7 +87,7 @@ window.GameModules.blockfit = {
     return false;
   },
   moveX(slot, dx, fromRemote = false) {
-    if (window.isGamePaused) return;
+    if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const p = this.pieces.at(slot), b = this.boards.at(slot);
     if (p && !this.collide(b, p, dx, 0)) {
@@ -94,7 +96,7 @@ window.GameModules.blockfit = {
     }
   },
   rotate(slot, fromRemote = false) {
-    if (window.isGamePaused) return;
+    if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const p = this.pieces.at(slot), b = this.boards.at(slot);
     if (!p) return;
@@ -104,15 +106,30 @@ window.GameModules.blockfit = {
       if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'rot', slot, mat: p.mat });
     }
   },
-  dropFast(slot, fromRemote = false) {
-    if (window.isGamePaused) return;
-    if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
-    this.stepDown(slot);
-    if (this.isOnline && !fromRemote) {
-      this.api.syncMove({ type: 'board_state', slot, board: this.boards.at(slot), piece: this.pieces.at(slot), score: this.scores.at(slot) });
+  pushAttackLine(targetSlot) {
+    const b = this.boards.at(targetSlot);
+    if (!b) return;
+    const hole = Math.floor(Math.random() * this.cols);
+    const junkRow = Array.from({ length: this.cols }, (_, ci) => (ci === hole ? null : '#64748b'));
+    b.shift();
+    b.push(junkRow);
+  },
+  advanceNextStage(reasonTxt) {
+    SFX.win();
+    if (this.level < 12) {
+      if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
+      Core.toast(`🎉 ${reasonTxt} Stage ${this.level + 1} শুরু হচ্ছে...`);
+      this.level++;
+      this.scores = new Array(0, 0);
+      this.setupBoards();
+    } else {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      return this.api.onWin('🔵 P1 (Falling Wall Champion - All 12 Stages!)');
     }
   },
   stepDown(slot) {
+    if (this.gameEnded) return;
     const p = this.pieces.at(slot), b = this.boards.at(slot);
     if (!p) return;
     if (!this.collide(b, p, 0, 1)) {
@@ -132,19 +149,33 @@ window.GameModules.blockfit = {
           lines++; r++;
         }
       }
-      const addPts = 15 + lines * 100;
-      if (lines > 0) SFX.coin();
+      const addPts = 20 + lines * 120;
+      if (lines > 0) {
+        SFX.coin();
+        if (!this.isOnline) this.pushAttackLine(1 - slot);
+      }
       this.scores.splice(slot, 1, this.scores.at(slot) + addPts);
       this.pieces.splice(slot, 1, this.newPiece());
+
       if (this.collide(b, this.pieces.at(slot), 0, 0)) {
         SFX.capture();
         if (this.isOnline) {
-          this.boards.splice(slot, 1, Array.from({ length: this.rows }, () => Array(this.cols).fill(null)));
-        } else if (!this.is2P && slot === 0) {
-          Core.toast('💥 দেয়াল উপরে উঠে গেছে! আবার চেষ্টা করুন');
-          this.scores.splice(0, 1, 0);
-          this.setupBoards(); return;
+          this.gameEnded = true;
+          cancelAnimationFrame(this.raf);
+          const winSlot = 1 - slot;
+          this.api.syncMove({ type: 'win', winnerSlot: winSlot });
+          if (winSlot === this.mySlot) return this.api.onWin(winSlot === 0 ? '🔵 P1 (You)' : '🔴 P2 (You)');
+          return;
+        } else if (!this.is2P) {
+          if (slot === 1) {
+            return this.advanceNextStage(`🤖 Bot পরাজিত! Stage ${this.level} জয়ী!`);
+          } else {
+            Core.toast('💥 আপনার দেয়াল উপরে উঠে গেছে! আবার চেষ্টা করুন');
+            this.scores = new Array(0, 0);
+            return this.setupBoards();
+          }
         } else {
+          this.gameEnded = true;
           cancelAnimationFrame(this.raf);
           return this.api.onWin(slot === 0 ? '🔴 P2 (Wall Fit Master!)' : '🔵 P1 (Wall Fit Master!)');
         }
@@ -152,7 +183,6 @@ window.GameModules.blockfit = {
       this.updateHUD();
     }
   },
-
   updateHUD() {
     if (this.isOnline) {
       this.api.setTurn(this.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)', '#059669');
@@ -161,12 +191,19 @@ window.GameModules.blockfit = {
       this.api.setTurn('Wall Fit 1v1', '#059669');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else {
-      this.api.setTurn(`Wall ${this.level}/12`, '#059669');
+      this.api.setTurn(`Stage ${this.level}/12`, '#059669');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)}/${this.targetScore} | Bot: ${this.scores.at(1)}`);
     }
   },
   onRemoteState(st) {
-    if (!st) return;
+    if (!st || this.gameEnded) return;
+    if (st.type === 'win') {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      if (st.winnerSlot === this.mySlot) return this.api.onWin(this.mySlot === 0 ? '🔵 P1 (You)' : '🔴 P2 (You)');
+      Core.toast('❌ আপনার দেয়াল উপরে উঠে যাওয়ায় প্রতিপক্ষ জয়ী হয়েছে!');
+      return;
+    }
     if (st.type === 'mx' && st.slot !== this.mySlot) {
       this.pieces.at(st.slot).x = st.x;
     } else if (st.type === 'rot' && st.slot !== this.mySlot) {
@@ -179,12 +216,12 @@ window.GameModules.blockfit = {
     }
   },
   loop() {
-    if (!this.canvas) return;
+    if (!this.canvas || this.gameEnded) return;
     const ch = this.canvas.height;
     const now = performance.now();
     if (!window.isGamePaused) {
       this.dropTick++;
-      const spd = Math.max(16, 36 - this.level * 1.5);
+      const spd = Math.max(15, 34 - this.level * 1.4);
       if (this.dropTick % Math.floor(spd) === 0) {
         if (this.isOnline) {
           this.stepDown(this.mySlot);
@@ -198,7 +235,8 @@ window.GameModules.blockfit = {
       if (!this.is2P || (this.isOnline && window.onlineAutoBot)) {
         const botSlot = !this.is2P ? 1 : this.mySlot;
         this.botTick++;
-        if (this.botTick % 20 === 0) {
+        const botRate = Math.max(14, 26 - this.level);
+        if (this.botTick % botRate === 0) {
           const bp = this.pieces.at(botSlot), bb = this.boards.at(botSlot);
           let bestX = bp.x, maxY = -1;
           for (let tx = 0; tx <= this.cols - bp.mat.at(0).length; tx++) {
@@ -213,18 +251,10 @@ window.GameModules.blockfit = {
       }
 
       if (!this.isOnline && !this.is2P && this.scores.at(0) >= this.targetScore) {
-        SFX.win();
-        if (this.level < 12) {
-          this.api.unlockLevel(this.level + 1);
-          Core.toast(`🎉 Wall Stage ${this.level} Cleared!`);
-          this.level++; this.setupBoards();
-        } else {
-          cancelAnimationFrame(this.raf);
-          return this.api.onWin('P1 (Falling Wall Champion - 12 Stages!)');
-        }
+        return this.advanceNextStage(`Stage ${this.level} টার্গেট পূর্ণ!`);
       }
 
-      if (this.isOnline && now - this.lastSync > 120) {
+      if (this.isOnline && now - this.lastSync > 110) {
         this.lastSync = now;
         this.api.syncMove({ type: 'board_state', slot: this.mySlot, board: this.boards.at(this.mySlot), piece: this.pieces.at(this.mySlot), score: this.scores.at(this.mySlot) });
       }
@@ -273,8 +303,7 @@ window.GameModules.blockfit = {
     const rightOx = this.isPass2P ? 182 : 176;
     drawGrid(0, leftOx, this.isOnline && this.mySlot === 0 ? '🔵 YOU (P1)' : '🔵 PLAYER 1', '#10b981', false);
     drawGrid(1, rightOx, this.isOnline && this.mySlot === 1 ? '🔴 YOU (P2)' : (this.is2P ? '🔴 PLAYER 2' : '🤖 SMART BOT'), '#f43f5e', this.isPass2P);
-    this.raf = requestAnimationFrame(() => this.loop());
+    if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
-
