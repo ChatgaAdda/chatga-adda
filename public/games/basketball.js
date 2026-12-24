@@ -11,10 +11,15 @@ window.GameModules.basketball = {
     this.turn = 0;
     this.scores = new Array(0, 0);
     this.shotsTaken = 0;
+    this.gameEnded = false;
     this.lastSync = 0;
 
-    api.stage.innerHTML = `<canvas id="bbCanvas" width="330" height="430" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
-    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:13px; font-weight:800;">🏀 বলটি ওপরের দিকে সোয়াইপ করে বাস্কেটে ফেলুন!</div>';
+    if (api && api.unlockLevel) {
+      for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
+    }
+
+    api.stage.innerHTML = `<canvas id="bbCanvas" width="330" height="430" style="width:100%; max-width:350px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
+    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:13px; font-weight:800; padding-bottom:24px;">🏀 বলটি ওপরের দিকে সোয়াইপ করে ৬ গোল করুন!</div>';
 
     this.canvas = document.getElementById('bbCanvas');
     this.ctx = this.canvas.getContext('2d');
@@ -32,7 +37,7 @@ window.GameModules.basketball = {
 
     const down = (e) => {
       e.preventDefault();
-      if (window.isGamePaused || this.ball.flying) return;
+      if (window.isGamePaused || this.gameEnded || this.ball.flying) return;
       if (this.isBot && this.turn === 1) return;
       if (this.isOnline && this.turn !== this.mySlot) return;
       const p = getPos(e);
@@ -72,7 +77,8 @@ window.GameModules.basketball = {
     this.turn = 0;
     this.scores = new Array(0, 0);
     this.shotsTaken = 0;
-    this.targetScore = this.level * 6;
+    this.gameEnded = false;
+    this.targetScore = 6;
     this.hoop = {
       x: 165,
       y: 118,
@@ -96,7 +102,7 @@ window.GameModules.basketball = {
     };
   },
   launchBall(vx, vy, fromRemote) {
-    if (this.ball.flying) return;
+    if (this.ball.flying || this.gameEnded) return;
     SFX.move();
     this.ball.vx = vx;
     this.ball.vy = vy;
@@ -110,20 +116,27 @@ window.GameModules.basketball = {
   updateHUD() {
     if (this.is2P) {
       const lbl = this.turn === 0
-        ? (this.isOnline && this.mySlot === 0 ? 'Your Shot (P1)' : 'P1 Turn')
-        : (this.isOnline && this.mySlot === 1 ? 'Your Shot (P2)' : 'P2 Turn');
+        ? (this.isOnline && this.mySlot === 0 ? 'Your Shot (P1) • First to 6' : 'P1 Turn • First to 6')
+        : (this.isOnline && this.mySlot === 1 ? 'Your Shot (P2) • First to 6' : 'P2 Turn • First to 6');
       this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)}/6 | 🔴 P2: ${this.scores.at(1)}/6`);
     } else if (this.isBot) {
-      this.api.setTurn(this.turn === 0 ? 'Your Shot' : 'Bot Shooting...', this.turn === 0 ? '#059669' : '#d97706');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)} | Bot: ${this.scores.at(1)}`);
+      this.api.setTurn(this.turn === 0 ? 'Your Shot • First to 6' : 'Bot Shooting...', this.turn === 0 ? '#059669' : '#d97706');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)}/6 | Bot: ${this.scores.at(1)}/6`);
     } else {
       this.api.setTurn(`Stage ${this.level}/12`, '#059669');
-      this.api.updateScore(this.scores.at(0), 0, `Points: ${this.scores.at(0)}/${this.targetScore}`);
+      this.api.updateScore(this.scores.at(0), 0, `Goals: ${this.scores.at(0)}/${this.targetScore}`);
     }
   },
   onRemoteState(st) {
-    if (!st) return;
+    if (!st || this.gameEnded) return;
+    if (st.type === 'win') {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      if (st.winnerSlot === this.mySlot) return this.api.onWin(this.mySlot === 0 ? '🔵 P1 (You)' : '🔴 P2 (You)');
+      Core.toast('❌ প্রতিপক্ষ ৬ গোল করে জয়ী হয়েছে!');
+      return;
+    }
     if (st.type === 'shoot') {
       this.launchBall(st.vx, st.vy, true);
     } else if (st.type === 'sync' && this.mySlot === 1) {
@@ -145,7 +158,7 @@ window.GameModules.basketball = {
     }
   },
   doBotShot() {
-    if (this.ball.flying || window.isGamePaused) return;
+    if (this.ball.flying || window.isGamePaused || this.gameEnded) return;
     const futureX = this.hoop.x + this.hoop.vx * 22;
     const dx = futureX - this.ball.x;
     const err = this.api.mode === 'bot_hard' ? 4 : (this.api.mode === 'bot_mid' ? 14 : 28);
@@ -154,6 +167,7 @@ window.GameModules.basketball = {
     this.launchBall(vx, vy, false);
   },
   finishShot() {
+    if (this.gameEnded) return;
     this.shotsTaken++;
     if (!this.ball.scored) {
       SFX.capture();
@@ -163,12 +177,13 @@ window.GameModules.basketball = {
       if (this.scores.at(0) >= this.targetScore) {
         SFX.win();
         if (this.level < 12) {
-          this.api.unlockLevel(this.level + 1);
+          if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
           Core.toast(`🎉 Stage ${this.level} Cleared!`);
           this.level++;
           this.setupCourt();
           return;
         } else {
+          this.gameEnded = true;
           cancelAnimationFrame(this.raf);
           return this.api.onWin('P1 (Hoop Master - 12 Stages!)');
         }
@@ -178,12 +193,19 @@ window.GameModules.basketball = {
       return;
     }
 
-    if (!this.isOnline && this.shotsTaken >= 10 && this.scores.at(0) !== this.scores.at(1)) {
+    if (this.scores.at(0) >= 6 || this.scores.at(1) >= 6) {
+      this.gameEnded = true;
       SFX.win();
       cancelAnimationFrame(this.raf);
-      const winTxt = this.scores.at(0) > this.scores.at(1)
-        ? (this.isBot ? 'You (Hoop Champion!)' : '🔵 P1 (Hoop Champion!)')
-        : (this.isBot ? 'Bot AI' : '🔴 P2 (Hoop Champion!)');
+      const winSlot = this.scores.at(0) >= 6 ? 0 : 1;
+      if (this.isOnline) {
+        this.api.syncMove({ type: 'win', winnerSlot: winSlot });
+        if (winSlot === this.mySlot) return this.api.onWin(winSlot === 0 ? '🔵 P1 (You - 6 Goals!)' : '🔴 P2 (You - 6 Goals!)');
+        return;
+      }
+      const winTxt = winSlot === 0
+        ? (this.isBot ? '🔵 You (Hoop Champion - 6 Goals!)' : '🔵 P1 (Hoop Champion - 6 Goals!)')
+        : (this.isBot ? '🤖 Smart Bot (6 Goals)' : '🔴 P2 (Hoop Champion - 6 Goals!)');
       return this.api.onWin(winTxt);
     }
 
@@ -198,7 +220,7 @@ window.GameModules.basketball = {
     }
   },
   loop() {
-    if (!this.canvas) return;
+    if (!this.canvas || this.gameEnded) return;
     const now = performance.now();
     if (!window.isGamePaused) {
       const canSim = !this.isOnline || this.mySlot === 0;
@@ -252,7 +274,7 @@ window.GameModules.basketball = {
               SFX.goal();
               Core.spawnParticles(this.particles, this.hoop.x, this.hoop.y + 8, '#fde047', 22);
               const activeSlot = (this.is2P || this.isBot) ? this.turn : 0;
-              this.scores.splice(activeSlot, 1, this.scores.at(activeSlot) + 2);
+              this.scores.splice(activeSlot, 1, this.scores.at(activeSlot) + 1);
               this.updateHUD();
             }
           }
@@ -284,72 +306,42 @@ window.GameModules.basketball = {
     }
 
     const ctx = this.ctx;
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, 330, 430);
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 330, 430);
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(10, 10, 310, 410);
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.strokeRect(10, 10, 310, 410);
 
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(10, 10, 310, 410);
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(10, 10, 310, 410);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(this.hoop.x - 42, this.hoop.y - 46, 84, 52);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(this.hoop.x - 42, this.hoop.y - 46, 84, 52);
+    ctx.strokeStyle = '#ef4444'; ctx.strokeRect(this.hoop.x - 20, this.hoop.y - 26, 40, 26);
 
-    // Backboard
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fillRect(this.hoop.x - 42, this.hoop.y - 46, 84, 52);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(this.hoop.x - 42, this.hoop.y - 46, 84, 52);
-    ctx.strokeStyle = '#ef4444';
-    ctx.strokeRect(this.hoop.x - 20, this.hoop.y - 26, 40, 26);
-
-    // Net
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1.5;
     for (let i = -2; i <= 2; i++) {
-      ctx.beginPath();
-      ctx.moveTo(this.hoop.x + i * 11, this.hoop.y);
-      ctx.lineTo(this.hoop.x + i * 7, this.hoop.y + 32);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(this.hoop.x + i * 11, this.hoop.y);
+      ctx.lineTo(this.hoop.x + i * 7, this.hoop.y + 32); ctx.stroke();
     }
 
-    // Aim line
     if (this.dragStart && this.dragCurr && !this.ball.flying) {
       const dx = this.dragCurr.x - this.dragStart.x;
       const dy = this.dragCurr.y - this.dragStart.y;
       if (dy < -10) {
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
-        ctx.setLineDash(new Array(5, 5));
-        ctx.beginPath();
-        ctx.moveTo(this.ball.x, this.ball.y);
-        ctx.lineTo(this.ball.x + dx * 0.9, this.ball.y + dy * 0.9);
-        ctx.stroke();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)'; ctx.setLineDash(new Array(5, 5));
+        ctx.beginPath(); ctx.moveTo(this.ball.x, this.ball.y);
+        ctx.lineTo(this.ball.x + dx * 0.9, this.ball.y + dy * 0.9); ctx.stroke();
         ctx.setLineDash(new Array());
       }
     }
 
-    // Basketball
-    ctx.fillStyle = '#f97316';
-    ctx.beginPath();
-    ctx.arc(this.ball.x, this.ball.y, this.ball.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#431407';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(this.ball.x - this.ball.r, this.ball.y);
-    ctx.lineTo(this.ball.x + this.ball.r, this.ball.y);
-    ctx.stroke();
+    ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(this.ball.x, this.ball.y, this.ball.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#431407'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(this.ball.x - this.ball.r, this.ball.y);
+    ctx.lineTo(this.ball.x + this.ball.r, this.ball.y); ctx.stroke();
 
-    // Front Rim
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(this.hoop.x - this.hoop.w / 2, this.hoop.y);
-    ctx.lineTo(this.hoop.x + this.hoop.w / 2, this.hoop.y);
-    ctx.stroke();
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(this.hoop.x - this.hoop.w / 2, this.hoop.y);
+    ctx.lineTo(this.hoop.x + this.hoop.w / 2, this.hoop.y); ctx.stroke();
 
     Core.updateAndDrawParticles(ctx, this.particles);
-    this.raf = requestAnimationFrame(() => this.loop());
+    if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() {
     cancelAnimationFrame(this.raf);
