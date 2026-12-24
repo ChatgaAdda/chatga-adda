@@ -13,6 +13,7 @@ window.GameModules.ludo = {
     this.turnSecLeft = 30;
     this.gameEnded = false;
     this.isRolling = false;
+    this.pairLockMode = false;
     this.myBoardSlot = api.mySlot || 0;
     api.controls.innerHTML = '';
     api.stage.innerHTML =
@@ -43,7 +44,7 @@ window.GameModules.ludo = {
           '</div>' +
         '</div>' +
         '<canvas id="ludoCanvas" width="360" height="360" style="width:100%; max-width:356px; display:block; margin:0 auto; border:4px solid #f59e0b; border-radius:16px; box-shadow:0 8px 25px rgba(0,0,0,0.7);"></canvas>' +
-        '<div id="ldPoolBar" style="display:flex; justify-content:center; align-items:center; gap:8px; min-height:36px; margin-top:5px;"></div>' +
+        '<div id="ldPoolBar" style="display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; min-height:36px; margin-top:5px;"></div>' +
         '<div style="display:flex; justify-content:space-between; gap:8px; margin-top:4px; margin-bottom:14px;">' +
           '<div id="ldBox0" onclick="GameModules.ludo.rollFor(0)" style="flex:1; background:linear-gradient(135deg,#2563eb,#1e3a8a); border:2px solid #fde047; border-radius:11px; padding:6px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
             '<span id="ldName0" style="font-size:11px; font-weight:900; color:#fff;">🔵 ' + this.customNames.at(0) + '</span>' +
@@ -151,6 +152,7 @@ window.GameModules.ludo = {
     clearInterval(this.turnTimer);
     this.gameEnded = false;
     this.isRolling = false;
+    this.pairLockMode = false;
     const cnt = this.api.mode === 'online' ? (Core.roomMaxPlayers || 2) : Number(document.getElementById('ldPCount').value);
     this.ruleMode = this.api.mode === 'online' ? 'classic' : document.getElementById('ldRuleMode').value;
     this.activeSlots = cnt === 2 ? new Array(0, 2) : cnt === 3 ? new Array(0, 1, 2) : new Array(0, 1, 2, 3);
@@ -170,6 +172,7 @@ window.GameModules.ludo = {
       winners: new Array(),
       kills: new Array(0, 0, 0, 0),
       misses: new Array(0, 0, 0, 0),
+      activePairs: new Array(null, null, null, null),
       tokens: new Array(
         new Array(-1, -1, -1, -1),
         new Array(-1, -1, -1, -1),
@@ -200,6 +203,74 @@ window.GameModules.ludo = {
     const suffix = this.api.mode === 'online' ? (' • ⏳ ' + this.turnSecLeft + 's') : '';
     this.api.setTurn(this.customNames.at(p) + suffix, this.colors.at(p));
   },
+  isEnemyPairAt(p, globCell) {
+    if (this.safes.includes(globCell)) return false;
+    for (const opp of this.activeSlots) {
+      if (opp === p || (this.teamMode && (opp % 2 === p % 2))) continue;
+      const oppToks = this.state.tokens.at(opp);
+      let sameCnt = 0;
+      for (let j = 0; j < 4; j++) {
+        const st = oppToks.at(j);
+        if (st >= 0 && st < 51 && ((this.starts.at(opp) + st) % 52) === globCell) sameCnt++;
+      }
+      if (sameCnt >= 2) return true;
+    }
+    return false;
+  },
+  isPathBlockedByPair(p, curStep, moveSteps, isPairedMove) {
+    if (isPairedMove) return false;
+    const startIdx = curStep === -1 ? 0 : curStep + 1;
+    const endIdx = curStep === -1 ? 0 : curStep + moveSteps;
+    for (let s = startIdx; s <= endIdx; s++) {
+      if (s >= 0 && s < 51) {
+        const gCell = (this.starts.at(p) + s) % 52;
+        if (this.isEnemyPairAt(p, gCell)) return true;
+      }
+    }
+    return false;
+  },
+  getMyPairIndicesAtStep(p, step) {
+    if (step < 0 || step >= 51) return new Array();
+    if (this.safes.includes((this.starts.at(p) + step) % 52)) return new Array();
+    const res = new Array();
+    this.state.tokens.at(p).forEach((st, i) => { if (st === step) res.push(i); });
+    return res.length >= 2 ? res.slice(0, 2) : new Array();
+  },
+  canPairMove(p, step, val) {
+    if (step < 0 || step >= 51) return false;
+    if (val % 2 !== 0) return false;
+    const half = val / 2;
+    const pairIdx = this.getMyPairIndicesAtStep(p, step);
+    if (pairIdx.length < 2) return false;
+    if (step + half > 56) return false;
+    if (this.ruleMode === 'kill' && step + half >= 51 && this.state.kills.at(p) < 1) return false;
+    return true;
+  },
+  canTokenMove(p, step, val) {
+    if (!Array.isArray(this.state.activePairs)) this.state.activePairs = new Array(null, null, null, null);
+    const lockedPair = this.state.activePairs.at(p);
+    if (Array.isArray(lockedPair) && lockedPair.length === 2) {
+      const s0 = this.state.tokens.at(p).at(lockedPair.at(0));
+      const s1 = this.state.tokens.at(p).at(lockedPair.at(1));
+      if (s0 === s1 && s0 >= 0 && s0 < 51 && !this.safes.includes((this.starts.at(p) + s0) % 52)) {
+        return step === s0 && this.canPairMove(p, step, val);
+      } else {
+        this.state.activePairs.splice(p, 1, null);
+      }
+    }
+    if (this.pairLockMode) return this.canPairMove(p, step, val);
+    if (step === -1) return val === 6 && !this.isPathBlockedByPair(p, -1, 0, false);
+    if (step + val > 56) return false;
+    if (this.ruleMode === 'kill' && step + val >= 51 && this.state.kills.at(p) < 1) return false;
+    if (this.isPathBlockedByPair(p, step, val, false)) return false;
+    return true;
+  },
+  togglePairMoveMode() {
+    SFX.click();
+    this.pairLockMode = !this.pairLockMode;
+    this.updateUI();
+    this.draw();
+  },
   handleTimeoutAutoMove() {
     if (this.gameEnded || this.state.turn !== this.myBoardSlot) return;
     const p = this.myBoardSlot;
@@ -225,6 +296,7 @@ window.GameModules.ludo = {
     this.state.dicePool = new Array();
     this.state.selPoolIdx = 0;
     this.state.canRoll = true;
+    this.pairLockMode = false;
     const wins = Array.isArray(this.state.winners) ? this.state.winners : new Array();
     const total = this.activeSlots.length;
     let idx = this.activeSlots.indexOf(this.state.turn);
@@ -242,6 +314,7 @@ window.GameModules.ludo = {
     if (!Array.isArray(this.state.dicePool) || idx < 0 || idx >= this.state.dicePool.length) return;
     SFX.click();
     this.state.selPoolIdx = idx;
+    this.pairLockMode = false;
     this.updateUI();
     this.draw();
     this.tryAutoSingleOption(this.state.turn);
@@ -283,6 +356,12 @@ window.GameModules.ludo = {
       if (pool.length === 0) {
         poolBar.innerHTML = `<span style="font-size:11.5px; color:#cbd5e1; font-weight:700;">🎲 ${this.customNames.at(p)}-এর ডাইস মারার পালা</span>`;
       } else {
+        const curVal = pool.at(this.state.selPoolIdx || 0);
+        const hasAnyPair = !this.state.canRoll && this.state.tokens.at(p).some((st) => this.canPairMove(p, st, curVal));
+        const lockedPair = Array.isArray(this.state.activePairs) ? this.state.activePairs.at(p) : null;
+        const pairBtn = (!this.state.canRoll && hasAnyPair && !lockedPair)
+          ? `<button onclick="GameModules.ludo.togglePairMoveMode()" style="padding:4px 8px; border-radius:8px; font-size:11px; font-weight:900; cursor:pointer; border:1.5px solid #fde047; background:${this.pairLockMode ? '#dc2626' : '#065f46'}; color:#fff;">${this.pairLockMode ? '🔒 জোড় চালু (+' + (curVal / 2) + ')' : '🔗 জোড় চালুন'}</button>`
+          : (lockedPair ? '<span style="font-size:11px; color:#fca5a5; font-weight:900;">🔒 জোড় লক (স্টপে বসাতে হবে)</span>' : '');
         const prefix = this.state.canRoll
           ? '<span style="font-size:11px; color:#fde047; font-weight:800;">জমা (আবার মারুন):</span>'
           : '<span style="font-size:11px; color:#6ee7b7; font-weight:800;">চাল দিন:</span>';
@@ -293,7 +372,7 @@ window.GameModules.ludo = {
               ? 'width:32px; height:32px; font-size:22px; border-radius:8px; cursor:pointer; border:2.5px solid #10b981; box-shadow:0 0 10px #fde047;'
               : 'width:30px; height:30px; font-size:20px; border-radius:8px; cursor:pointer; opacity:0.88;';
             return `<span class="dice-cube" onclick="GameModules.ludo.selectPoolDie(${idx})" style="${st}">${faces.at(v - 1)}</span>`;
-          }).join('');
+          }).join('') + pairBtn;
       }
     }
 
@@ -324,12 +403,6 @@ window.GameModules.ludo = {
     if (!this.state.canRoll) return Core.toast('আগে জমা থাকা ডাইস চাল শেষ করুন!');
     this.executeRoll(false);
   },
-  canTokenMove(p, step, val) {
-    if (step === -1) return val === 6;
-    if (step + val > 56) return false;
-    if (this.ruleMode === 'kill' && step + val >= 51 && this.state.kills.at(p) < 1) return false;
-    return true;
-  },
   hasAnyMovableForPool(p) {
     const pool = Array.isArray(this.state.dicePool) ? this.state.dicePool : new Array();
     for (let pi = 0; pi < pool.length; pi++) {
@@ -350,6 +423,11 @@ window.GameModules.ludo = {
     if (movable.length === 0) return false;
 
     const distinctPositions = new Set(movable.map((idx) => pToks.at(idx)));
+    const lockedPair = Array.isArray(this.state.activePairs) ? this.state.activePairs.at(p) : null;
+    if (!lockedPair && distinctPositions.size === 1) {
+      const onlyStep = pToks.at(movable.at(0));
+      if (this.canPairMove(p, onlyStep, val)) return false;
+    }
     if (movable.length === 1 || distinctPositions.size === 1) {
       this.isRolling = true;
       setTimeout(() => {
@@ -412,6 +490,7 @@ window.GameModules.ludo = {
       }
       return;
     }
+
     this.state.sixStreak = 0;
     this.state.dicePool.push(val);
     this.state.canRoll = false;
@@ -508,9 +587,31 @@ window.GameModules.ludo = {
     const val = this.state.dicePool.at(poolIdx);
     this.state.dicePool.splice(poolIdx, 1);
     this.state.selPoolIdx = 0;
+    if (!Array.isArray(this.state.activePairs)) this.state.activePairs = new Array(null, null, null, null);
 
-    const pTokens = this.state.tokens.at(p), cur = pTokens.at(idx), nextVal = cur === -1 ? 0 : cur + val;
-    pTokens.splice(idx, 1, nextVal); SFX.move();
+    const pTokens = this.state.tokens.at(p), cur = pTokens.at(idx);
+    const lockedPair = this.state.activePairs.at(p);
+    const isPaired = (Array.isArray(lockedPair) && lockedPair.includes(idx)) || (this.pairLockMode && this.canPairMove(p, cur, val));
+    this.pairLockMode = false;
+
+    const moveDelta = isPaired ? (val / 2) : val;
+    const nextVal = cur === -1 ? 0 : cur + moveDelta;
+    let movingIndices = new Array(idx);
+    if (isPaired) {
+      movingIndices = Array.isArray(lockedPair) ? lockedPair.slice() : this.getMyPairIndicesAtStep(p, cur);
+      movingIndices.forEach((ti) => pTokens.splice(ti, 1, nextVal));
+      const landedSafe = nextVal >= 51 || (nextVal >= 0 && nextVal < 51 && this.safes.includes((this.starts.at(p) + nextVal) % 52));
+      if (landedSafe) {
+        this.state.activePairs.splice(p, 1, null);
+        Core.toast('⭐ জোড় নিরাপদ ঘরে পৌঁছেছে! এখন সিঙ্গেল চালাতে পারবেন');
+      } else {
+        this.state.activePairs.splice(p, 1, movingIndices);
+      }
+    } else {
+      pTokens.splice(idx, 1, nextVal);
+    }
+
+    SFX.move();
     const cameOutFromBase = (cur === -1 && val === 6);
     const reachedHome = nextVal === 56;
     let bonusRoll = cameOutFromBase || reachedHome;
@@ -520,7 +621,7 @@ window.GameModules.ludo = {
     let newStep = nextVal;
     if (newStep >= 0 && newStep < 51) {
       let myGlob = (this.starts.at(p) + newStep) % 52;
-      if (this.ruleMode === 'arrow') {
+      if (this.ruleMode === 'arrow' && !isPaired) {
         if (this.arrows[myGlob]) { newStep += this.arrows[myGlob] - myGlob; pTokens.splice(idx, 1, newStep); myGlob = (this.starts.at(p) + newStep) % 52; Core.toast('🚀 Arrow Boost!'); }
         if (this.doubleCells.includes(myGlob)) { bonusRoll = true; Core.toast('🎲 2x Bonus Roll!'); }
       }
@@ -528,9 +629,18 @@ window.GameModules.ludo = {
         for (const opp of this.activeSlots) {
           if (opp === p || (this.teamMode && (opp % 2 === p % 2))) continue;
           const oppTokens = this.state.tokens.at(opp);
+          const oppHere = new Array();
           for (let j = 0; j < 4; j++) {
             const oStep = oppTokens.at(j);
-            if (oStep >= 0 && oStep < 51 && ((this.starts.at(opp) + oStep) % 52) === myGlob) { oppTokens.splice(j, 1, -1); this.state.kills.splice(p, 1, this.state.kills.at(p) + 1); bonusRoll = true; SFX.capture(); Core.toast('💥 গুটি কাটা পড়েছে! বোনাস ডাইস!'); }
+            if (oStep >= 0 && oStep < 51 && ((this.starts.at(opp) + oStep) % 52) === myGlob) oppHere.push(j);
+          }
+          if ((!isPaired && oppHere.length === 1) || (isPaired && oppHere.length >= 2)) {
+            oppHere.forEach((oj) => oppTokens.splice(oj, 1, -1));
+            if (Array.isArray(this.state.activePairs)) this.state.activePairs.splice(opp, 1, null);
+            this.state.kills.splice(p, 1, this.state.kills.at(p) + oppHere.length);
+            bonusRoll = true;
+            SFX.capture();
+            Core.toast(oppHere.length >= 2 ? '💥 জোড় দিয়ে প্রতিপক্ষের জোড় কাটা পড়েছে! বোনাস ডাইস!' : '💥 গুটি কাটা পড়েছে! বোনাস ডাইস!');
           }
         }
       }
