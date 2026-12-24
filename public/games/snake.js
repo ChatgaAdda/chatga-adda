@@ -15,7 +15,7 @@ window.GameModules.snake = {
     api.stage.innerHTML =
       '<div style="width:100%; max-width:368px; margin:0 auto; text-align:center;">' +
         '<select id="snRuleMode" onchange="GameModules.snake.setupLevel(1)" style="display:' + ((this.isOnline || this.isBot) ? 'none' : 'block') + '; width:100%; margin-bottom:6px; background:#0f172a; color:#fde047; border:1.5px solid #f59e0b; padding:6px; border-radius:10px; font-size:11.5px; font-weight:800;">' +
-          '<option value="campaign" ' + (!this.isOffline2P ? 'selected' : '') + '>🏆 Nokia 1100 Campaign (15 Levels)</option>' +
+          '<option value="campaign" ' + (!this.isOffline2P ? 'selected' : '') + '>🏆 Classic Campaign (15 Levels)</option>' +
           '<option value="endless">♾️ Classic Endless Mode</option>' +
           '<option value="box">🌀 Box-Through (No Wall Death)</option>' +
           '<option value="poison">☠️ Poison & Bonus Fruit Mode</option>' +
