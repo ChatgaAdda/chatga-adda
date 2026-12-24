@@ -18,9 +18,9 @@ const SpaceImpactGame = {
     if (ctrlBox) {
       ctrlBox.innerHTML =
         '<div style="padding:2px 6px 28px;">' +
-          '<button class="full-btn btn-gold" style="height:40px; margin:0 0 12px 0; font-size:13.5px; border-radius:12px;" onpointerdown="SpaceImpactGame.fireBeam()" onclick="SpaceImpactGame.fireBeam()">⚡ MEGA LASER (বিশেষ অস্ত্র)</button>' +
-          '<div style="display:flex; justify-content:space-between; align-items:center; gap:18px;">' +
-            '<div style="display:grid; grid-template-columns:repeat(3, 56px); gap:10px;">' +
+          '<button class="full-btn btn-gold" style="height:40px; margin:0 0 14px 0; font-size:13.5px; border-radius:12px;" onpointerdown="SpaceImpactGame.fireBeam()" onclick="SpaceImpactGame.fireBeam()">⚡ MEGA LASER (বিশেষ অস্ত্র)</button>' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:16px;">' +
+            '<div style="display:grid; grid-template-columns:repeat(3, 56px); column-gap:12px; row-gap:22px;">' +
               '<div></div><button class="pad-btn" style="height:48px;" onpointerdown="SpaceImpactGame.keys.up=true" onpointerup="SpaceImpactGame.keys.up=false" onpointerleave="SpaceImpactGame.keys.up=false" onpointercancel="SpaceImpactGame.keys.up=false">▲</button><div></div>' +
               '<button class="pad-btn" style="height:48px;" onpointerdown="SpaceImpactGame.keys.left=true" onpointerup="SpaceImpactGame.keys.left=false" onpointerleave="SpaceImpactGame.keys.left=false" onpointercancel="SpaceImpactGame.keys.left=false">◀</button>' +
               '<button class="pad-btn" style="height:48px;" onpointerdown="SpaceImpactGame.keys.down=true" onpointerup="SpaceImpactGame.keys.down=false" onpointerleave="SpaceImpactGame.keys.down=false" onpointercancel="SpaceImpactGame.keys.down=false">▼</button>' +
@@ -36,6 +36,7 @@ const SpaceImpactGame = {
     this.running = true;
     this.loop();
   },
+
   setupLevel(lvl) {
     this.stage = Math.min(10, Math.max(1, lvl));
     this.stageKills = 0;
@@ -85,6 +86,7 @@ const SpaceImpactGame = {
       if (this.api && this.api.onWin) this.api.onWin('P1 (Space Impact Master!)');
     }
   },
+
   loop() {
     if (!this.running) return;
     if (!window.isGamePaused) {
@@ -169,3 +171,4 @@ const SpaceImpactGame = {
   destroy() { this.running = false; }
 };
 window.GameModules.spaceimpact = SpaceImpactGame;
+
