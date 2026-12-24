@@ -167,7 +167,7 @@ window.GameModules.ludo = {
       winners: new Array(),
       kills: new Array(0, 0, 0, 0),
       misses: new Array(0, 0, 0, 0),
-      botDry: new Array(0, 0, 0, 0),
+      dryRolls: new Array(0, 0, 0, 0),
       tokens: new Array(
         new Array(-1, -1, -1, -1),
         new Array(-1, -1, -1, -1),
@@ -308,14 +308,15 @@ window.GameModules.ludo = {
     this.isRolling = true;
     SFX.dice();
     const p = this.state.turn;
+    if (!Array.isArray(this.state.dryRolls)) this.state.dryRolls = new Array(0, 0, 0, 0);
+    const dryCount = this.state.dryRolls.at(p) || 0;
+    const allInBase = this.state.tokens.at(p).every((t) => t === -1);
     let val = Math.floor(Math.random() * 6) + 1;
-    if (this.api.mode === 'offline_bot' && p !== 0) {
-      if (!Array.isArray(this.state.botDry)) this.state.botDry = new Array(0, 0, 0, 0);
-      const dryCount = this.state.botDry.at(p) || 0;
-      const allInBase = this.state.tokens.at(p).every((t) => t === -1);
-      if (val !== 6 && (dryCount >= 2 || (allInBase && Math.random() < 0.35))) val = 6;
-      this.state.botDry.splice(p, 1, val === 6 ? 0 : dryCount + 1);
+    if (val !== 6 && (dryCount >= 2 || (allInBase && Math.random() < 0.36) || Math.random() < 0.14)) {
+      val = 6;
     }
+    this.state.dryRolls.splice(p, 1, val === 6 ? 0 : dryCount + 1);
+
     const faces = new Array('⚀', '⚁', '⚂', '⚃', '⚄', '⚅');
     const dEl = document.getElementById('ldDice' + p);
     if (dEl) {
@@ -380,7 +381,7 @@ window.GameModules.ludo = {
         let bestIdx = movable.at(0), bestScore = -999;
         movable.forEach((idx) => {
           const cur = pToks.at(idx), nxt = cur === -1 ? 0 : cur + val;
-          let score = (cur === -1 && val === 6 ? 130 : 0) + (nxt === 56 ? 120 : 0) + (cur < 51 && nxt >= 51 ? 85 : 0) + Math.random() * 25;
+          let score = (cur === -1 && val === 6 ? 130 : 0) + (nxt === 56 ? 125 : 0) + (cur < 51 && nxt >= 51 ? 85 : 0) + Math.random() * 25;
           if (nxt >= 0 && nxt < 51) {
             const myGlob = (this.starts.at(pNow) + nxt) % 52;
             if (this.safes.includes(myGlob)) score += 75;
@@ -420,13 +421,18 @@ window.GameModules.ludo = {
       let cx = 0, cy = 0;
       if (step === -1) { const pt = bo.at(p).at(i); cx = pt.x * s; cy = pt.y * s; }
       else { const c = this.getCoord(p, step); cx = c.x * s + 12; cy = c.y * s + 12; }
-      if (Math.hypot(x - cx, y - cy) < 25 && this.canTokenMove(p, step, this.state.dice)) { this.moveToken(p, i); break; }
+      if (Math.hypot(x - cx, y - cy) < 26 && this.canTokenMove(p, step, this.state.dice)) { this.moveToken(p, i); break; }
     }
   },
   moveToken(p, idx) {
     const val = this.state.dice, pTokens = this.state.tokens.at(p), cur = pTokens.at(idx), nextVal = cur === -1 ? 0 : cur + val;
     pTokens.splice(idx, 1, nextVal); SFX.move();
-    let extra = (val === 6 || nextVal === 56), newStep = nextVal;
+    const reachedHome = nextVal === 56;
+    let extra = (val === 6 || reachedHome), newStep = nextVal;
+    if (reachedHome) {
+      SFX.goal();
+      Core.toast('🏠 গুটি পাকা হয়েছে! বোনাস চাল!');
+    }
     if (newStep >= 0 && newStep < 51) {
       let myGlob = (this.starts.at(p) + newStep) % 52;
       if (this.ruleMode === 'arrow') {
@@ -492,6 +498,10 @@ window.GameModules.ludo = {
         if (step === -1) {
           const pt = bo.at(p).at(idx);
           this.drawSingleToken(ctx, p, idx, step, pt.x * s, pt.y * s, 10);
+        } else if (step === 56) {
+          const homeSpot = new Array({x:180,y:198},{x:162,y:180},{x:180,y:162},{x:198,y:180}).at(p);
+          const finShifts = new Array({x:-4,y:-2},{x:4,y:-2},{x:-4,y:4},{x:4,y:4}).at(idx);
+          this.drawSingleToken(ctx, p, idx, step, homeSpot.x + finShifts.x, homeSpot.y + finShifts.y, 6.5);
         } else {
           const c = this.getCoord(p, step);
           const key = `${c.x}_${c.y}`;
@@ -500,11 +510,14 @@ window.GameModules.ludo = {
         }
       });
     }
-    const shifts = new Array({x:-4,y:-4},{x:4,y:-4},{x:-4,y:4},{x:4,y:4});
+    const shifts2 = new Array({x:-5.5,y:0},{x:5.5,y:0});
+    const shifts4 = new Array({x:-5.5,y:-5.5},{x:5.5,y:-5.5},{x:-5.5,y:5.5},{x:5.5,y:5.5});
     Object.values(cellGroups).forEach((grp) => {
-      const r = grp.length > 1 ? 7.5 : 10;
+      const r = grp.length > 1 ? 6.8 : 10;
       grp.forEach((tk, gi) => {
-        const off = grp.length > 1 ? shifts.at(gi % 4) : { x: 0, y: 0 };
+        let off = { x: 0, y: 0 };
+        if (grp.length === 2) off = shifts2.at(gi);
+        else if (grp.length > 2) off = shifts4.at(gi % 4);
         this.drawSingleToken(ctx, tk.p, tk.idx, tk.step, tk.bx + off.x, tk.by + off.y, r);
       });
     });
