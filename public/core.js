@@ -59,7 +59,7 @@ class SoundEngine {
 const SFX = new SoundEngine();
 const GAMES_LIST = new Array(
   { id: 'ludo', name: 'Ludo Star Royal', sub: '3D Glossy Board & 4 Modes', icon: '🎲', badge: 'Royal 3D', maxLvl: 0 },
-  { id: 'snake', name: 'Nokia Classic Snake', sub: 'Pro D-Pad & 15 Levels', icon: '🐍', badge: '15 Levels', maxLvl: 15 },
+  { id: 'snake', name: 'Classic Snake', sub: 'Pro D-Pad & 15 Levels', icon: '🐍', badge: '15 Levels', maxLvl: 15 },
   { id: 'hockey', name: 'Neon Air Hockey', sub: '10-Goal Multi-Touch', icon: '🏒', badge: '2 Player', maxLvl: 0 },
   { id: 'carrom', name: 'Chicken Jump', sub: 'Endless Sky Leap & 1v1', icon: '🐥', badge: 'Endless 1v1', maxLvl: 0 },
   { id: 'tank', name: 'Tank Battle', sub: '5 Arenas & Dual Controls', icon: '🚜', badge: 'Action 2P', maxLvl: 5 },
@@ -68,7 +68,7 @@ const GAMES_LIST = new Array(
   { id: 'dots', name: 'Chattogram Hill Run', sub: '4 Areas • Bear Chase & Rope', icon: '🏃‍♂️', badge: '3D • 4 Areas', maxLvl: 0 },
   { id: 'tictactoe', name: 'Tic-Tac-Toe Neon', sub: '3x3 Glowing Grid', icon: '❌', badge: 'Quick 2P', maxLvl: 0 },
   { id: 'sumo', name: 'Archer Duel 3D', sub: 'Wind & Bow Trajectory', icon: '🏹', badge: 'Action 2P', maxLvl: 0 },
-  { id: 'bounce', name: 'Nokia Bounce World', sub: '15 Biomes, Enemies & Traps', icon: '🔴', badge: '15 Worlds', maxLvl: 15 },
+  { id: 'bounce', name: 'Bounce World', sub: '15 Biomes, Enemies & Traps', icon: '🔴', badge: '15 Worlds', maxLvl: 15 },
   { id: 'spaceimpact', name: 'Space Impact Pro', sub: '10 Stages & Arcade Pad', icon: '🚀', badge: '10 Stages', maxLvl: 10 },
   { id: 'brick', name: 'Brick Breaker DX', sub: '15 Levels & Power-Ups', icon: '🧱', badge: '15 Levels', maxLvl: 15 },
   { id: 'knife', name: 'Knife Hit 2P', sub: '2-Side Throw & 15 Bosses', icon: '🗡️', badge: '2-Side 2P', maxLvl: 15 },
