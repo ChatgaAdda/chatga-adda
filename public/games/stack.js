@@ -3,21 +3,28 @@ window.GameModules = window.GameModules || {};
 window.GameModules.stack = {
   init(api) {
     this.api = api;
+    this.lastDropTime = 0;
     this.canvas = document.createElement('canvas');
     this.canvas.width = 340;
     this.canvas.height = 365;
+    this.canvas.style.cssText = 'width:100%; max-width:360px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;';
     this.ctx = this.canvas.getContext('2d');
     api.stage.appendChild(this.canvas);
 
     api.controls.innerHTML =
-      '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047; margin-bottom:6px;">' +
-        '<span id="stHud">Level 1/15 • Target: 7</span>' +
-        '<span>🏗️ ঠিক সময়ে ট্যাপ করে ব্লক বসান!</span>' +
-      '</div>' +
-      '<button class="full-btn btn-gold" style="margin:0; padding:13px; font-size:16px;" ontouchstart="GameModules.stack.dropBlock()" onclick="GameModules.stack.dropBlock()">⬇️ DROP BLOCK</button>';
+      '<div style="padding:2px 6px 28px;">' +
+        '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#fde047; margin-bottom:6px;">' +
+          '<span id="stHud">Level 1/15 • Target: 7</span>' +
+          '<span>🏗️ ঠিক সময়ে ট্যাপ করে ব্লক বসান!</span>' +
+        '</div>' +
+        '<button class="full-btn btn-gold" style="margin:0; height:52px; font-size:16px; border-radius:14px;" onpointerdown="GameModules.stack.dropBlock(event)">⬇️ DROP BLOCK</button>' +
+      '</div>';
 
     this.score = 0;
-    this.canvas.onclick = () => this.dropBlock();
+    this.canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.dropBlock(e);
+    });
     this.setupLevel(api.startLevel || 1);
     this.running = true;
     this.loop();
@@ -26,24 +33,23 @@ window.GameModules.stack = {
   setupLevel(lvl) {
     this.level = Math.min(15, Math.max(1, lvl));
     this.targetHeight = 6 + this.level;
-    this.blocks = [{ x: 95, y: 335, w: 150, color: '#10b981' }];
+    this.blocks = new Array({ x: 95, y: 335, w: 150, color: '#10b981' });
     this.spawnNext();
     this.updateHUD();
   },
 
   spawnNext() {
-    const top = this.blocks[this.blocks.length - 1];
-    const hues = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'];
+    const top = this.blocks.at(this.blocks.length - 1);
+    const hues = new Array('#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7');
     this.cur = {
       x: 10,
       y: top.y - 22,
       w: top.w,
-      vx: (2.4 + this.level * 0.22) * (this.blocks.length % 2 === 0 ? 1 : -1),
-      color: hues[this.blocks.length % hues.length]
+      vx: (2.2 + this.level * 0.18) * (this.blocks.length % 2 === 0 ? 1 : -1),
+      color: hues.at(this.blocks.length % hues.length)
     };
     if (this.cur.vx < 0) this.cur.x = 330 - this.cur.w;
   },
-
   updateHUD() {
     const built = this.blocks.length - 1;
     this.api.setTurn('Lvl ' + this.level + '/15', '#b45309');
@@ -54,15 +60,26 @@ window.GameModules.stack = {
     if (h) h.innerText = 'Level ' + this.level + '/15 • ' + built + '/' + this.targetHeight;
   },
 
+  dropBlock(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const now = performance.now();
+    if (now - this.lastDropTime < 220) return;
+    this.lastDropTime = now;
 
-
-
-  dropBlock() {
     if (!this.running || window.isGamePaused || !this.cur) return;
-    const prev = this.blocks[this.blocks.length - 1];
-    const overlapLeft = Math.max(prev.x, this.cur.x);
-    const overlapRight = Math.min(prev.x + prev.w, this.cur.x + this.cur.w);
-    const overlapW = overlapRight - overlapLeft;
+    const prev = this.blocks.at(this.blocks.length - 1);
+    const diff = Math.abs(this.cur.x - prev.x);
+
+    let overlapLeft = Math.max(prev.x, this.cur.x);
+    let overlapRight = Math.min(prev.x + prev.w, this.cur.x + this.cur.w);
+    let overlapW = overlapRight - overlapLeft;
+
+    if (diff <= 6) {
+      overlapLeft = prev.x;
+      overlapW = prev.w;
+      Core.toast('✨ PERFECT! +30');
+      this.score += 10;
+    }
 
     if (overlapW <= 4) {
       SFX.capture();
@@ -84,7 +101,7 @@ window.GameModules.stack = {
     if (built >= this.targetHeight) {
       SFX.goal();
       if (this.level < 15) {
-        this.api.unlockLevel(this.level + 1);
+        if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
         Core.toast('🎉 Level ' + this.level + ' Tower Complete!');
         return this.setupLevel(this.level + 1);
       } else {
@@ -131,7 +148,3 @@ window.GameModules.stack = {
 
   destroy() { this.running = false; }
 };
-
-
-
-
