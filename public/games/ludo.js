@@ -17,7 +17,7 @@ window.GameModules.ludo = {
     api.controls.innerHTML = '';
     api.stage.innerHTML =
       '<div style="position:relative; width:100%; max-width:366px; margin:0 auto;">' +
-        '<div style="display:' + (isOnline ? 'none' : 'flex') + '; gap:5px; margin-bottom:5px;">' +
+        '<div style="display:' + (isOnline ? 'none' : 'flex') + '; gap:5px; margin-bottom:4px;">' +
           '<select id="ldPCount" onchange="GameModules.ludo.resetConfig()" style="flex:1; background:#0f172a; color:#fde047; border:1px solid #f59e0b; padding:5px 6px; border-radius:8px; font-size:11px; font-weight:800;">' +
             '<option value="2" ' + (isBotOrOnline ? 'selected' : '') + '>2 Players</option>' +
             '<option value="3">3 Players</option>' +
@@ -32,25 +32,26 @@ window.GameModules.ludo = {
           '<button onclick="GameModules.ludo.openNameEditor()" style="background:#1e293b; color:#fde047; border:1px solid #f59e0b; border-radius:8px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer;">✏️ নাম</button>' +
         '</div>' +
         '<div id="ldTeamBanner" style="display:none; text-align:center; background:rgba(245,158,11,0.18); border:1px solid #fde047; border-radius:8px; padding:3px; margin-bottom:4px; font-size:11px; font-weight:900; color:#fde047;">🤝 2v2 TEAM MODE</div>' +
-        '<div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:5px;">' +
-          '<div id="ldBox1" onclick="GameModules.ludo.rollFor(1)" style="flex:1; transform:' + topRot + '; background:linear-gradient(135deg,#dc2626,#7f1d1d); border:2px solid #334155; border-radius:11px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
+        '<div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:4px;">' +
+          '<div id="ldBox1" onclick="GameModules.ludo.rollFor(1)" style="flex:1; transform:' + topRot + '; background:linear-gradient(135deg,#dc2626,#7f1d1d); border:2px solid #334155; border-radius:11px; padding:6px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
             '<span id="ldName1" style="font-size:11px; font-weight:900; color:#fff;">🔴 ' + this.customNames.at(1) + '</span>' +
-            '<span id="ldDice1" class="dice-cube" style="width:34px; height:34px; font-size:22px; border-radius:8px;">🎲</span>' +
+            '<span id="ldDice1" class="dice-cube" style="width:32px; height:32px; font-size:21px; border-radius:8px;">🎲</span>' +
           '</div>' +
-          '<div id="ldBox2" onclick="GameModules.ludo.rollFor(2)" style="flex:1; transform:' + topRot + '; background:linear-gradient(135deg,#16a34a,#14532d); border:2px solid #334155; border-radius:11px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
+          '<div id="ldBox2" onclick="GameModules.ludo.rollFor(2)" style="flex:1; transform:' + topRot + '; background:linear-gradient(135deg,#16a34a,#14532d); border:2px solid #334155; border-radius:11px; padding:6px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
             '<span id="ldName2" style="font-size:11px; font-weight:900; color:#fff;">🟢 ' + this.customNames.at(2) + '</span>' +
-            '<span id="ldDice2" class="dice-cube" style="width:34px; height:34px; font-size:22px; border-radius:8px;">🎲</span>' +
+            '<span id="ldDice2" class="dice-cube" style="width:32px; height:32px; font-size:21px; border-radius:8px;">🎲</span>' +
           '</div>' +
         '</div>' +
         '<canvas id="ludoCanvas" width="360" height="360" style="width:100%; max-width:356px; display:block; margin:0 auto; border:4px solid #f59e0b; border-radius:16px; box-shadow:0 8px 25px rgba(0,0,0,0.7);"></canvas>' +
-        '<div style="display:flex; justify-content:space-between; gap:8px; margin-top:5px;">' +
-          '<div id="ldBox0" onclick="GameModules.ludo.rollFor(0)" style="flex:1; background:linear-gradient(135deg,#2563eb,#1e3a8a); border:2px solid #fde047; border-radius:11px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
+        '<div id="ldPoolBar" style="display:flex; justify-content:center; align-items:center; gap:6px; min-height:28px; margin-top:4px;"></div>' +
+        '<div style="display:flex; justify-content:space-between; gap:8px; margin-top:4px; margin-bottom:14px;">' +
+          '<div id="ldBox0" onclick="GameModules.ludo.rollFor(0)" style="flex:1; background:linear-gradient(135deg,#2563eb,#1e3a8a); border:2px solid #fde047; border-radius:11px; padding:6px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
             '<span id="ldName0" style="font-size:11px; font-weight:900; color:#fff;">🔵 ' + this.customNames.at(0) + '</span>' +
-            '<span id="ldDice0" class="dice-cube" style="width:34px; height:34px; font-size:22px; border-radius:8px;">🎲</span>' +
+            '<span id="ldDice0" class="dice-cube" style="width:32px; height:32px; font-size:21px; border-radius:8px;">🎲</span>' +
           '</div>' +
-          '<div id="ldBox3" onclick="GameModules.ludo.rollFor(3)" style="flex:1; background:linear-gradient(135deg,#eab308,#854d0e); border:2px solid #334155; border-radius:11px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
+          '<div id="ldBox3" onclick="GameModules.ludo.rollFor(3)" style="flex:1; background:linear-gradient(135deg,#eab308,#854d0e); border:2px solid #334155; border-radius:11px; padding:6px 9px; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">' +
             '<span id="ldName3" style="font-size:11px; font-weight:900; color:#fff;">🟡 ' + this.customNames.at(3) + '</span>' +
-            '<span id="ldDice3" class="dice-cube" style="width:34px; height:34px; font-size:22px; border-radius:8px;">🎲</span>' +
+            '<span id="ldDice3" class="dice-cube" style="width:32px; height:32px; font-size:21px; border-radius:8px;">🎲</span>' +
           '</div>' +
         '</div>' +
         '<div id="ldNameModal" style="display:none; position:absolute; inset:10px; background:rgba(4,19,15,0.96); border:2px solid #fde047; border-radius:16px; padding:14px; z-index:20; flex-direction:column; justify-content:center; gap:8px;">' +
@@ -93,7 +94,7 @@ window.GameModules.ludo = {
     this.canvas.onclick = (e) => this.handleClick(e);
     clearInterval(this.animLoop);
     this.animLoop = setInterval(() => {
-      if (!window.isGamePaused && this.state && this.state.rolled) {
+      if (!window.isGamePaused && this.state && this.state.dicePool && this.state.dicePool.length > 0) {
         this.pulsePhase += 0.25;
         this.draw();
       }
@@ -162,12 +163,13 @@ window.GameModules.ludo = {
     this.state = {
       turn: 0,
       dice: 0,
-      rolled: false,
+      dicePool: new Array(),
+      selPoolIdx: 0,
+      canRoll: true,
       sixStreak: 0,
       winners: new Array(),
       kills: new Array(0, 0, 0, 0),
       misses: new Array(0, 0, 0, 0),
-      dryRolls: new Array(0, 0, 0, 0),
       tokens: new Array(
         new Array(-1, -1, -1, -1),
         new Array(-1, -1, -1, -1),
@@ -204,7 +206,7 @@ window.GameModules.ludo = {
     if (!Array.isArray(this.state.misses)) this.state.misses = new Array(0, 0, 0, 0);
     const curMiss = (this.state.misses.at(p) || 0) + 1;
     this.state.misses.splice(p, 1, curMiss);
-    Core.toast('⏰ সময় শেষ! অটো চাল (মিস: ' + curMiss + '/5)');
+    Core.toast('⏰ সময় শেষ! চাল বাতিল (মিস: ' + curMiss + '/5)');
     if (curMiss >= 5) {
       this.gameEnded = true;
       clearInterval(this.turnTimer);
@@ -212,24 +214,17 @@ window.GameModules.ludo = {
       Core.toast('❌ ৫ বার চাল মিস করায় আপনি পরাজিত হয়েছেন!');
       return;
     }
-    if (!this.state.rolled) this.executeRoll(true);
-    else {
-      const movable = this.state.tokens.at(p)
-        .map((pos, idx) => (this.canTokenMove(p, pos, this.state.dice) ? idx : -1))
-        .filter((i) => i !== -1);
-      if (movable.length > 0) this.moveToken(p, movable.at(0));
-      else {
-        this.nextTurnSlot();
-        this.state.rolled = false;
-        this.updateUI();
-        this.draw();
-        this.api.syncMove(this.state);
-        this.startTurnTimer();
-      }
-    }
+    this.nextTurnSlot();
+    this.updateUI();
+    this.draw();
+    this.api.syncMove(this.state);
+    this.startTurnTimer();
   },
   nextTurnSlot() {
     this.state.sixStreak = 0;
+    this.state.dicePool = new Array();
+    this.state.selPoolIdx = 0;
+    this.state.canRoll = true;
     const wins = Array.isArray(this.state.winners) ? this.state.winners : new Array();
     const total = this.activeSlots.length;
     let idx = this.activeSlots.indexOf(this.state.turn);
@@ -242,9 +237,17 @@ window.GameModules.ludo = {
       }
     }
   },
+  selectPoolDie(idx) {
+    if (!Array.isArray(this.state.dicePool) || idx < 0 || idx >= this.state.dicePool.length) return;
+    SFX.click();
+    this.state.selPoolIdx = idx;
+    this.updateUI();
+    this.draw();
+  },
   onRemoteState(st) {
     if (!st) return;
     this.state = st;
+    if (!Array.isArray(this.state.dicePool)) this.state.dicePool = new Array();
     this.isRolling = false;
     if (st.dice > 0) {
       const faces = new Array('⚀', '⚁', '⚂', '⚃', '⚄', '⚅');
@@ -264,12 +267,27 @@ window.GameModules.ludo = {
   updateUI() {
     const p = this.state.turn;
     const wins = Array.isArray(this.state.winners) ? this.state.winners : new Array();
+    const pool = Array.isArray(this.state.dicePool) ? this.state.dicePool : new Array();
     const medals = new Array('🥇1st', '🥈2nd', '🥉3rd');
     this.updateTurnBadge();
     const h0 = this.state.tokens.at(0).filter((x) => x === 56).length;
     const oppSlot = this.activeSlots.includes(2) ? 2 : 1;
     const hOpp = this.state.tokens.at(oppSlot).filter((x) => x === 56).length;
     if (this.api.updateScore) this.api.updateScore(h0, hOpp, 'Home: ' + h0 + '/4 | Opp: ' + hOpp + '/4');
+
+    const poolBar = document.getElementById('ldPoolBar');
+    if (poolBar) {
+      if (pool.length === 0) {
+        poolBar.innerHTML = `<span style="font-size:11px; color:#cbd5e1; font-weight:700;">🎲 ${this.customNames.at(p)}-এর ডাইস মারার পালা</span>`;
+      } else {
+        poolBar.innerHTML = '<span style="font-size:11px; color:#fde047; font-weight:800;">চাল বেছে নিন:</span>' +
+          pool.map((v, idx) => {
+            const act = idx === (this.state.selPoolIdx || 0);
+            return `<button onclick="GameModules.ludo.selectPoolDie(${idx})" style="padding:3px 10px; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer; border:2px solid ${act ? '#fde047' : '#475569'}; background:${act ? '#10b981' : '#1e293b'}; color:#fff;">🎲 ${v}</button>`;
+          }).join('');
+      }
+    }
+
     const icons = new Array('🔵', '🔴', '🟢', '🟡');
     for (let i = 0; i < 4; i++) {
       const nameEl = document.getElementById('ldName' + i);
@@ -294,7 +312,7 @@ window.GameModules.ludo = {
     if (slot !== this.state.turn) return Core.toast('⏳ এখন ' + this.customNames.at(this.state.turn) + '-এর চাল!');
     if (this.api.mode === 'online' && slot !== this.myBoardSlot) return Core.toast('⏳ প্রতিপক্ষের চাল!');
     if (this.api.mode === 'offline_bot' && slot !== 0) return;
-    if (this.state.rolled) return Core.toast('আগে বোর্ডের হাইলাইট করা গুটি চালুন!');
+    if (!this.state.canRoll) return Core.toast('আগে নিচের ডাইস মান সিলেক্ট করে বোর্ডের গুটি চালুন!');
     this.executeRoll(false);
   },
   canTokenMove(p, step, val) {
@@ -303,19 +321,20 @@ window.GameModules.ludo = {
     if (this.ruleMode === 'kill' && step + val >= 51 && this.state.kills.at(p) < 1) return false;
     return true;
   },
+  hasAnyMovableForPool(p) {
+    const pool = Array.isArray(this.state.dicePool) ? this.state.dicePool : new Array();
+    for (let pi = 0; pi < pool.length; pi++) {
+      const val = pool.at(pi);
+      if (this.state.tokens.at(p).some((pos) => this.canTokenMove(p, pos, val))) return pi;
+    }
+    return -1;
+  },
   executeRoll(isAutoBot = false) {
-    if (this.isRolling || this.state.rolled) return;
+    if (this.isRolling || !this.state.canRoll) return;
     this.isRolling = true;
     SFX.dice();
     const p = this.state.turn;
-    if (!Array.isArray(this.state.dryRolls)) this.state.dryRolls = new Array(0, 0, 0, 0);
-    const dryCount = this.state.dryRolls.at(p) || 0;
-    const allInBase = this.state.tokens.at(p).every((t) => t === -1);
-    let val = Math.floor(Math.random() * 6) + 1;
-    if (val !== 6 && (dryCount >= 2 || (allInBase && Math.random() < 0.36) || Math.random() < 0.14)) {
-      val = 6;
-    }
-    this.state.dryRolls.splice(p, 1, val === 6 ? 0 : dryCount + 1);
+    const val = Math.floor(Math.random() * 6) + 1;
 
     const faces = new Array('⚀', '⚁', '⚂', '⚃', '⚄', '⚅');
     const dEl = document.getElementById('ldDice' + p);
@@ -326,11 +345,14 @@ window.GameModules.ludo = {
       dEl.innerText = faces.at(val - 1);
     }
     this.state.dice = val;
+    if (!Array.isArray(this.state.dicePool)) this.state.dicePool = new Array();
+
     if (val === 6) {
       this.state.sixStreak = (this.state.sixStreak || 0) + 1;
       if (this.state.sixStreak >= 3) {
-        Core.toast('⚠️ টানা ৩ বার ৬! এই চাল বাতিল!');
-        this.state.rolled = false;
+        Core.toast('⚠️ পরপর ৩টি ছক্কা! আগের সব চাল বাতিল!');
+        this.state.dicePool = new Array();
+        this.state.canRoll = false;
         this.updateUI();
         this.draw();
         setTimeout(() => {
@@ -342,17 +364,28 @@ window.GameModules.ludo = {
           this.api.syncMove(this.state);
           this.startTurnTimer();
           if (this.api.mode === 'offline_bot' && this.state.turn !== 0) setTimeout(() => this.executeRoll(false), 600);
-        }, 650);
+        }, 750);
         return;
       }
-    } else {
-      this.state.sixStreak = 0;
+      this.state.dicePool.push(6);
+      this.state.canRoll = true;
+      this.isRolling = false;
+      Core.toast('🎉 ছক্কা পড়েছে! আবার ডাইস মারুন অথবা গুটি চালুন');
+      this.updateUI();
+      this.draw();
+      this.api.syncMove(this.state);
+      if (isAutoBot || (this.api.mode === 'offline_bot' && p !== 0)) {
+        setTimeout(() => this.executeRoll(false), 600);
+      }
+      return;
     }
-    const movable = this.state.tokens.at(p)
-      .map((pos, idx) => (this.canTokenMove(p, pos, val) ? idx : -1))
-      .filter((i) => i !== -1);
-    if (movable.length === 0) {
-      this.state.rolled = false;
+
+    this.state.sixStreak = 0;
+    this.state.dicePool.push(val);
+    this.state.canRoll = false;
+    const validPoolIdx = this.hasAnyMovableForPool(p);
+
+    if (validPoolIdx === -1) {
       this.updateUI();
       this.draw();
       this.api.syncMove(this.state);
@@ -369,29 +402,38 @@ window.GameModules.ludo = {
       }, 650);
       return;
     }
-    this.state.rolled = true;
+
+    this.state.selPoolIdx = validPoolIdx;
     this.isRolling = false;
     this.updateUI();
     this.draw();
     this.api.syncMove(this.state);
-    if (isAutoBot || (this.api.mode === 'offline_bot' && this.state.turn !== 0)) {
-      setTimeout(() => {
-        const pNow = this.state.turn;
-        const pToks = this.state.tokens.at(pNow);
-        let bestIdx = movable.at(0), bestScore = -999;
-        movable.forEach((idx) => {
-          const cur = pToks.at(idx), nxt = cur === -1 ? 0 : cur + val;
-          let score = (cur === -1 && val === 6 ? 130 : 0) + (nxt === 56 ? 125 : 0) + (cur < 51 && nxt >= 51 ? 85 : 0) + Math.random() * 25;
-          if (nxt >= 0 && nxt < 51) {
-            const myGlob = (this.starts.at(pNow) + nxt) % 52;
-            if (this.safes.includes(myGlob)) score += 75;
-            else if (this.activeSlots.some((o) => o !== pNow && this.state.tokens.at(o).some((os) => os >= 0 && os < 51 && ((this.starts.at(o) + os) % 52) === myGlob))) score += 155;
-          }
-          if (score > bestScore) { bestScore = score; bestIdx = idx; }
-        });
-        this.moveToken(pNow, bestIdx);
-      }, 650);
+
+    if (isAutoBot || (this.api.mode === 'offline_bot' && p !== 0)) {
+      setTimeout(() => this.runBotMove(), 600);
     }
+  },
+  runBotMove() {
+    if (this.gameEnded) return;
+    const pNow = this.state.turn;
+    const validIdx = this.hasAnyMovableForPool(pNow);
+    if (validIdx === -1) return;
+    this.state.selPoolIdx = validIdx;
+    const val = this.state.dicePool.at(validIdx);
+    const pToks = this.state.tokens.at(pNow);
+    const movable = pToks.map((pos, idx) => (this.canTokenMove(pNow, pos, val) ? idx : -1)).filter((i) => i !== -1);
+    let bestIdx = movable.at(0), bestScore = -999;
+    movable.forEach((idx) => {
+      const cur = pToks.at(idx), nxt = cur === -1 ? 0 : cur + val;
+      let score = (cur === -1 && val === 6 ? 130 : 0) + (nxt === 56 ? 125 : 0) + (cur < 51 && nxt >= 51 ? 85 : 0) + Math.random() * 25;
+      if (nxt >= 0 && nxt < 51) {
+        const myGlob = (this.starts.at(pNow) + nxt) % 52;
+        if (this.safes.includes(myGlob)) score += 75;
+        else if (this.activeSlots.some((o) => o !== pNow && this.state.tokens.at(o).some((os) => os >= 0 && os < 51 && ((this.starts.at(o) + os) % 52) === myGlob))) score += 155;
+      }
+      if (score > bestScore) { bestScore = score; bestIdx = idx; }
+    });
+    this.moveToken(pNow, bestIdx);
   },
   getCoord(pIdx, step) {
     if (step === -1) return null;
@@ -408,10 +450,12 @@ window.GameModules.ludo = {
     );
   },
   handleClick(e) {
-    if (!this.state.rolled || window.isGamePaused || this.gameEnded || this.isRolling) return;
+    const pool = Array.isArray(this.state.dicePool) ? this.state.dicePool : new Array();
+    if (pool.length === 0 || window.isGamePaused || this.gameEnded || this.isRolling) return;
     const p = this.state.turn;
     if (this.api.mode === 'online' && p !== this.myBoardSlot) return;
     if (this.api.mode === 'offline_bot' && p !== 0) return;
+    const val = pool.at(this.state.selPoolIdx || 0);
     const rect = this.canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) * (360 / rect.width);
     const y = (e.clientY - rect.top) * (360 / rect.height);
@@ -421,23 +465,29 @@ window.GameModules.ludo = {
       let cx = 0, cy = 0;
       if (step === -1) { const pt = bo.at(p).at(i); cx = pt.x * s; cy = pt.y * s; }
       else { const c = this.getCoord(p, step); cx = c.x * s + 12; cy = c.y * s + 12; }
-      if (Math.hypot(x - cx, y - cy) < 26 && this.canTokenMove(p, step, this.state.dice)) { this.moveToken(p, i); break; }
+      if (Math.hypot(x - cx, y - cy) < 26 && this.canTokenMove(p, step, val)) { this.moveToken(p, i); break; }
     }
   },
   moveToken(p, idx) {
-    const val = this.state.dice, pTokens = this.state.tokens.at(p), cur = pTokens.at(idx), nextVal = cur === -1 ? 0 : cur + val;
+    const poolIdx = this.state.selPoolIdx || 0;
+    const val = this.state.dicePool.at(poolIdx);
+    this.state.dicePool.splice(poolIdx, 1);
+    this.state.selPoolIdx = 0;
+
+    const pTokens = this.state.tokens.at(p), cur = pTokens.at(idx), nextVal = cur === -1 ? 0 : cur + val;
     pTokens.splice(idx, 1, nextVal); SFX.move();
+    const cameOutFromBase = (cur === -1 && val === 6);
     const reachedHome = nextVal === 56;
-    let extra = (val === 6 || reachedHome), newStep = nextVal;
-    if (reachedHome) {
-      SFX.goal();
-      Core.toast('🏠 গুটি পাকা হয়েছে! বোনাস চাল!');
-    }
+    let bonusRoll = cameOutFromBase || reachedHome;
+    if (cameOutFromBase) Core.toast('🐣 ঘর থেকে গুটি বের হয়েছে! বোনাস ডাইস!');
+    if (reachedHome) { SFX.goal(); Core.toast('🏠 গুটি পাকা হয়েছে! বোনাস ডাইস!'); }
+
+    let newStep = nextVal;
     if (newStep >= 0 && newStep < 51) {
       let myGlob = (this.starts.at(p) + newStep) % 52;
       if (this.ruleMode === 'arrow') {
         if (this.arrows[myGlob]) { newStep += this.arrows[myGlob] - myGlob; pTokens.splice(idx, 1, newStep); myGlob = (this.starts.at(p) + newStep) % 52; Core.toast('🚀 Arrow Boost!'); }
-        if (this.doubleCells.includes(myGlob)) { extra = true; Core.toast('🎲 2x Bonus Roll!'); }
+        if (this.doubleCells.includes(myGlob)) { bonusRoll = true; Core.toast('🎲 2x Bonus Roll!'); }
       }
       if (!this.safes.includes(myGlob)) {
         for (const opp of this.activeSlots) {
@@ -445,12 +495,12 @@ window.GameModules.ludo = {
           const oppTokens = this.state.tokens.at(opp);
           for (let j = 0; j < 4; j++) {
             const oStep = oppTokens.at(j);
-            if (oStep >= 0 && oStep < 51 && ((this.starts.at(opp) + oStep) % 52) === myGlob) { oppTokens.splice(j, 1, -1); this.state.kills.splice(p, 1, this.state.kills.at(p) + 1); extra = true; SFX.capture(); Core.toast('💥 গুটি কাটা পড়েছে! বোনাস চাল!'); }
+            if (oStep >= 0 && oStep < 51 && ((this.starts.at(opp) + oStep) % 52) === myGlob) { oppTokens.splice(j, 1, -1); this.state.kills.splice(p, 1, this.state.kills.at(p) + 1); bonusRoll = true; SFX.capture(); Core.toast('💥 গুটি কাটা পড়েছে! বোনাস ডাইস!'); }
           }
         }
       }
     }
-    this.state.rolled = false; this.draw();
+    this.draw();
     const homeCount = pTokens.filter((st) => st === 56).length;
     const playerFinished = (this.ruleMode === 'quick' && homeCount >= 1) || homeCount === 4;
     if (this.teamMode) {
@@ -470,11 +520,31 @@ window.GameModules.ludo = {
         return this.api.onWin(summary);
       } else {
         Core.toast(`🎉 ${this.customNames.at(p)} ${medals.at(rankNum - 1)} হয়েছেন! ২য়/৩য় স্থানের খেলা চলছে...`);
-        extra = false;
+        this.nextTurnSlot();
+        this.updateUI(); this.draw(); this.api.syncMove(this.state); this.startTurnTimer();
+        if (this.api.mode === 'offline_bot' && this.state.turn !== 0) setTimeout(() => this.executeRoll(false), 650);
+        return;
       }
     }
-    if (!extra) this.nextTurnSlot();
-    this.updateUI(); this.api.syncMove(this.state); this.startTurnTimer();
+
+    const nextValidIdx = this.hasAnyMovableForPool(p);
+    if (nextValidIdx !== -1) {
+      this.state.selPoolIdx = nextValidIdx;
+      this.updateUI(); this.draw(); this.api.syncMove(this.state);
+      if (this.api.mode === 'offline_bot' && p !== 0) setTimeout(() => this.runBotMove(), 600);
+      return;
+    }
+
+    this.state.dicePool = new Array();
+    if (bonusRoll || this.state.canRoll) {
+      this.state.canRoll = true;
+      this.updateUI(); this.draw(); this.api.syncMove(this.state); this.startTurnTimer();
+      if (this.api.mode === 'offline_bot' && p !== 0) setTimeout(() => this.executeRoll(false), 650);
+      return;
+    }
+
+    this.nextTurnSlot();
+    this.updateUI(); this.draw(); this.api.syncMove(this.state); this.startTurnTimer();
     if (this.api.mode === 'offline_bot' && this.state.turn !== 0) setTimeout(() => this.executeRoll(false), 650);
   },
   draw() {
@@ -523,7 +593,9 @@ window.GameModules.ludo = {
     });
   },
   drawSingleToken(ctx, p, idx, step, cx, cy, rad) {
-    if (this.state.rolled && this.state.turn === p && this.canTokenMove(p, step, this.state.dice)) {
+    const pool = Array.isArray(this.state.dicePool) ? this.state.dicePool : new Array();
+    const activeVal = pool.length > 0 ? pool.at(this.state.selPoolIdx || 0) : 0;
+    if (activeVal > 0 && this.state.turn === p && this.canTokenMove(p, step, activeVal)) {
       ctx.beginPath(); ctx.arc(cx, cy, rad + 3 + Math.sin(this.pulsePhase) * 2.2, 0, 6.28); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.8; ctx.stroke();
     }
     ctx.beginPath(); ctx.arc(cx + 1.5, cy + 2, rad, 0, 6.28); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
