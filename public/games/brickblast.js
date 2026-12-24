@@ -10,9 +10,10 @@ window.GameModules.brickblast = {
     this.level = Math.min(15, Math.max(1, api.startLevel || 1));
     this.turn = 0;
     this.scores = new Array(0, 0);
+    this.lives = 3;
     this.lastSync = 0;
 
-    if (api && api.unlockLevel && !this.is2P && !this.isBot) {
+    if (api && api.unlockLevel) {
       for (let lv = 1; lv <= 15; lv++) api.unlockLevel(lv);
     }
 
@@ -23,15 +24,11 @@ window.GameModules.brickblast = {
     }
 
     api.stage.innerHTML = `<canvas id="bbCanvas" width="340" height="410" style="width:100%; max-width:355px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
-    if (!this.is2P && !this.isBot) {
-      api.controls.innerHTML =
-        '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:2px 6px 24px;">' +
-          `<select id="bbLvlSel" onchange="GameModules.brickblast.setupLevel(Number(this.value))" style="background:#0f172a; color:#fde047; border:1px solid #f59e0b; padding:5px 8px; border-radius:8px; font-size:11.5px; font-weight:800;">${lvlOpts}</select>` +
-          '<span style="font-size:11.5px; font-weight:800; color:#fde047;">👆 ট্যাপ করে বল ছুড়ুন!</span>' +
-        '</div>';
-    } else {
-      api.controls.innerHTML = '<div style="text-align:center; font-size:12.5px; font-weight:900; color:#fde047; padding-bottom:24px;">👆 ট্যাপ বা ড্র্যাগ করে নিশানা ঠিক করে বল ছুড়ুন!</div>';
-    }
+    api.controls.innerHTML =
+      '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:2px 6px 24px;">' +
+        `<select id="bbLvlSel" onchange="GameModules.brickblast.setupLevel(Number(this.value))" style="background:#0f172a; color:#fde047; border:1px solid #f59e0b; padding:5px 8px; border-radius:8px; font-size:11.5px; font-weight:800;">${lvlOpts}</select>` +
+        '<span style="font-size:11.5px; font-weight:800; color:#fde047;">🎯 সব ব্লক ভেঙে লেভেল জিতুন!</span>' +
+      '</div>';
 
     this.canvas = document.getElementById('bbCanvas');
     this.ctx = this.canvas.getContext('2d');
@@ -66,43 +63,62 @@ window.GameModules.brickblast = {
     const sel = document.getElementById('bbLvlSel');
     if (sel) sel.value = String(this.level);
     this.turn = 0;
+    this.lives = 3;
     this.cannonX = 170;
-    this.ballCount = 8 + this.level;
+    this.ballCount = 8 + Math.floor(this.level / 2);
     this.balls = new Array();
     this.blocks = new Array();
     this.shooting = false;
     this.spawnQueue = 0;
     this.spawnTick = 0;
-    this.addRow();
-    this.addRow();
-    this.updateHUD();
-  },
-  addRow() {
-    this.blocks.forEach((b) => { b.y += 38; });
-    for (let c = 0; c < 6; c++) {
-      if (Math.random() < 0.65) {
-        const baseHp = Math.max(2, Math.floor(this.ballCount * 0.55));
-        const hp = baseHp + Math.floor(Math.random() * Math.max(2, Math.ceil(this.level / 3)));
-        this.blocks.push({ x: 14 + c * 53, y: 24, w: 48, h: 30, hp, maxHp: hp });
+
+    const totalRows = Math.min(6, 3 + Math.floor(this.level / 3));
+    for (let r = 0; r < totalRows; r++) {
+      for (let c = 0; c < 6; c++) {
+        if ((r + c + this.level) % 5 === 0 && r > 0) continue;
+        const hp = Math.max(2, Math.floor(this.ballCount * 0.5) + Math.floor(this.level / 3));
+        const isBomb = Math.random() < 0.14;
+        const isExtra = !isBomb && Math.random() < 0.14;
+        this.blocks.push({
+          x: 14 + c * 53,
+          y: 26 + r * 36,
+          w: 48,
+          h: 30,
+          hp: isBomb || isExtra ? 1 : hp,
+          maxHp: hp,
+          kind: isBomb ? 'bomb' : (isExtra ? 'plus' : 'normal')
+        });
       }
     }
-    if (this.blocks.some((b) => b.y + b.h >= 365)) {
+    this.updateHUD();
+  },
+  advanceBoard() {
+    this.blocks.forEach((b) => { b.y += 28; });
+    const danger = this.blocks.some((b) => b.y + b.h >= 362);
+    if (danger) {
       SFX.capture();
-      if (this.is2P || this.isBot) {
-        cancelAnimationFrame(this.raf);
-        return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? 'You (Brick Blast Champion!)' : '🔵 P1 Winner!') : (this.isBot ? 'Bot AI' : '🔴 P2 Winner!'));
+      this.lives--;
+      this.blocks = this.blocks.filter((b) => b.y + b.h < 330);
+      this.updateHUD();
+      if (this.lives <= 0) {
+        if (this.is2P || this.isBot) {
+          cancelAnimationFrame(this.raf);
+          return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? (this.isBot ? 'You (Brick Blast Champion!)' : '🔵 P1 Winner!') : (this.isBot ? 'Bot AI' : '🔴 P2 Winner!'));
+        }
+        Core.toast('💥 সব লাইফ শেষ! লেভেল আবার শুরু হচ্ছে...');
+        this.setupLevel(this.level);
+      } else {
+        Core.toast(`⚠️ ব্লক নিচে নেমেছে! বাকি লাইফ: ❤️${this.lives}`);
       }
-      Core.toast('💥 ব্লক নিচে নেমে এসেছে! রিস্টার্ট হচ্ছে...');
-      this.setupLevel(this.level);
     }
   },
   updateHUD() {
     if (this.is2P || this.isBot) {
-      const lbl = this.turn === 0 ? 'Your Shot (🔵)' : (this.isBot ? 'Bot Aiming...' : '🔴 P2 Shot');
+      const lbl = this.turn === 0 ? `Your Shot (🔵) • ❤️${this.lives}` : (this.isBot ? 'Bot Aiming...' : '🔴 P2 Shot');
       this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 ${this.scores.at(0)} | 🔴 ${this.scores.at(1)}`);
     } else {
-      this.api.setTurn(`Lvl ${this.level}/15`, '#d97706');
+      this.api.setTurn(`Lvl ${this.level}/15 • ❤️${this.lives}`, '#d97706');
       this.api.updateScore(this.scores.at(0), 0, `Score: ${this.scores.at(0)} • 💣${this.ballCount}`);
     }
   },
@@ -128,12 +144,23 @@ window.GameModules.brickblast = {
     if (!st) return;
     if (st.type === 'fire') this.fireVolley(st.ang, true);
   },
+  triggerBomb(bx, by, slot) {
+    SFX.goal();
+    Core.spawnParticles(this.particles, bx, by, '#ef4444', 24);
+    for (let k = this.blocks.length - 1; k >= 0; k--) {
+      const nb = this.blocks.at(k);
+      if (Math.hypot((nb.x + 24) - bx, (nb.y + 15) - by) < 88) {
+        this.scores.splice(slot, 1, this.scores.at(slot) + 15);
+        this.blocks.splice(k, 1);
+      }
+    }
+  },
   loop() {
     if (!this.canvas) return;
     if (!window.isGamePaused && this.shooting) {
       if (this.spawnQueue > 0 && ++this.spawnTick % 4 === 1) {
         this.spawnQueue--;
-        this.balls.push({ x: this.cannonX, y: 385, vx: Math.cos(this.aimAng) * 9.5, vy: Math.sin(this.aimAng) * 9.5, r: 6 });
+        this.balls.push({ x: this.cannonX, y: 385, vx: Math.cos(this.aimAng) * 9.6, vy: Math.sin(this.aimAng) * 9.6, r: 6 });
       }
       const activeSlot = (this.is2P || this.isBot) ? this.turn : 0;
       for (let i = this.balls.length - 1; i >= 0; i--) {
@@ -150,7 +177,14 @@ window.GameModules.brickblast = {
             bl.hp--;
             this.scores.splice(activeSlot, 1, this.scores.at(activeSlot) + 10);
             SFX.click();
-            if (bl.hp <= 0) { Core.spawnParticles(this.particles, bl.x + 24, bl.y + 15, '#fde047', 10); this.blocks.splice(j, 1); SFX.coin(); }
+            if (bl.hp <= 0) {
+              const cx = bl.x + 24, cy = bl.y + 15, kind = bl.kind;
+              this.blocks.splice(j, 1);
+              SFX.coin();
+              if (kind === 'bomb') this.triggerBomb(cx, cy, activeSlot);
+              else if (kind === 'plus') { this.ballCount++; Core.toast('🟢 +1 Extra Ball!'); }
+              else Core.spawnParticles(this.particles, cx, cy, '#fde047', 10);
+            }
             this.updateHUD(); break;
           }
         }
@@ -164,13 +198,17 @@ window.GameModules.brickblast = {
         if (this.nextCannonX !== null) this.cannonX = this.nextCannonX;
         if (this.blocks.length === 0) {
           SFX.win();
-          if (!this.is2P && !this.isBot && this.level < 15) {
+          this.scores.splice(activeSlot, 1, this.scores.at(activeSlot) + 150);
+          if (this.level < 15) {
             if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
-            Core.toast(`🎉 Level ${this.level} Cleared!`);
+            Core.toast(`🎉 Level ${this.level} Cleared! পরবর্তী লেভেল...`);
             this.setupLevel(this.level + 1);
-          } else { cancelAnimationFrame(this.raf); return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? '🔵 P1 (Brick Blast Master!)' : '🔴 P2 (Brick Blast Master!)'); }
+          } else {
+            cancelAnimationFrame(this.raf);
+            return this.api.onWin(this.scores.at(0) >= this.scores.at(1) ? '🔵 P1 (Brick Blast Master!)' : '🔴 P2 (Brick Blast Master!)');
+          }
         } else {
-          this.addRow();
+          this.advanceBoard();
           if (this.is2P || this.isBot) {
             this.turn = 1 - this.turn;
             this.updateHUD();
@@ -188,11 +226,17 @@ window.GameModules.brickblast = {
       ctx.setLineDash(new Array());
     }
     this.blocks.forEach((bl) => {
-      const r = Math.min(1, bl.hp / Math.max(1, bl.maxHp));
-      ctx.fillStyle = r > 0.6 ? '#ef4444' : r > 0.3 ? '#f59e0b' : '#10b981';
+      if (bl.kind === 'bomb') ctx.fillStyle = '#dc2626';
+      else if (bl.kind === 'plus') ctx.fillStyle = '#059669';
+      else {
+        const r = Math.min(1, bl.hp / Math.max(1, bl.maxHp));
+        ctx.fillStyle = r > 0.6 ? '#f97316' : r > 0.3 ? '#eab308' : '#3b82f6';
+      }
       ctx.beginPath(); ctx.roundRect(bl.x, bl.y, bl.w, bl.h, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(String(bl.hp), bl.x + bl.w / 2, bl.y + 20);
+      const txt = bl.kind === 'bomb' ? '💣' : (bl.kind === 'plus' ? '+1' : String(bl.hp));
+      ctx.fillText(txt, bl.x + bl.w / 2, bl.y + 20);
     });
     ctx.fillStyle = this.turn === 0 ? '#38bdf8' : '#f43f5e';
     ctx.beginPath(); ctx.arc(this.cannonX, 388, 12, Math.PI, 0); ctx.fill();
@@ -203,4 +247,3 @@ window.GameModules.brickblast = {
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
-
