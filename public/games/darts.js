@@ -10,10 +10,15 @@ window.GameModules.darts = {
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.turn = 0;
     this.dartsLeft = 3;
+    this.gameEnded = false;
     this.lastSync = 0;
 
-    api.stage.innerHTML = `<canvas id="dtCanvas" width="330" height="430" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
-    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:13px; font-weight:800;">🎯 ডার্টটি ওপরের দিকে সোয়াইপ করে বোর্ডে ছুড়ুন! (প্রতি টার্নে ৩টি ডার্ট)</div>';
+    if (api && api.unlockLevel) {
+      for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
+    }
+
+    api.stage.innerHTML = `<canvas id="dtCanvas" width="330" height="430" style="width:100%; max-width:350px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
+    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800; padding-bottom:24px;">🎯 ডার্টটি ওপরের দিকে সোয়াইপ করে ছুড়ুন! (প্রতি টার্নে ৩টি ডার্ট)</div>';
 
     this.canvas = document.getElementById('dtCanvas');
     this.ctx = this.canvas.getContext('2d');
@@ -33,7 +38,7 @@ window.GameModules.darts = {
 
     const down = (e) => {
       e.preventDefault();
-      if (window.isGamePaused || this.dart.flying) return;
+      if (window.isGamePaused || this.gameEnded || this.dart.flying) return;
       if (this.isBot && this.turn === 1) return;
       if (this.isOnline && this.turn !== this.mySlot) return;
       const p = getPos(e);
@@ -69,12 +74,16 @@ window.GameModules.darts = {
 
     this.raf = requestAnimationFrame(() => this.loop());
   },
+
   setupBoard() {
     this.turn = 0;
     this.dartsLeft = 3;
     this.landedDarts = new Array();
-    this.scores = this.is2P || this.isBot ? new Array(301, 301) : new Array(0, 0);
-    this.targetScore = this.level * 120;
+    this.scores = new Array(0, 0);
+    this.timeLeft = 90;
+    this.frameTick = 0;
+    this.gameEnded = false;
+    this.targetScore = 100 + this.level * 40;
     this.board = {
       x: 165,
       y: 138,
@@ -96,7 +105,7 @@ window.GameModules.darts = {
     };
   },
   throwDart(vx, vy, fromRemote) {
-    if (this.dart.flying) return;
+    if (this.dart.flying || this.gameEnded) return;
     SFX.move();
     this.dart.vx = vx;
     this.dart.vy = vy;
@@ -127,12 +136,12 @@ window.GameModules.darts = {
     const dartsIcons = '🎯'.repeat(this.dartsLeft);
     if (this.is2P) {
       const lbl = this.turn === 0
-        ? (this.isOnline && this.mySlot === 0 ? `Your Turn ${dartsIcons}` : `P1 Turn ${dartsIcons}`)
-        : (this.isOnline && this.mySlot === 1 ? `Your Turn ${dartsIcons}` : `P2 Turn ${dartsIcons}`);
+        ? (this.isOnline && this.mySlot === 0 ? `⏱ ${this.timeLeft}s • You ${dartsIcons}` : `⏱ ${this.timeLeft}s • P1 ${dartsIcons}`)
+        : (this.isOnline && this.mySlot === 1 ? `⏱ ${this.timeLeft}s • You ${dartsIcons}` : `⏱ ${this.timeLeft}s • P2 ${dartsIcons}`);
       this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else if (this.isBot) {
-      this.api.setTurn(this.turn === 0 ? `Your Turn ${dartsIcons}` : `Bot Aiming... ${dartsIcons}`, this.turn === 0 ? '#059669' : '#d97706');
+      this.api.setTurn(this.turn === 0 ? `⏱ ${this.timeLeft}s • You ${dartsIcons}` : `⏱ ${this.timeLeft}s • Bot ${dartsIcons}`, this.turn === 0 ? '#059669' : '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)} | Bot: ${this.scores.at(1)}`);
     } else {
       this.api.setTurn(`Stage ${this.level}/12`, '#059669');
@@ -140,10 +149,16 @@ window.GameModules.darts = {
     }
   },
   onRemoteState(st) {
-    if (!st) return;
+    if (!st || this.gameEnded) return;
+    if (st.type === 'win') {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      return this.api.onWin(st.winnerText);
+    }
     if (st.type === 'throw') {
       this.throwDart(st.vx, st.vy, true);
     } else if (st.type === 'sync' && this.mySlot === 1) {
+      if (typeof st.timeLeft === 'number') this.timeLeft = st.timeLeft;
       if (st.board) {
         this.board.x = st.board.x;
         this.board.vx = st.board.vx;
@@ -162,7 +177,7 @@ window.GameModules.darts = {
     }
   },
   doBotThrow() {
-    if (this.dart.flying || window.isGamePaused) return;
+    if (this.dart.flying || window.isGamePaused || this.gameEnded) return;
     const targetX = this.board.x + (Math.random() - 0.5) * (this.api.mode === 'bot_hard' ? 14 : 38);
     const targetY = this.board.y - 62 + (Math.random() - 0.5) * (this.api.mode === 'bot_hard' ? 14 : 38);
     const frames = 22;
@@ -170,7 +185,9 @@ window.GameModules.darts = {
     const vy = ((targetY - 375) / frames) - 0.5 * 0.16 * frames;
     this.throwDart(vx, vy, false);
   },
+
   finishThrow(hitX, hitY) {
+    if (this.gameEnded) return;
     const res = this.calcDartPoints(hitX, hitY);
     if (res.pts > 0) {
       SFX.coin();
@@ -191,12 +208,13 @@ window.GameModules.darts = {
       if (this.scores.at(0) >= this.targetScore) {
         SFX.win();
         if (this.level < 12) {
-          this.api.unlockLevel(this.level + 1);
+          if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
           Core.toast(`🎉 Stage ${this.level} Cleared!`);
           this.level++;
           this.setupBoard();
           return;
         } else {
+          this.gameEnded = true;
           cancelAnimationFrame(this.raf);
           return this.api.onWin('P1 (Darts Champion - 12 Stages!)');
         }
@@ -206,23 +224,8 @@ window.GameModules.darts = {
       return;
     }
 
-    const curScore = this.scores.at(this.turn);
-    const nextScore = curScore - res.pts;
-    if (nextScore < 0) {
-      Core.toast('⚠️ BUST! স্কোর ০-এর নিচে নামানো যাবে না');
-      this.dartsLeft = 0;
-    } else {
-      this.scores.splice(this.turn, 1, nextScore);
-      this.dartsLeft--;
-      if (nextScore === 0) {
-        SFX.win();
-        cancelAnimationFrame(this.raf);
-        const winTxt = this.turn === 0
-          ? (this.isBot ? 'You (301 Darts Master!)' : '🔵 P1 (301 Darts Master!)')
-          : (this.isBot ? 'Bot AI' : '🔴 P2 (301 Darts Master!)');
-        return this.api.onWin(winTxt);
-      }
-    }
+    this.scores.splice(this.turn, 1, this.scores.at(this.turn) + res.pts);
+    this.dartsLeft--;
 
     if (this.dartsLeft <= 0) {
       this.turn = 1 - this.turn;
@@ -240,11 +243,29 @@ window.GameModules.darts = {
     }
   },
   loop() {
-    if (!this.canvas) return;
+    if (!this.canvas || this.gameEnded) return;
     const now = performance.now();
     if (!window.isGamePaused) {
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
+        if (this.is2P || this.isBot) {
+          this.frameTick++;
+          if (this.frameTick % 60 === 0) {
+            this.timeLeft--;
+            this.updateHUD();
+            if (this.timeLeft <= 0) {
+              this.gameEnded = true;
+              SFX.win();
+              cancelAnimationFrame(this.raf);
+              const winTxt = this.scores.at(0) >= this.scores.at(1)
+                ? (this.isBot ? `🔵 আপনি জয়ী! (${this.scores.at(0)} pts)` : `🔵 P1 জয়ী! (${this.scores.at(0)} vs ${this.scores.at(1)})`)
+                : (this.isBot ? `🤖 Smart Bot জয়ী! (${this.scores.at(1)} pts)` : `🔴 P2 জয়ী! (${this.scores.at(1)} vs ${this.scores.at(0)})`);
+              if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
+              return this.api.onWin(winTxt);
+            }
+          }
+        }
+
         if (this.board.vx !== 0) {
           this.board.x += this.board.vx;
           if (this.board.x < 118) { this.board.x = 118; this.board.vx = Math.abs(this.board.vx); }
@@ -268,6 +289,7 @@ window.GameModules.darts = {
           this.lastSync = now;
           this.api.syncMove({
             type: 'sync',
+            timeLeft: this.timeLeft,
             turn: this.turn,
             dartsLeft: this.dartsLeft,
             scores: this.scores,
@@ -285,130 +307,64 @@ window.GameModules.darts = {
     }
 
     const ctx = this.ctx;
-    ctx.fillStyle = '#04130f';
-    ctx.fillRect(0, 0, 330, 430);
-    ctx.fillStyle = '#064e3b';
-    ctx.fillRect(10, 10, 310, 410);
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(10, 10, 310, 410);
+    ctx.fillStyle = '#04130f'; ctx.fillRect(0, 0, 330, 430);
+    ctx.fillStyle = '#064e3b'; ctx.fillRect(10, 10, 310, 410);
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.strokeRect(10, 10, 310, 410);
 
-    // Dartboard Base
-    const bx = this.board.x;
-    const by = this.board.y;
-    const br = this.board.r;
+    const bx = this.board.x, by = this.board.y, br = this.board.r;
+    ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(bx, by, br + 8, 0, Math.PI * 2); ctx.fill();
 
-    ctx.fillStyle = '#111827';
-    ctx.beginPath();
-    ctx.arc(bx, by, br + 8, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 20 Sectors
     for (let i = 0; i < 20; i++) {
       const a1 = ((i * 18) - 99) * Math.PI / 180;
       const a2 = (((i + 1) * 18) - 99) * Math.PI / 180;
       const isEven = i % 2 === 0;
 
-      // Main Sector
       ctx.fillStyle = isEven ? '#1f2937' : '#fef3c7';
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.arc(bx, by, br, a1, a2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.arc(bx, by, br, a1, a2); ctx.closePath(); ctx.fill();
 
-      // Double Ring
       ctx.fillStyle = isEven ? '#dc2626' : '#16a34a';
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.arc(bx, by, br, a1, a2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.arc(bx, by, br, a1, a2); ctx.closePath(); ctx.fill();
 
       ctx.fillStyle = isEven ? '#1f2937' : '#fef3c7';
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.arc(bx, by, br - 12, a1, a2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.arc(bx, by, br - 12, a1, a2); ctx.closePath(); ctx.fill();
 
-      // Triple Ring
       ctx.fillStyle = isEven ? '#dc2626' : '#16a34a';
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.arc(bx, by, 68, a1, a2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.arc(bx, by, 68, a1, a2); ctx.closePath(); ctx.fill();
 
       ctx.fillStyle = isEven ? '#1f2937' : '#fef3c7';
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.arc(bx, by, 58, a1, a2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.arc(bx, by, 58, a1, a2); ctx.closePath(); ctx.fill();
 
-      // Sector Number
       const midA = (a1 + a2) / 2;
-      ctx.fillStyle = '#fde047';
-      ctx.font = 'bold 9px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(this.sectors.at(i)), bx + Math.cos(midA) * (br + 1), by + Math.sin(midA) * (br + 1));
     }
 
-    // Outer & Inner Bullseye
-    ctx.fillStyle = '#16a34a';
-    ctx.beginPath();
-    ctx.arc(bx, by, 19, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(bx, by, 19, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
 
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.arc(bx, by, 9, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Landed Darts
     this.landedDarts.forEach((ld) => {
-      ctx.fillStyle = ld.color;
-      ctx.beginPath();
-      ctx.arc(bx + ld.ox, by + ld.oy, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      ctx.fillStyle = ld.color; ctx.beginPath(); ctx.arc(bx + ld.ox, by + ld.oy, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
     });
 
-    // Swipe Aim Line
     if (this.dragStart && this.dragCurr && !this.dart.flying) {
       const dx = this.dragCurr.x - this.dragStart.x;
       const dy = this.dragCurr.y - this.dragStart.y;
       if (dy < -10) {
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
-        ctx.setLineDash(new Array(5, 5));
-        ctx.beginPath();
-        ctx.moveTo(this.dart.x, this.dart.y);
-        ctx.lineTo(this.dart.x + dx * 0.85, this.dart.y + dy * 0.85);
-        ctx.stroke();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)'; ctx.setLineDash(new Array(5, 5));
+        ctx.beginPath(); ctx.moveTo(this.dart.x, this.dart.y);
+        ctx.lineTo(this.dart.x + dx * 0.85, this.dart.y + dy * 0.85); ctx.stroke();
         ctx.setLineDash(new Array());
       }
     }
 
-    // Active Dart
-    ctx.save();
-    ctx.translate(this.dart.x, this.dart.y);
-    ctx.scale(this.dart.scale, this.dart.scale);
+    ctx.save(); ctx.translate(this.dart.x, this.dart.y); ctx.scale(this.dart.scale, this.dart.scale);
     ctx.fillStyle = this.turn === 0 ? '#38bdf8' : '#f43f5e';
-    ctx.beginPath();
-    ctx.moveTo(0, -22);
-    ctx.lineTo(-8, 12);
-    ctx.lineTo(0, 6);
-    ctx.lineTo(8, 12);
-    ctx.closePath();
-    ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(-8, 12); ctx.lineTo(0, 6); ctx.lineTo(8, 12); ctx.closePath(); ctx.fill();
     ctx.restore();
 
     Core.updateAndDrawParticles(ctx, this.particles);
-    this.raf = requestAnimationFrame(() => this.loop());
+    if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() {
     cancelAnimationFrame(this.raf);
@@ -416,3 +372,4 @@ window.GameModules.darts = {
     this.canvas = null;
   }
 };
+
