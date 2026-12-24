@@ -12,25 +12,27 @@ window.GameModules.tankbattle = {
     this.lastSync = 0;
     this.lastP2Send = 0;
 
-    api.stage.innerHTML = `<canvas id="tb3dCanvas" width="340" height="420" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
     if (api.mode === 'offline_p2') {
-      api.controls.innerHTML =
-        '<div style="display:flex; flex-direction:column; gap:6px;">' +
-          '<div style="display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:8px; transform:rotate(180deg);">' +
-            '<button class="pad-btn" style="height:44px;" onpointerdown="GameModules.tankbattle.keys.p2L=true" onpointerup="GameModules.tankbattle.keys.p2L=false" onpointerleave="GameModules.tankbattle.keys.p2L=false" onpointercancel="GameModules.tankbattle.keys.p2L=false">◀</button>' +
-            '<button class="pad-btn" style="height:44px;" onpointerdown="GameModules.tankbattle.keys.p2R=true" onpointerup="GameModules.tankbattle.keys.p2R=false" onpointerleave="GameModules.tankbattle.keys.p2R=false" onpointercancel="GameModules.tankbattle.keys.p2R=false">▶</button>' +
-            '<button class="fire-btn" style="height:44px; border-radius:12px; font-size:14px;" onpointerdown="GameModules.tankbattle.fire(1)">🔥 P2 FIRE</button>' +
+      api.controls.innerHTML = '';
+      api.stage.innerHTML =
+        '<div style="width:100%; max-width:360px; margin:0 auto; display:flex; flex-direction:column; gap:8px; align-items:center;">' +
+          '<div style="width:100%; display:grid; grid-template-columns:1fr 1fr 1.35fr; gap:8px; transform:rotate(180deg);">' +
+            '<button class="pad-btn" style="height:50px; font-size:20px;" onpointerdown="GameModules.tankbattle.keys.p2R=true" onpointerup="GameModules.tankbattle.keys.p2R=false" onpointerleave="GameModules.tankbattle.keys.p2R=false" onpointercancel="GameModules.tankbattle.keys.p2R=false">◀</button>' +
+            '<button class="pad-btn" style="height:50px; font-size:20px;" onpointerdown="GameModules.tankbattle.keys.p2L=true" onpointerup="GameModules.tankbattle.keys.p2L=false" onpointerleave="GameModules.tankbattle.keys.p2L=false" onpointercancel="GameModules.tankbattle.keys.p2L=false">▶</button>' +
+            '<button class="fire-btn" style="height:50px; border-radius:12px; font-size:14px;" onpointerdown="GameModules.tankbattle.fire(1)">🔥 P2 FIRE</button>' +
           '</div>' +
-          '<div style="display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:8px;">' +
-            '<button class="pad-btn" style="height:46px;" onpointerdown="GameModules.tankbattle.keys.p1L=true" onpointerup="GameModules.tankbattle.keys.p1L=false" onpointerleave="GameModules.tankbattle.keys.p1L=false" onpointercancel="GameModules.tankbattle.keys.p1L=false">◀</button>' +
-            '<button class="pad-btn" style="height:46px;" onpointerdown="GameModules.tankbattle.keys.p1R=true" onpointerup="GameModules.tankbattle.keys.p1R=false" onpointerleave="GameModules.tankbattle.keys.p1R=false" onpointercancel="GameModules.tankbattle.keys.p1R=false">▶</button>' +
-            '<button class="fire-btn" style="height:46px; border-radius:12px; font-size:14px;" onpointerdown="GameModules.tankbattle.fire(0)">🚀 P1 FIRE</button>' +
+          '<canvas id="tb3dCanvas" width="340" height="350" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>' +
+          '<div style="width:100%; display:grid; grid-template-columns:1fr 1fr 1.35fr; gap:8px; margin-bottom:24px;">' +
+            '<button class="pad-btn" style="height:50px; font-size:20px;" onpointerdown="GameModules.tankbattle.keys.p1L=true" onpointerup="GameModules.tankbattle.keys.p1L=false" onpointerleave="GameModules.tankbattle.keys.p1L=false" onpointercancel="GameModules.tankbattle.keys.p1L=false">◀</button>' +
+            '<button class="pad-btn" style="height:50px; font-size:20px;" onpointerdown="GameModules.tankbattle.keys.p1R=true" onpointerup="GameModules.tankbattle.keys.p1R=false" onpointerleave="GameModules.tankbattle.keys.p1R=false" onpointercancel="GameModules.tankbattle.keys.p1R=false">▶</button>' +
+            '<button class="fire-btn" style="height:50px; border-radius:12px; font-size:14px;" onpointerdown="GameModules.tankbattle.fire(0)">🚀 P1 FIRE</button>' +
           '</div>' +
         '</div>';
     } else {
       const slot = this.isOnline ? this.mySlot : 0;
+      api.stage.innerHTML = `<canvas id="tb3dCanvas" width="340" height="400" style="width:100%; max-width:355px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
       api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:10px;">' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:10px; padding:2px 6px 26px;">' +
           '<button class="pad-btn" style="height:54px; font-size:22px;" onpointerdown="GameModules.tankbattle.keys.p1L=true" onpointerup="GameModules.tankbattle.keys.p1L=false" onpointerleave="GameModules.tankbattle.keys.p1L=false" onpointercancel="GameModules.tankbattle.keys.p1L=false">◀</button>' +
           '<button class="pad-btn" style="height:54px; font-size:22px;" onpointerdown="GameModules.tankbattle.keys.p1R=true" onpointerup="GameModules.tankbattle.keys.p1R=false" onpointerleave="GameModules.tankbattle.keys.p1R=false" onpointercancel="GameModules.tankbattle.keys.p1R=false">▶</button>' +
           `<button class="fire-btn" style="height:54px; border-radius:14px; font-size:16px;" onpointerdown="GameModules.tankbattle.fire(${slot})">🔥 CANNON FIRE</button>` +
@@ -45,17 +47,22 @@ window.GameModules.tankbattle = {
     this.raf = requestAnimationFrame(() => this.loop());
   },
   setupBattle() {
+    const ch = this.canvas ? this.canvas.height : 400;
+    const p1Y = Math.round(ch * 0.88);
+    const p2Y = Math.round(ch * 0.19);
+    const bkY = Math.round(ch * 0.53);
+
     this.tanks = new Array(
-      { x: 170, y: 372, hp: 100, maxHp: 100, color: '#10b981', turret: '#fde047', cd: 0 },
-      { x: 170, y: 82, hp: 100 + (this.is2P ? 0 : this.level * 15), maxHp: 100 + (this.is2P ? 0 : this.level * 15), color: '#ef4444', turret: '#38bdf8', cd: 0 }
+      { x: 170, y: p1Y, hp: 100, maxHp: 100, color: '#10b981', turret: '#fde047', cd: 0 },
+      { x: 170, y: p2Y, hp: 100 + (this.is2P ? 0 : this.level * 15), maxHp: 100 + (this.is2P ? 0 : this.level * 15), color: '#ef4444', turret: '#38bdf8', cd: 0 }
     );
     this.shells = new Array();
     this.bunkers = new Array(
-      { x: 75, y: 225, w: 54, h: 18, hp: 4 },
-      { x: 211, y: 225, w: 54, h: 18, hp: 4 }
+      { x: 75, y: bkY, w: 54, h: 18, hp: 4 },
+      { x: 211, y: bkY, w: 54, h: 18, hp: 4 }
     );
     if (this.level >= 4 && !this.is2P) {
-      this.bunkers.push({ x: 145, y: 175, w: 50, h: 16, hp: 5 });
+      this.bunkers.push({ x: 145, y: bkY - 45, w: 50, h: 16, hp: 5 });
     }
     this.botDir = 1;
     this.botTick = 0;
@@ -114,6 +121,7 @@ window.GameModules.tankbattle = {
   },
   loop() {
     if (!this.canvas) return;
+    const ch = this.canvas.height;
     const now = performance.now();
     if (!window.isGamePaused) {
       this.tanks.forEach((t) => { if (t.cd > 0) t.cd--; });
@@ -159,7 +167,7 @@ window.GameModules.tankbattle = {
         for (let i = this.shells.length - 1; i >= 0; i--) {
           const s = this.shells.at(i);
           s.y += s.vy;
-          if (s.y < 30 || s.y > 415) {
+          if (s.y < 24 || s.y > ch - 6) {
             this.shells.splice(i, 1);
             continue;
           }
@@ -233,92 +241,61 @@ window.GameModules.tankbattle = {
         this.shells.forEach((s) => { s.y += s.vy; });
       }
     }
+
     const ctx = this.ctx;
     ctx.save();
-    if (this.flipView) {
-      ctx.translate(340, 420);
-      ctx.rotate(Math.PI);
-    }
+    if (this.flipView) { ctx.translate(340, ch); ctx.rotate(Math.PI); }
 
-    const sky = ctx.createLinearGradient(0, 0, 0, 420);
-    sky.addColorStop(0, '#091a14');
-    sky.addColorStop(0.2, '#064e3b');
-    sky.addColorStop(1, '#022c22');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 340, 420);
+    const sky = ctx.createLinearGradient(0, 0, 0, ch);
+    sky.addColorStop(0, '#091a14'); sky.addColorStop(0.2, '#064e3b'); sky.addColorStop(1, '#022c22');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 340, ch);
 
+    const fieldTop = Math.round(ch * 0.11);
+    const fieldBot = ch - 8;
     ctx.fillStyle = '#065f46';
     ctx.beginPath();
-    ctx.moveTo(46, 48);
-    ctx.lineTo(294, 48);
-    ctx.lineTo(332, 412);
-    ctx.lineTo(8, 412);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+    ctx.moveTo(46, fieldTop); ctx.lineTo(294, fieldTop);
+    ctx.lineTo(332, fieldBot); ctx.lineTo(8, fieldBot);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3; ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.16)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.16)'; ctx.lineWidth = 1.2;
     for (let i = 1; i < 6; i++) {
-      const topX = 46 + (248 * i) / 6;
-      const botX = 8 + (324 * i) / 6;
-      ctx.beginPath(); ctx.moveTo(topX, 48); ctx.lineTo(botX, 412); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(46 + (248 * i) / 6, fieldTop); ctx.lineTo(8 + (324 * i) / 6, fieldBot); ctx.stroke();
     }
-    for (let y = 90; y < 400; y += 48) {
-      const ratio = (y - 48) / 364;
-      const lx = 46 - 38 * ratio;
-      const rx = 294 + 38 * ratio;
-      ctx.beginPath(); ctx.moveTo(lx, y); ctx.lineTo(rx, y); ctx.stroke();
+    for (let y = fieldTop + 40; y < fieldBot - 10; y += 44) {
+      const ratio = (y - fieldTop) / (fieldBot - fieldTop);
+      ctx.beginPath(); ctx.moveTo(46 - 38 * ratio, y); ctx.lineTo(294 + 38 * ratio, y); ctx.stroke();
     }
 
     this.bunkers.forEach((bk) => {
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(bk.x, bk.y + 6, bk.w, bk.h);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(bk.x, bk.y, bk.w, bk.h - 4);
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(bk.x, bk.y, bk.w, bk.h);
+      ctx.fillStyle = '#334155'; ctx.fillRect(bk.x, bk.y + 6, bk.w, bk.h);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(bk.x, bk.y, bk.w, bk.h - 4);
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5; ctx.strokeRect(bk.x, bk.y, bk.w, bk.h);
     });
 
     const drawTank3D = (t, isBottom) => {
       const sc = isBottom ? 1.08 : 0.86;
-      ctx.save();
-      ctx.translate(t.x, t.y);
-      ctx.scale(sc, sc);
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.beginPath(); ctx.ellipse(0, 14, 26, 9, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(-24, -12, 8, 26);
-      ctx.fillRect(16, -12, 8, 26);
-      ctx.fillStyle = t.color;
-      ctx.beginPath(); ctx.roundRect(-18, -14, 36, 28, 6); ctx.fill();
+      ctx.save(); ctx.translate(t.x, t.y); ctx.scale(sc, sc);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(0, 14, 26, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(-24, -12, 8, 26); ctx.fillRect(16, -12, 8, 26);
+      ctx.fillStyle = t.color; ctx.beginPath(); ctx.roundRect(-18, -14, 36, 28, 6); ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = t.turret;
-      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = t.turret; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
       ctx.fillRect(-3.5, isBottom ? -26 : 0, 7, 26);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-22, isBottom ? 20 : -26, 44, 5);
-      ctx.fillStyle = '#22c55e';
-      ctx.fillRect(-22, isBottom ? 20 : -26, (t.hp / t.maxHp) * 44, 5);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-22, isBottom ? 20 : -26, 44, 5);
+      ctx.fillStyle = '#22c55e'; ctx.fillRect(-22, isBottom ? 20 : -26, (t.hp / t.maxHp) * 44, 5);
       ctx.restore();
     };
     drawTank3D(this.tanks.at(1), false);
     drawTank3D(this.tanks.at(0), true);
 
     ctx.fillStyle = '#fde047';
-    this.shells.forEach((s) => {
-      ctx.beginPath(); ctx.arc(s.x, s.y, 5.5, 0, Math.PI * 2); ctx.fill();
-    });
+    this.shells.forEach((s) => { ctx.beginPath(); ctx.arc(s.x, s.y, 5.5, 0, Math.PI * 2); ctx.fill(); });
 
     Core.updateAndDrawParticles(ctx, this.particles);
     ctx.restore();
     this.raf = requestAnimationFrame(() => this.loop());
   },
-  destroy() {
-    cancelAnimationFrame(this.raf);
-    this.canvas = null;
-  }
+  destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
