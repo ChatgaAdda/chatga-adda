@@ -68,7 +68,6 @@ window.GameModules.ludo = {
           '</div>' +
         '</div>' +
       '</div>';
-
     this.canvas = document.getElementById('ludoCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.path = new Array(
@@ -126,7 +125,6 @@ window.GameModules.ludo = {
     this.draw();
     Core.toast('✅ প্লেয়ারদের নাম সেভ হয়েছে!');
   },
-
   onOnlineStart(playersList, isTeam) {
     this.teamMode = Boolean(isTeam);
     const banner = document.getElementById('ldTeamBanner');
@@ -215,7 +213,6 @@ window.GameModules.ludo = {
     const suffix = this.api.mode === 'online' ? (' • ⏳ ' + this.turnSecLeft + 's') : '';
     this.api.setTurn(this.customNames.at(p) + suffix, this.colors.at(p));
   },
-
   getControlTargetSlot(p) {
     if (!this.teamMode) return p;
     const pFinished = this.state.tokens.at(p).every((st) => st === 56);
@@ -223,17 +220,19 @@ window.GameModules.ludo = {
     const unlocked = Array.isArray(this.state.teamSixUnlocked) && this.state.teamSixUnlocked.at(p);
     return unlocked ? ((p + 2) % 4) : p;
   },
-  isEnemyPairAt(p, globCell) {
+  isEnemyActivePairAt(p, globCell) {
     if (this.safes.includes(globCell)) return false;
+    if (!Array.isArray(this.state.activePairs)) return false;
     for (const opp of this.activeSlots) {
       if (opp === p || (this.teamMode && (opp % 2 === p % 2))) continue;
-      const oppToks = this.state.tokens.at(opp);
-      let sameCnt = 0;
-      for (let j = 0; j < 4; j++) {
-        const st = oppToks.at(j);
-        if (st >= 0 && st < 51 && ((this.starts.at(opp) + st) % 52) === globCell) sameCnt++;
+      const oppPair = this.state.activePairs.at(opp);
+      if (Array.isArray(oppPair) && oppPair.length === 2) {
+        const s0 = this.state.tokens.at(opp).at(oppPair.at(0));
+        const s1 = this.state.tokens.at(opp).at(oppPair.at(1));
+        if (s0 === s1 && s0 >= 0 && s0 < 51 && ((this.starts.at(opp) + s0) % 52) === globCell) {
+          return true;
+        }
       }
-      if (sameCnt >= 2) return true;
     }
     return false;
   },
@@ -244,7 +243,7 @@ window.GameModules.ludo = {
     for (let s = startIdx; s <= endIdx; s++) {
       if (s >= 0 && s < 51) {
         const gCell = (this.starts.at(p) + s) % 52;
-        if (this.isEnemyPairAt(p, gCell)) return true;
+        if (this.isEnemyActivePairAt(p, gCell)) return true;
       }
     }
     return false;
@@ -296,7 +295,6 @@ window.GameModules.ludo = {
     this.updateUI();
     this.draw();
   },
-
   handleTimeoutAutoMove() {
     if (this.gameEnded || this.state.turn !== this.myBoardSlot) return;
     const p = this.myBoardSlot;
@@ -423,7 +421,6 @@ window.GameModules.ludo = {
       box.style.pointerEvents = isTurnBox ? 'auto' : 'none';
     }
   },
-
   rollFor(slot) {
     if (window.isGamePaused || this.gameEnded || this.isRolling) return;
     if (slot !== this.state.turn) return Core.toast('⏳ এখন ' + this.customNames.at(this.state.turn) + '-এর চাল!');
@@ -568,7 +565,6 @@ window.GameModules.ludo = {
       this.tryAutoSingleOption(p);
     }
   },
-
   runBotMove() {
     if (this.gameEnded) return;
     const pNow = this.state.turn;
@@ -680,7 +676,8 @@ window.GameModules.ludo = {
             const oStep = oppTokens.at(j);
             if (oStep >= 0 && oStep < 51 && ((this.starts.at(opp) + oStep) % 52) === myGlob) oppHere.push(j);
           }
-          if ((!isPaired && oppHere.length === 1) || (isPaired && oppHere.length >= 2)) {
+          const oppHasLockedPair = this.isEnemyActivePairAt(targetP, myGlob);
+          if ((!isPaired && oppHere.length === 1 && !oppHasLockedPair) || (isPaired && oppHasLockedPair && oppHere.length >= 2)) {
             oppHere.forEach((oj) => oppTokens.splice(oj, 1, -1));
             if (Array.isArray(this.state.activePairs)) this.state.activePairs.splice(opp, 1, null);
             this.state.kills.splice(targetP, 1, this.state.kills.at(targetP) + oppHere.length);
@@ -691,7 +688,6 @@ window.GameModules.ludo = {
         }
       }
     }
-
     this.draw();
     const homeCount = pTokens.filter((st) => st === 56).length;
     const playerFinished = (this.ruleMode === 'quick' && homeCount >= 1) || homeCount === 4;
