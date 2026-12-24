@@ -11,10 +11,15 @@ window.GameModules.bowling = {
     this.turn = 0;
     this.bagsLeft = 4;
     this.scores = new Array(0, 0);
+    this.gameEnded = false;
     this.lastSync = 0;
 
-    api.stage.innerHTML = `<canvas id="chCanvas" width="330" height="420" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
-    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800;">🎒 ব্যাগটি ওপরের দিকে সোয়াইপ করে বোর্ডের গর্তে (Hole: +3, Board: +1) ফেলুন!</div>';
+    if (api && api.unlockLevel) {
+      for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
+    }
+
+    api.stage.innerHTML = `<canvas id="chCanvas" width="330" height="420" style="width:100%; max-width:350px; height:auto; border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
+    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800; padding-bottom:24px;">🎒 সোয়াইপ করে গর্তে (+3) বা বোর্ডে (+1) ফেলুন • First to 21!</div>';
 
     this.canvas = document.getElementById('chCanvas');
     this.ctx = this.canvas.getContext('2d');
@@ -30,7 +35,7 @@ window.GameModules.bowling = {
 
     const down = (e) => {
       e.preventDefault();
-      if (window.isGamePaused || this.bag.flying) return;
+      if (window.isGamePaused || this.gameEnded || this.bag.flying) return;
       if (this.isBot && this.turn === 1) return;
       if (this.isOnline && this.turn !== this.mySlot) return;
       const p = getPos(e);
@@ -61,18 +66,20 @@ window.GameModules.bowling = {
     this.cleanup = () => window.removeEventListener('pointerup', up);
     this.raf = requestAnimationFrame(() => this.loop());
   },
+
   setupBoard() {
     this.turn = 0;
     this.bagsLeft = 4;
     this.scores = new Array(0, 0);
     this.landedBags = new Array();
-    this.targetPts = this.is2P ? 21 : (8 + this.level * 2);
+    this.gameEnded = false;
+    this.targetPts = (this.is2P || this.isBot) ? 21 : (9 + this.level * 2);
     this.board = {
       x: 165, y: 132, w: 124, h: 176,
-      holeX: 165, holeY: 88, holeR: 18,
-      vx: (!this.is2P && this.level >= 3) ? (0.8 + this.level * 0.14) : 0
+      holeX: 165, holeY: 88, holeR: 19,
+      vx: (!this.is2P && this.level >= 3) ? (0.75 + this.level * 0.12) : 0
     };
-    this.wind = (!this.is2P && this.level >= 2) ? Number(((Math.random() - 0.5) * 0.12).toFixed(3)) : 0;
+    this.wind = (!this.is2P && this.level >= 2) ? Number(((Math.random() - 0.5) * 0.1).toFixed(3)) : 0;
     this.resetBag();
     this.updateHUD();
   },
@@ -80,7 +87,7 @@ window.GameModules.bowling = {
     this.bag = { x: 165, y: 368, vx: 0, vy: 0, scale: 1, flying: false, frames: 0 };
   },
   tossBag(vx, vy, fromRemote) {
-    if (this.bag.flying) return;
+    if (this.bag.flying || this.gameEnded) return;
     SFX.move();
     this.bag.vx = vx; this.bag.vy = vy; this.bag.flying = true; this.bag.frames = 0;
     if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'toss', vx: Number(vx.toFixed(3)), vy: Number(vy.toFixed(3)) });
@@ -90,17 +97,24 @@ window.GameModules.bowling = {
     if (this.is2P) {
       const lbl = this.turn === 0 ? `P1 Toss ${icons}` : `P2 Toss ${icons}`;
       this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)}/21 | 🔴 P2: ${this.scores.at(1)}/21`);
     } else if (this.isBot) {
       this.api.setTurn(this.turn === 0 ? `Your Toss ${icons}` : 'Bot Tossing...', this.turn === 0 ? '#059669' : '#d97706');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)} | Bot: ${this.scores.at(1)}`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)}/21 | Bot: ${this.scores.at(1)}/21`);
     } else {
       this.api.setTurn(`Stage ${this.level}/12`, '#059669');
       this.api.updateScore(this.scores.at(0), 0, `Pts: ${this.scores.at(0)}/${this.targetPts} • ${icons}`);
     }
   },
   onRemoteState(st) {
-    if (!st) return;
+    if (!st || this.gameEnded) return;
+    if (st.type === 'win') {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      if (st.winnerSlot === this.mySlot) return this.api.onWin(this.mySlot === 0 ? '🔵 P1 (Cornhole King!)' : '🔴 P2 (Cornhole King!)');
+      Core.toast('❌ প্রতিপক্ষ ২১ পয়েন্ট করে জয়ী হয়েছে!');
+      return;
+    }
     if (st.type === 'toss') this.tossBag(st.vx, st.vy, true);
     else if (st.type === 'sync' && this.mySlot === 1) {
       if (st.board) { this.board.x = st.board.x; this.board.holeX = st.board.holeX; }
@@ -113,8 +127,8 @@ window.GameModules.bowling = {
     }
   },
   doBotToss() {
-    if (this.bag.flying || window.isGamePaused) return;
-    const err = this.api.mode === 'bot_hard' ? 8 : 24;
+    if (this.bag.flying || window.isGamePaused || this.gameEnded) return;
+    const err = this.api.mode === 'bot_hard' ? 8 : 22;
     const tx = this.board.holeX + (Math.random() - 0.5) * err;
     const ty = this.board.holeY + (Math.random() - 0.5) * err;
     const frames = 24;
@@ -124,28 +138,43 @@ window.GameModules.bowling = {
   },
 
   finishToss() {
+    if (this.gameEnded) return;
     const bx = this.bag.x, by = this.bag.y;
     const distHole = Math.hypot(bx - this.board.holeX, by - this.board.holeY);
     const onBoard = Math.abs(bx - this.board.x) <= this.board.w / 2 && Math.abs(by - this.board.y) <= this.board.h / 2;
+    const activeSlot = (this.is2P || this.isBot) ? this.turn : 0;
     let pts = 0;
 
-    if (distHole <= this.board.holeR + 4) {
+    for (let k = this.landedBags.length - 1; k >= 0; k--) {
+      const lb = this.landedBags.at(k);
+      const lbx = this.board.x + lb.ox, lby = this.board.y + lb.oy;
+      if (Math.hypot(bx - lbx, by - lby) < 24) {
+        lb.oy -= 18;
+        if (Math.hypot(this.board.x + lb.ox - this.board.holeX, this.board.y + lb.oy - this.board.holeY) <= this.board.holeR + 5) {
+          this.landedBags.splice(k, 1);
+          const ownerSlot = lb.slot || 0;
+          this.scores.splice(ownerSlot, 1, this.scores.at(ownerSlot) + 2);
+          Core.toast('🔥 ধাক্কা লেগে আগের ব্যাগ গর্তে পড়েছে! +2 Bonus!');
+        }
+      }
+    }
+
+    if (distHole <= this.board.holeR + 5) {
       pts = 3;
       SFX.goal();
-      Core.spawnParticles(this.particles, this.board.holeX, this.board.holeY, '#fde047', 22);
+      Core.spawnParticles(this.particles, this.board.holeX, this.board.holeY, '#fde047', 24);
       Core.toast('🕳️ CORNHOLE! +3 Points!');
     } else if (onBoard) {
       pts = 1;
       SFX.coin();
       Core.spawnParticles(this.particles, bx, by, '#38bdf8', 12);
-      this.landedBags.push({ ox: bx - this.board.x, oy: by - this.board.y, color: this.turn === 0 ? '#38bdf8' : '#f43f5e' });
+      this.landedBags.push({ ox: bx - this.board.x, oy: by - this.board.y, slot: activeSlot, color: activeSlot === 0 ? '#38bdf8' : '#f43f5e' });
       Core.toast('🪵 On The Board! +1 Point');
     } else {
       SFX.capture();
       Core.toast('❌ বোর্ডের বাইরে পড়েছে!');
     }
 
-    const activeSlot = (this.is2P || this.isBot) ? this.turn : 0;
     this.scores.splice(activeSlot, 1, this.scores.at(activeSlot) + pts);
     this.bagsLeft--;
 
@@ -153,10 +182,11 @@ window.GameModules.bowling = {
       if (this.scores.at(0) >= this.targetPts) {
         SFX.win();
         if (this.level < 12) {
-          this.api.unlockLevel(this.level + 1);
+          if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
           Core.toast(`🎉 Cornhole Stage ${this.level} Cleared!`);
           this.level++; this.setupBoard(); return;
         }
+        this.gameEnded = true;
         cancelAnimationFrame(this.raf);
         return this.api.onWin('P1 (Cornhole Master - 12 Stages!)');
       }
@@ -167,9 +197,17 @@ window.GameModules.bowling = {
       this.resetBag(); this.updateHUD(); return;
     }
 
-    if (!this.isOnline && this.scores.at(activeSlot) >= this.targetPts) {
-      SFX.win(); cancelAnimationFrame(this.raf);
-      return this.api.onWin(activeSlot === 0 ? (this.isBot ? 'You (Cornhole King!)' : '🔵 P1 (Cornhole King!)') : (this.isBot ? 'Bot AI' : '🔴 P2 (Cornhole King!)'));
+    if (this.scores.at(0) >= this.targetPts || this.scores.at(1) >= this.targetPts) {
+      this.gameEnded = true;
+      SFX.win();
+      cancelAnimationFrame(this.raf);
+      const winSlot = this.scores.at(0) >= this.targetPts ? 0 : 1;
+      if (this.isOnline) {
+        this.api.syncMove({ type: 'win', winnerSlot: winSlot });
+        if (winSlot === this.mySlot) return this.api.onWin(winSlot === 0 ? '🔵 P1 (Cornhole King!)' : '🔴 P2 (Cornhole King!)');
+        return;
+      }
+      return this.api.onWin(winSlot === 0 ? (this.isBot ? '🔵 You (Cornhole King!)' : '🔵 P1 (Cornhole King!)') : (this.isBot ? '🤖 Smart Bot' : '🔴 P2 (Cornhole King!)'));
     }
 
     if (this.bagsLeft <= 0) {
@@ -182,7 +220,7 @@ window.GameModules.bowling = {
     else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) setTimeout(() => this.doBotToss(), 750);
   },
   loop() {
-    if (!this.canvas) return;
+    if (!this.canvas || this.gameEnded) return;
     const now = performance.now();
     if (!window.isGamePaused) {
       const canSim = !this.isOnline || this.mySlot === 0;
@@ -217,25 +255,27 @@ window.GameModules.bowling = {
     ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
     ctx.strokeRect(12, 12, 306, 396);
 
-    // Cornhole Wooden Platform
+    if (this.wind !== 0) {
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+      const wDir = this.wind > 0 ? '➡️' : '⬅️';
+      ctx.fillText(`🌬️ Wind: ${wDir} ${Math.abs(Math.round(this.wind * 100))}`, 165, 28);
+    }
+
     const bx = this.board.x - this.board.w / 2, by = this.board.y - this.board.h / 2;
     ctx.fillStyle = '#78350f'; ctx.fillRect(bx - 4, by + 6, this.board.w + 8, this.board.h);
     ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.roundRect(bx, by, this.board.w, this.board.h, 12); ctx.fill();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
 
-    // Target Hole
     ctx.fillStyle = '#090d16';
     ctx.beginPath(); ctx.arc(this.board.holeX, this.board.holeY, this.board.holeR, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5; ctx.stroke();
 
-    // Landed Bags
     this.landedBags.forEach((lb) => {
       ctx.fillStyle = lb.color;
       ctx.beginPath(); ctx.roundRect(this.board.x + lb.ox - 11, this.board.y + lb.oy - 11, 22, 22, 6); ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
     });
 
-    // Aim Line
     if (this.dragStart && this.dragCurr && !this.bag.flying) {
       const dx = this.dragCurr.x - this.dragStart.x, dy = this.dragCurr.y - this.dragStart.y;
       if (dy < -10) {
@@ -245,7 +285,6 @@ window.GameModules.bowling = {
       }
     }
 
-    // Active Bean Bag
     ctx.save(); ctx.translate(this.bag.x, this.bag.y); ctx.scale(this.bag.scale, this.bag.scale);
     ctx.fillStyle = this.turn === 0 ? '#0284c7' : '#e11d48';
     ctx.beginPath(); ctx.roundRect(-16, -16, 32, 32, 8); ctx.fill();
@@ -253,8 +292,7 @@ window.GameModules.bowling = {
     ctx.restore();
 
     Core.updateAndDrawParticles(ctx, this.particles);
-    this.raf = requestAnimationFrame(() => this.loop());
+    if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() { cancelAnimationFrame(this.raf); if (this.cleanup) this.cleanup(); this.canvas = null; }
 };
-
