@@ -17,7 +17,7 @@ window.GameModules.towerstack = {
     }
 
     api.stage.innerHTML = `<canvas id="bsCanvas" width="320" height="420" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2.5px solid #f59e0b; touch-action:none;"></canvas>`;
-    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800; padding-bottom:24px;">🫧 ট্যাপ বা ড্র্যাগ করে একই রঙের ৩টি বাবল মিলিয়ে ফাটান!</div>';
+    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800; padding-bottom:24px;">🫧 ৩+ বাবল মেলালেই বোনাস শট! ট্যাপ বা ড্র্যাগ করে ফাটান!</div>';
 
     this.canvas = document.getElementById('bsCanvas');
     this.ctx = this.canvas.getContext('2d');
@@ -87,6 +87,7 @@ window.GameModules.towerstack = {
     if (this.shot || this.gameEnded) return;
     SFX.move();
     this.aimAng = ang;
+    const nextC = this.pickAvailableColor();
     this.shot = {
       x: 160,
       y: 382,
@@ -96,9 +97,9 @@ window.GameModules.towerstack = {
       owner: (this.is2P || this.isBot) ? this.turn : 0
     };
     this.curColor = this.nextColor;
-    this.nextColor = this.pickAvailableColor();
+    this.nextColor = nextC;
     if (this.isOnline && !fromRemote) {
-      this.api.syncMove({ type: 'fire', ang: Number(ang.toFixed(3)) });
+      this.api.syncMove({ type: 'fire', ang: Number(ang.toFixed(3)), curColor: this.curColor, nextColor: this.nextColor });
     }
   },
   doBotShot() {
@@ -128,7 +129,9 @@ window.GameModules.towerstack = {
     }
     this.grid[bestR][bestC] = color;
     const matched = this.findCluster(bestR, bestC, color);
-    if (matched.length >= 3) {
+    const earnedBonusShot = matched.length >= 3;
+
+    if (earnedBonusShot) {
       SFX.coin();
       matched.forEach((cell) => {
         const p = this.cellPos(cell.r, cell.c);
@@ -137,7 +140,8 @@ window.GameModules.towerstack = {
       });
       const pts = matched.length * 15;
       this.scores.splice(owner, 1, this.scores.at(owner) + pts);
-      Core.toast(`🫧 Popped ${matched.length} Bubbles! +${pts}`);
+      const bonusTxt = (this.is2P || this.isBot) ? ' • বোনাস শট!' : '';
+      Core.toast(`🫧 ${matched.length} Bubbles! +${pts}${bonusTxt}`);
     } else {
       SFX.click();
     }
@@ -176,9 +180,15 @@ window.GameModules.towerstack = {
     }
 
     if (this.is2P || this.isBot) {
-      this.turn = 1 - this.turn;
+      if (!earnedBonusShot) {
+        this.turn = 1 - this.turn;
+      }
       this.updateHUD();
-      if (this.isBot && this.turn === 1) setTimeout(() => this.doBotShot(), 650);
+      if (this.isBot && this.turn === 1) {
+        setTimeout(() => this.doBotShot(), 650);
+      } else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) {
+        setTimeout(() => this.doBotShot(), 650);
+      }
     } else {
       this.updateHUD();
     }
@@ -210,7 +220,9 @@ window.GameModules.towerstack = {
   },
   updateHUD() {
     if (this.is2P) {
-      const lbl = this.turn === 0 ? '🔵 P1 Shot' : '🔴 P2 Shot';
+      const lbl = this.turn === 0
+        ? (this.isOnline && this.mySlot === 0 ? 'Your Shot (🔵 P1)' : '🔵 P1 Shot')
+        : (this.isOnline && this.mySlot === 1 ? 'Your Shot (🔴 P2)' : '🔴 P2 Shot');
       this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)}/${this.targetScore} | 🔴 P2: ${this.scores.at(1)}/${this.targetScore}`);
     } else if (this.isBot) {
@@ -228,7 +240,11 @@ window.GameModules.towerstack = {
       cancelAnimationFrame(this.raf);
       return this.api.onWin(st.winnerText);
     }
-    if (st.type === 'fire') this.fireBubble(st.ang, true);
+    if (st.type === 'fire') {
+      this.fireBubble(st.ang, true);
+      if (st.curColor) this.curColor = st.curColor;
+      if (st.nextColor) this.nextColor = st.nextColor;
+    }
   },
   loop() {
     if (!this.canvas || this.gameEnded) return;
@@ -297,4 +313,3 @@ window.GameModules.towerstack = {
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
-
