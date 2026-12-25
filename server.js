@@ -385,12 +385,12 @@ if (bot) {
   };
 
   const ALL_GAMES_META = [
-    { id: 'ludo', name: 'Ludo Star Royal' }, { id: 'snake', name: 'Nokia Classic Snake' },
+    { id: 'ludo', name: 'Ludo Star Royal' }, { id: 'snake', name: 'Classic Snake' },
     { id: 'hockey', name: 'Neon Air Hockey' }, { id: 'carrom', name: 'Chicken Jump' },
     { id: 'tank', name: 'Tank Battle' }, { id: 'pong', name: 'Ping Pong Battle' },
     { id: 'penalty', name: 'Penalty Shootout Pro' }, { id: 'dots', name: 'Chattogram Hill Run' },
     { id: 'tictactoe', name: 'Tic-Tac-Toe Neon' }, { id: 'sumo', name: 'Archer Duel 3D' },
-    { id: 'bounce', name: 'Nokia Bounce World' }, { id: 'spaceimpact', name: 'Space Impact Pro' },
+    { id: 'bounce', name: 'Bounce World' }, { id: 'spaceimpact', name: 'Space Impact Pro' },
     { id: 'brick', name: 'Brick Breaker DX' }, { id: 'knife', name: 'Knife Hit 2P' },
     { id: 'colorswitch', name: 'Color Switch' }, { id: 'flappy', name: 'Beach Ball Volley' },
     { id: 'memory', name: 'Memory Match' }, { id: 'fruit', name: '2-Over Cricket Pro' },
@@ -403,7 +403,7 @@ if (bot) {
     { id: 'flappybird', name: 'Sky Bird 1v1' }, { id: 'airhockey', name: 'Spike Attacks' },
     { id: 'carrompro', name: 'Carrom Striker Pro' }, { id: 'knifehit', name: 'Knife Master 1v1' },
     { id: 'connect4', name: 'Connect 4 Pro' }, { id: 'cyberpong', name: 'Cyber Pong 1v1' },
-    { id: 'towerstack', name: 'Tower Stack 3D' }, { id: 'dotboxes', name: 'Dots & Boxes Pro' },
+    { id: 'towerstack', name: 'Bubble Shooter Royal' }, { id: 'dotboxes', name: 'Dots & Boxes Pro' },
     { id: 'memoryflip', name: 'Memory Duel 1v1' }, { id: 'penaltykick', name: 'Penalty Kick 1v1' }
   ];
   const ALL_GAME_IDS = ALL_GAMES_META.map((g) => g.id);
