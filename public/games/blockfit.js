@@ -3,6 +3,7 @@ window.GameModules.blockfit = {
   raf: null,
   init(api) {
     this.api = api;
+    if (this.raf) cancelAnimationFrame(this.raf);
     this.isOnline = api.mode === 'online';
     this.isPass2P = api.mode === 'offline_p2';
     this.is2P = this.isPass2P || this.isOnline;
@@ -10,6 +11,7 @@ window.GameModules.blockfit = {
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
     this.gameEnded = false;
+    this.stageTransition = false;
     this.lastSync = 0;
 
     if (api && api.unlockLevel) {
@@ -60,8 +62,10 @@ window.GameModules.blockfit = {
   setupBoards() {
     this.cols = 8;
     this.rows = 16;
-    this.targetScore = 200 + this.level * 120;
+    this.targetScore = 180 + this.level * 100;
+    this.scores = new Array(0, 0);
     this.gameEnded = false;
+    this.stageTransition = false;
     this.boards = new Array(
       Array.from({ length: this.rows }, () => Array(this.cols).fill(null)),
       Array.from({ length: this.rows }, () => Array(this.cols).fill(null))
@@ -87,7 +91,7 @@ window.GameModules.blockfit = {
     return false;
   },
   moveX(slot, dx, fromRemote = false) {
-    if (window.isGamePaused || this.gameEnded) return;
+    if (window.isGamePaused || this.gameEnded || this.stageTransition) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const p = this.pieces.at(slot), b = this.boards.at(slot);
     if (p && !this.collide(b, p, dx, 0)) {
@@ -96,7 +100,7 @@ window.GameModules.blockfit = {
     }
   },
   rotate(slot, fromRemote = false) {
-    if (window.isGamePaused || this.gameEnded) return;
+    if (window.isGamePaused || this.gameEnded || this.stageTransition) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const p = this.pieces.at(slot), b = this.boards.at(slot);
     if (!p) return;
@@ -115,21 +119,24 @@ window.GameModules.blockfit = {
     b.push(junkRow);
   },
   advanceNextStage(reasonTxt) {
+    if (this.stageTransition || this.gameEnded) return;
+    this.stageTransition = true;
     SFX.win();
     if (this.level < 12) {
       if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
       Core.toast(`🎉 ${reasonTxt} Stage ${this.level + 1} শুরু হচ্ছে...`);
       this.level++;
-      this.scores = new Array(0, 0);
-      this.setupBoards();
+      setTimeout(() => {
+        this.setupBoards();
+      }, 650);
     } else {
       this.gameEnded = true;
       cancelAnimationFrame(this.raf);
-      return this.api.onWin('🔵 P1 (Falling Wall Champion - All 12 Stages!)');
+      this.api.onWin('🔵 P1 (Falling Wall Champion - All 12 Stages!)');
     }
   },
   stepDown(slot) {
-    if (this.gameEnded) return;
+    if (this.gameEnded || this.stageTransition) return;
     const p = this.pieces.at(slot), b = this.boards.at(slot);
     if (!p) return;
     if (!this.collide(b, p, 0, 1)) {
@@ -164,20 +171,22 @@ window.GameModules.blockfit = {
           cancelAnimationFrame(this.raf);
           const winSlot = 1 - slot;
           this.api.syncMove({ type: 'win', winnerSlot: winSlot });
-          if (winSlot === this.mySlot) return this.api.onWin(winSlot === 0 ? '🔵 P1 (You)' : '🔴 P2 (You)');
+          if (winSlot === this.mySlot) this.api.onWin(winSlot === 0 ? '🔵 P1 (You)' : '🔴 P2 (You)');
           return;
         } else if (!this.is2P) {
           if (slot === 1) {
-            return this.advanceNextStage(`🤖 Bot পরাজিত! Stage ${this.level} জয়ী!`);
+            this.advanceNextStage(`🤖 Bot পরাজিত! Stage ${this.level} জয়ী!`);
+            return;
           } else {
             Core.toast('💥 আপনার দেয়াল উপরে উঠে গেছে! আবার চেষ্টা করুন');
-            this.scores = new Array(0, 0);
-            return this.setupBoards();
+            this.setupBoards();
+            return;
           }
         } else {
           this.gameEnded = true;
           cancelAnimationFrame(this.raf);
-          return this.api.onWin(slot === 0 ? '🔴 P2 (Wall Fit Master!)' : '🔵 P1 (Wall Fit Master!)');
+          this.api.onWin(slot === 0 ? '🔴 P2 (Wall Fit Master!)' : '🔵 P1 (Wall Fit Master!)');
+          return;
         }
       }
       this.updateHUD();
@@ -219,7 +228,7 @@ window.GameModules.blockfit = {
     if (!this.canvas || this.gameEnded) return;
     const ch = this.canvas.height;
     const now = performance.now();
-    if (!window.isGamePaused) {
+    if (!window.isGamePaused && !this.stageTransition) {
       this.dropTick++;
       const spd = Math.max(15, 34 - this.level * 1.4);
       if (this.dropTick % Math.floor(spd) === 0) {
@@ -228,11 +237,11 @@ window.GameModules.blockfit = {
           this.api.syncMove({ type: 'board_state', slot: this.mySlot, board: this.boards.at(this.mySlot), piece: this.pieces.at(this.mySlot), score: this.scores.at(this.mySlot) });
         } else {
           this.stepDown(0);
-          this.stepDown(1);
+          if (!this.stageTransition && !this.gameEnded) this.stepDown(1);
         }
       }
 
-      if (!this.is2P || (this.isOnline && window.onlineAutoBot)) {
+      if (!this.stageTransition && !this.gameEnded && (!this.is2P || (this.isOnline && window.onlineAutoBot))) {
         const botSlot = !this.is2P ? 1 : this.mySlot;
         this.botTick++;
         const botRate = Math.max(14, 26 - this.level);
@@ -250,8 +259,8 @@ window.GameModules.blockfit = {
         }
       }
 
-      if (!this.isOnline && !this.is2P && this.scores.at(0) >= this.targetScore) {
-        return this.advanceNextStage(`Stage ${this.level} টার্গেট পূর্ণ!`);
+      if (!this.stageTransition && !this.gameEnded && !this.isOnline && !this.is2P && this.scores.at(0) >= this.targetScore) {
+        this.advanceNextStage(`Stage ${this.level} টার্গেট পূর্ণ!`);
       }
 
       if (this.isOnline && now - this.lastSync > 110) {
