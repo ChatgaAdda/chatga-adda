@@ -96,7 +96,7 @@ const GAMES_LIST = new Array(
   { id: 'cyberpong', name: 'Cyber Pong 1v1', sub: 'No Walls • 360° Open Arena', icon: '💠', badge: 'Open 1v1', maxLvl: 0 },
   { id: 'towerstack', name: 'Bubble Shooter Royal', sub: 'Pop 3+ Bubbles & 1v1 Battle', icon: '🫧', badge: '12 Stages', maxLvl: 12 },
   { id: 'dotboxes', name: 'Dots & Boxes Pro', sub: '12 Grids & Box Capture', icon: '🔲', badge: 'NEW • 12 Lvl', maxLvl: 12 },
-  { id: 'memoryflip', name: 'Memory Duel 1v1', sub: '3s Preview & Pair Battle', icon: '🃏', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'memoryflip', name: 'Whack-A-Mole Pro', sub: 'Fast Tap Reflex & 1v1 Duel', icon: '🔨', badge: '12 Stages', maxLvl: 12 },
   { id: 'penaltykick', name: 'Penalty Kick 1v1', sub: '12 Matches & Keeper 1v1', icon: '⚽', badge: 'NEW • 12 Lvl', maxLvl: 12 }
 );
 const Core = {
