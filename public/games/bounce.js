@@ -14,9 +14,9 @@ window.GameModules.bounce = {
     api.stage.appendChild(this.canvas);
     api.controls.innerHTML =
       '<div style="padding:2px 6px 28px;">' +
-        '<div style="display:flex; justify-content:space-between; font-size:12px; font-weight:900; color:#fde047; margin-bottom:8px;">' +
-          '<span id="bnInfo">World 1/15 • Rings: 0/6</span>' +
-          '<span id="bnTimer">⏱ 95s • ❤️3</span>' +
+        '<div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:900; color:#fde047; margin-bottom:8px;">' +
+          '<span id="bnInfo">World 1/15 • Rings: 0/10</span>' +
+          '<span id="bnTimer">⏱ 140s • ❤️4</span>' +
         '</div>' +
         '<div style="display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:14px;">' +
           '<button class="pad-btn" style="height:56px; font-size:24px;" onpointerdown="GameModules.bounce.keys.left=true" onpointerup="GameModules.bounce.keys.left=false" onpointerleave="GameModules.bounce.keys.left=false" onpointercancel="GameModules.bounce.keys.left=false">◀</button>' +
@@ -54,111 +54,79 @@ window.GameModules.bounce = {
     const layoutType = this.lvlIdx % 5;
     this.biome = this.biomes.at(layoutType);
     this.keys = { left: false, right: false };
-    this.lives = 3;
-    this.worldW = 1040 + L * 55;
-    this.timeLeft = Math.max(70, 110 - L);
+    this.lives = 4;
+    this.timeLeft = 140 + L * 4;
     this.frameTick = 0;
+
     this.plats = new Array();
     this.springs = new Array();
     this.lavaPits = new Array();
     this.spikes = new Array();
     this.enemies = new Array();
     this.rings = new Array();
-    const spdMult = Math.min(1.45, 0.78 + L * 0.045);
 
-    if (layoutType === 0) {
-      this.plats.push({ x: 0, y: 262, w: 300, h: 28, vx: 0 });
-      this.plats.push({ x: 350, y: 262, w: 280, h: 28, vx: 0 });
-      this.plats.push({ x: 680, y: 262, w: this.worldW - 680, h: 28, vx: 0 });
-      this.plats.push({ x: 115, y: 198, w: 110, h: 16, vx: 0 });
-      this.plats.push({ x: 265, y: 152, w: 110, h: 16, vx: L >= 3 ? 0.95 : 0, minX: 230, maxX: 365 });
-      this.plats.push({ x: 435, y: 188, w: 110, h: 16, vx: 0 });
-      this.plats.push({ x: 580, y: 138, w: 115, h: 16, vx: 0 });
-      this.plats.push({ x: 750, y: 178, w: 115, h: 16, vx: 0 });
-      this.plats.push({ x: 900, y: 128, w: 115, h: 16, vx: 0 });
-      this.springs.push({ x: 500, y: 252, w: 26, h: 10 });
-      this.lavaPits.push({ x: 300, y: 274, w: 50, h: 16 }, { x: 630, y: 274, w: 50, h: 16 });
-      if (L >= 2) this.spikes.push({ x: 425, y: 248, w: 22, h: 14 }, { x: 820, y: 248, w: 22, h: 14 });
-      this.rings.push(
-        { x: 168, y: 166, got: false }, { x: 318, y: 120, got: false },
-        { x: 488, y: 156, got: false }, { x: 635, y: 106, got: false },
-        { x: 805, y: 146, got: false }, { x: 955, y: 96, got: false }
-      );
-      this.enemies.push({ type: 'spider', x: 370, y: 248, minX: 360, maxX: 485, vx: 1.0 * spdMult });
-      this.enemies.push({ type: 'bat', x: 520, y: 82, minX: 430, maxX: 730, vx: 1.25 * spdMult });
-      if (L >= 6) this.enemies.push({ type: 'fireball', x: 760, y: 92, minX: 700, maxX: 960, vx: 1.4 * spdMult });
-    } else if (layoutType === 1) {
-      this.plats.push({ x: 0, y: 262, w: 250, h: 28, vx: 0 });
-      this.plats.push({ x: 270, y: 212, w: 130, h: 16, vx: 0 });
-      this.plats.push({ x: 435, y: 168, w: 130, h: 16, vx: L >= 2 ? 1.05 : 0, minX: 400, maxX: 525 });
-      this.plats.push({ x: 600, y: 135, w: 130, h: 16, vx: 0 });
-      this.plats.push({ x: 760, y: 188, w: 130, h: 16, vx: L >= 4 ? -1.05 : 0, minX: 730, maxX: 855 });
-      this.plats.push({ x: 920, y: 262, w: this.worldW - 920, h: 28, vx: 0 });
-      this.springs.push({ x: 205, y: 252, w: 26, h: 10 });
-      this.lavaPits.push({ x: 250, y: 274, w: 670, h: 16 });
-      this.rings.push(
-        { x: 145, y: 228, got: false }, { x: 332, y: 178, got: false },
-        { x: 498, y: 135, got: false }, { x: 662, y: 102, got: false },
-        { x: 822, y: 154, got: false }, { x: 1010, y: 225, got: false }
-      );
-      this.enemies.push({ type: 'bat', x: 360, y: 74, minX: 280, maxX: 580, vx: 1.25 * spdMult });
-      this.enemies.push({ type: 'fireball', x: 680, y: 80, minX: 610, maxX: 890, vx: 1.35 * spdMult });
-    } else if (layoutType === 2) {
-      this.plats.push({ x: 0, y: 262, w: 295, h: 28, vx: 0 });
-      this.plats.push({ x: 145, y: 195, w: 105, h: 16, vx: 0 });
-      this.plats.push({ x: 285, y: 142, w: 110, h: 16, vx: 0 });
-      this.plats.push({ x: 445, y: 108, w: 130, h: 16, vx: 0 });
-      this.plats.push({ x: 350, y: 262, w: 340, h: 28, vx: 0 });
-      this.plats.push({ x: 635, y: 162, w: 120, h: 16, vx: 1.15, minX: 590, maxX: 760 });
-      this.plats.push({ x: 780, y: 262, w: this.worldW - 780, h: 28, vx: 0 });
-      this.springs.push({ x: 410, y: 252, w: 26, h: 10 });
-      this.lavaPits.push({ x: 295, y: 274, w: 55, h: 16 }, { x: 690, y: 274, w: 90, h: 16 });
-      this.spikes.push({ x: 545, y: 248, w: 22, h: 14 });
-      this.rings.push(
-        { x: 195, y: 162, got: false }, { x: 338, y: 108, got: false },
-        { x: 508, y: 74, got: false }, { x: 485, y: 215, got: false },
-        { x: 690, y: 128, got: false }, { x: 910, y: 225, got: false }
-      );
-      this.enemies.push({ type: 'spider', x: 375, y: 248, minX: 365, maxX: 515, vx: 1.15 * spdMult });
-      this.enemies.push({ type: 'bat', x: 600, y: 60, minX: 560, maxX: 820, vx: 1.35 * spdMult });
-    } else if (layoutType === 3) {
-      this.plats.push({ x: 0, y: 262, w: 230, h: 28, vx: 0 });
-      this.plats.push({ x: 280, y: 262, w: 220, h: 28, vx: 0 });
-      this.plats.push({ x: 550, y: 262, w: 220, h: 28, vx: 0 });
-      this.plats.push({ x: 820, y: 262, w: this.worldW - 820, h: 28, vx: 0 });
-      this.plats.push({ x: 205, y: 188, w: 100, h: 16, vx: 0 });
-      this.plats.push({ x: 465, y: 170, w: 105, h: 16, vx: 0 });
-      this.plats.push({ x: 725, y: 160, w: 110, h: 16, vx: 1.15, minX: 680, maxX: 830 });
-      this.springs.push({ x: 320, y: 252, w: 26, h: 10 }, { x: 590, y: 252, w: 26, h: 10 });
-      this.lavaPits.push({ x: 230, y: 274, w: 50, h: 16 }, { x: 500, y: 274, w: 50, h: 16 }, { x: 770, y: 274, w: 50, h: 16 });
-      this.spikes.push({ x: 390, y: 248, w: 22, h: 14 }, { x: 660, y: 248, w: 22, h: 14 });
-      this.rings.push(
-        { x: 252, y: 155, got: false }, { x: 332, y: 195, got: false },
-        { x: 515, y: 138, got: false }, { x: 602, y: 195, got: false },
-        { x: 778, y: 128, got: false }, { x: 940, y: 225, got: false }
-      );
-      this.enemies.push({ type: 'bat', x: 310, y: 80, minX: 220, maxX: 480, vx: 1.35 * spdMult });
-      this.enemies.push({ type: 'fireball', x: 580, y: 80, minX: 520, maxX: 750, vx: 1.45 * spdMult });
-      this.enemies.push({ type: 'spider', x: 850, y: 248, minX: 840, maxX: 980, vx: 1.2 * spdMult });
-    } else {
-      this.plats.push({ x: 0, y: 262, w: 210, h: 28, vx: 0 });
-      this.plats.push({ x: 245, y: 210, w: 115, h: 16, vx: 1.25, minX: 215, maxX: 355 });
-      this.plats.push({ x: 425, y: 165, w: 115, h: 16, vx: -1.25, minX: 395, maxX: 535 });
-      this.plats.push({ x: 600, y: 212, w: 155, h: 16, vx: 0 });
-      this.plats.push({ x: 785, y: 162, w: 115, h: 16, vx: 1.35, minX: 755, maxX: 895 });
-      this.plats.push({ x: 930, y: 262, w: this.worldW - 930, h: 28, vx: 0 });
-      this.springs.push({ x: 635, y: 202, w: 26, h: 10 });
-      this.lavaPits.push({ x: 210, y: 274, w: 720, h: 16 });
-      this.spikes.push({ x: 695, y: 198, w: 22, h: 14 });
-      this.rings.push(
-        { x: 150, y: 225, got: false }, { x: 300, y: 175, got: false },
-        { x: 480, y: 132, got: false }, { x: 648, y: 145, got: false },
-        { x: 840, y: 128, got: false }, { x: 1035, y: 225, got: false }
-      );
-      this.enemies.push({ type: 'bat', x: 360, y: 72, minX: 230, maxX: 560, vx: 1.45 * spdMult });
-      this.enemies.push({ type: 'fireball', x: 720, y: 76, minX: 600, maxX: 910, vx: 1.55 * spdMult });
+    const spdMult = Math.min(1.5, 0.8 + L * 0.045);
+    const sectors = 4 + Math.floor(L / 4);
+    const sectorW = 880;
+    this.worldW = sectors * sectorW + 280;
+
+    this.plats.push({ x: 0, y: 262, w: 280, h: 28, vx: 0 });
+    this.rings.push({ x: 185, y: 225, got: false });
+
+    for (let s = 0; s < sectors; s++) {
+      const ox = 280 + s * sectorW;
+      const pattern = (s + layoutType) % 4;
+
+      if (pattern === 0) {
+        this.plats.push({ x: ox + 55, y: 262, w: 320, h: 28, vx: 0 });
+        this.plats.push({ x: ox + 435, y: 262, w: 380, h: 28, vx: 0 });
+        this.lavaPits.push({ x: ox, y: 274, w: 55, h: 16 }, { x: ox + 375, y: 274, w: 60, h: 16 });
+        this.plats.push({ x: ox + 120, y: 192, w: 120, h: 16, vx: 0 });
+        this.plats.push({ x: ox + 290, y: 145, w: 125, h: 16, vx: 1.0 * spdMult, minX: ox + 260, maxX: ox + 410 });
+        this.plats.push({ x: ox + 520, y: 175, w: 130, h: 16, vx: 0 });
+        this.springs.push({ x: ox + 470, y: 252, w: 26, h: 10 });
+        this.spikes.push({ x: ox + 640, y: 248, w: 24, h: 14 });
+        this.rings.push({ x: ox + 180, y: 158, got: false }, { x: ox + 585, y: 140, got: false });
+        this.enemies.push({ type: 'spider', x: ox + 140, y: 248, minX: ox + 75, maxX: ox + 340, vx: 1.1 * spdMult });
+        this.enemies.push({ type: 'bat', x: ox + 550, y: 78, minX: ox + 450, maxX: ox + 780, vx: 1.3 * spdMult });
+      } else if (pattern === 1) {
+        this.lavaPits.push({ x: ox, y: 274, w: sectorW, h: 16 });
+        this.plats.push({ x: ox + 35, y: 215, w: 135, h: 16, vx: 0 });
+        this.plats.push({ x: ox + 215, y: 168, w: 135, h: 16, vx: 1.1 * spdMult, minX: ox + 190, maxX: ox + 320 });
+        this.plats.push({ x: ox + 415, y: 132, w: 145, h: 16, vx: 0 });
+        this.plats.push({ x: ox + 605, y: 185, w: 140, h: 16, vx: -1.1 * spdMult, minX: ox + 575, maxX: ox + 715 });
+        this.springs.push({ x: ox + 115, y: 205, w: 26, h: 10 });
+        this.rings.push({ x: ox + 280, y: 134, got: false }, { x: ox + 485, y: 98, got: false }, { x: ox + 675, y: 150, got: false });
+        this.enemies.push({ type: 'fireball', x: ox + 380, y: 74, minX: ox + 220, maxX: ox + 680, vx: 1.45 * spdMult });
+      } else if (pattern === 2) {
+        this.plats.push({ x: ox, y: 262, w: 410, h: 28, vx: 0 });
+        this.plats.push({ x: ox + 470, y: 262, w: 410, h: 28, vx: 0 });
+        this.lavaPits.push({ x: ox + 410, y: 274, w: 60, h: 16 });
+        this.plats.push({ x: ox + 110, y: 185, w: 120, h: 16, vx: 0 });
+        this.plats.push({ x: ox + 275, y: 125, w: 135, h: 16, vx: 0 });
+        this.plats.push({ x: ox + 560, y: 165, w: 135, h: 16, vx: 1.15 * spdMult, minX: ox + 515, maxX: ox + 680 });
+        this.spikes.push({ x: ox + 230, y: 248, w: 24, h: 14 }, { x: ox + 690, y: 248, w: 24, h: 14 });
+        this.rings.push({ x: ox + 340, y: 92, got: false }, { x: ox + 625, y: 130, got: false });
+        this.enemies.push({ type: 'spider', x: ox + 520, y: 248, minX: ox + 490, maxX: ox + 665, vx: 1.2 * spdMult });
+        this.enemies.push({ type: 'bat', x: ox + 220, y: 68, minX: ox + 90, maxX: ox + 400, vx: 1.35 * spdMult });
+      } else {
+        this.plats.push({ x: ox + 45, y: 262, w: 240, h: 28, vx: 0 });
+        this.plats.push({ x: ox + 345, y: 262, w: 240, h: 28, vx: 0 });
+        this.plats.push({ x: ox + 645, y: 262, w: 235, h: 28, vx: 0 });
+        this.lavaPits.push({ x: ox, y: 274, w: 45, h: 16 }, { x: ox + 285, y: 274, w: 60, h: 16 }, { x: ox + 585, y: 274, w: 60, h: 16 });
+        this.plats.push({ x: ox + 210, y: 175, w: 120, h: 16, vx: 0 });
+        this.plats.push({ x: ox + 510, y: 165, w: 120, h: 16, vx: 0 });
+        this.springs.push({ x: ox + 165, y: 252, w: 26, h: 10 }, { x: ox + 465, y: 252, w: 26, h: 10 });
+        this.rings.push({ x: ox + 270, y: 140, got: false }, { x: ox + 570, y: 130, got: false });
+        this.enemies.push({ type: 'fireball', x: ox + 360, y: 78, minX: ox + 200, maxX: ox + 650, vx: 1.5 * spdMult });
+      }
     }
-    this.door = { x: this.worldW - 58, y: 212, w: 34, h: 50 };
+
+    const endOx = 280 + sectors * sectorW;
+    this.plats.push({ x: endOx, y: 262, w: 280, h: 28, vx: 0 });
+    this.rings.push({ x: endOx + 95, y: 222, got: false });
+
+    this.door = { x: this.worldW - 65, y: 212, w: 36, h: 50 };
     this.spawnPos = { x: 42, y: 235 };
     this.ball = { x: 42, y: 235, vx: 0, vy: 0, r: 12, grounded: true, invuln: 0 };
     this.camX = 0;
@@ -166,8 +134,9 @@ window.GameModules.bounce = {
   },
   updateHUD() {
     const got = this.rings.filter((r) => r.got).length;
+    const pct = Math.min(100, Math.round((this.ball.x / Math.max(1, this.door.x)) * 100));
     const info = document.getElementById('bnInfo');
-    if (info) info.innerText = 'Lvl ' + (this.lvlIdx + 1) + '/15 (' + this.biome.name + ') • ' + got + '/' + this.rings.length;
+    if (info) info.innerText = 'Lvl ' + (this.lvlIdx + 1) + '/15 (' + pct + '%) • Rings: ' + got + '/' + this.rings.length;
     const tEl = document.getElementById('bnTimer');
     if (tEl) tEl.innerText = '⏱ ' + this.timeLeft + 's • ❤️' + this.lives;
     this.api.setTurn('Lvl ' + (this.lvlIdx + 1) + '/15', '#b91c1c');
@@ -178,7 +147,7 @@ window.GameModules.bounce = {
   jump() {
     if (!window.isGamePaused && this.ball && this.ball.grounded) {
       SFX.move();
-      this.ball.vy = -10.4;
+      this.ball.vy = -10.5;
       this.ball.grounded = false;
     }
   },
@@ -219,6 +188,8 @@ window.GameModules.bounce = {
           Core.toast('⏰ সময় শেষ! আবার চেষ্টা করুন');
           this.loadLevel(this.lvlIdx);
         }
+      } else if (this.frameTick % 20 === 0) {
+        this.updateHUD();
       }
       for (const p of this.plats) {
         if (p.vx) {
@@ -227,8 +198,8 @@ window.GameModules.bounce = {
         }
       }
       const b = this.ball;
-      if (this.keys.left) b.vx = -4.0;
-      else if (this.keys.right) b.vx = 4.0;
+      if (this.keys.left) b.vx = -4.1;
+      else if (this.keys.right) b.vx = 4.1;
       else b.vx *= 0.76;
       b.vy = Math.min(10.5, b.vy + 0.40);
       b.x += b.vx;
@@ -241,7 +212,7 @@ window.GameModules.bounce = {
       for (const spg of this.springs) {
         if (b.vy >= 0 && b.x + b.r > spg.x && b.x - b.r < spg.x + spg.w && b.y + b.r >= spg.y && b.y - b.r <= spg.y + spg.h) {
           b.y = spg.y - b.r;
-          b.vy = -13.8;
+          b.vy = -14.0;
           b.grounded = false;
           SFX.coin();
           Core.toast('🚀 Super Bounce Spring!');
@@ -284,7 +255,7 @@ window.GameModules.bounce = {
       if (died) {
         this.lives -= 1;
         if (this.lives > 0) {
-          Core.toast('❤️ ১টি লাইফ কমেছে! চেকপয়েন্ট থেকে শুরু হচ্ছে...');
+          Core.toast('❤️ ১টি লাইফ কমেছে! শেষ চেকপয়েন্ট থেকে শুরু হচ্ছে...');
           this.ball = { x: this.spawnPos.x, y: this.spawnPos.y, vx: 0, vy: 0, r: 12, grounded: true, invuln: 90 };
           this.updateHUD();
         } else {
@@ -293,7 +264,7 @@ window.GameModules.bounce = {
         }
       } else {
         for (const r of this.rings) {
-          if (!r.got && Math.hypot(b.x - r.x, b.y - r.y) < 24) {
+          if (!r.got && Math.hypot(b.x - r.x, b.y - r.y) < 25) {
             r.got = true;
             this.spawnPos = { x: r.x, y: r.y };
             SFX.coin();
@@ -305,15 +276,15 @@ window.GameModules.bounce = {
         const d = this.door;
         if (allGot && b.x > d.x && b.x < d.x + d.w && b.y > d.y) {
           SFX.goal();
-          this.score += 200;
+          this.score += 300;
           const next = this.lvlIdx + 1;
           if (next < 15) {
             if (this.api.unlockLevel) this.api.unlockLevel(next + 1);
-            Core.toast('🎉 ' + this.biome.name + ' Cleared! পরের এরিয়ায় যাচ্ছেন...');
+            Core.toast('🎉 ' + this.biome.name + ' সম্পূর্ণ! পরের এরিয়ায় যাচ্ছেন...');
             this.loadLevel(next);
           } else {
             this.running = false;
-            return this.api.onWin('P1 (Bounce World Champion!)');
+            return this.api.onWin('P1 (Bounce World Champion - All 15 Worlds!)');
           }
         }
       }
@@ -322,7 +293,6 @@ window.GameModules.bounce = {
     ctx.fillStyle = this.biome.sky;
     ctx.fillRect(0, 0, 360, 350);
 
-    // Decorative Sun/Moon in background
     ctx.fillStyle = this.biome.sun;
     ctx.beginPath(); ctx.arc(305, 48, 22, 0, Math.PI * 2); ctx.fill();
 
