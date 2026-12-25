@@ -404,7 +404,7 @@ if (bot) {
     { id: 'carrompro', name: 'Carrom Striker Pro' }, { id: 'knifehit', name: 'Knife Master 1v1' },
     { id: 'connect4', name: 'Connect 4 Pro' }, { id: 'cyberpong', name: 'Cyber Pong 1v1' },
     { id: 'towerstack', name: 'Bubble Shooter Royal' }, { id: 'dotboxes', name: 'Dots & Boxes Pro' },
-    { id: 'memoryflip', name: 'Memory Duel 1v1' }, { id: 'penaltykick', name: 'Penalty Kick 1v1' }
+    { id: 'memoryflip', name: 'Whack-A-Mole Pro' }, { id: 'penaltykick', name: 'Penalty Kick 1v1' }
   ];
   const ALL_GAME_IDS = ALL_GAMES_META.map((g) => g.id);
 
