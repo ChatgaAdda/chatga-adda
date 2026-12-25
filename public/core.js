@@ -64,7 +64,7 @@ const GAMES_LIST = new Array(
   { id: 'carrom', name: 'Chicken Jump', sub: 'Endless Sky Leap & 1v1', icon: '🐥', badge: 'Endless 1v1', maxLvl: 0 },
   { id: 'tank', name: 'Tank Battle', sub: '5 Arenas & Dual Controls', icon: '🚜', badge: 'Action 2P', maxLvl: 5 },
   { id: 'pong', name: 'Ping Pong Battle', sub: '20 Progressive Missions', icon: '🏓', badge: '20 Missions', maxLvl: 20 },
-  { id: 'penalty', name: 'Penalty Shootout Pro', sub: 'Live Goalkeeper & Curve Shot', icon: '⚽', badge: 'Pro 3D', maxLvl: 0 },
+  { id: 'penalty', name: 'Pac-Maze Gold Rush', sub: 'Collect Gold & Dodge Ghosts', icon: '🟡', badge: '12 Mazes', maxLvl: 12 },
   { id: 'dots', name: 'Chattogram Hill Run', sub: '4 Areas • Bear Chase & Rope', icon: '🏃‍♂️', badge: '3D • 4 Areas', maxLvl: 0 },
   { id: 'tictactoe', name: 'Tic-Tac-Toe Neon', sub: '3x3 Glowing Grid', icon: '❌', badge: 'Quick 2P', maxLvl: 0 },
   { id: 'sumo', name: 'Archer Duel 3D', sub: 'Wind & Bow Trajectory', icon: '🏹', badge: 'Action 2P', maxLvl: 0 },
