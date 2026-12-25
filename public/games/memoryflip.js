@@ -12,11 +12,18 @@ window.GameModules.memoryflip = {
     this.flipped = new Array();
     this.locked = true;
     this.botMemory = new Map();
-    this.emojiPool = new Array('🐯', '🦁', '🦅', '🐉', '🦈', '🦊', '👑', '💎', '🚀', '⚽', '🎯', '🔥', '🍉', '🍓', '🏆', '⚡');
+    this.botTimer = null;
+    this.emojiPool = new Array('👑', '💎', '🐯', '🦁', '🦅', '🐉', '🦈', '🦊', '🚀', '⚽', '🎯', '🔥', '🍉', '🍓', '🏆', '⚡');
+
+    if (api && api.unlockLevel) {
+      for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
+    }
+
     this.setupDeck();
   },
   setupDeck() {
     clearTimeout(this.previewTimer);
+    clearTimeout(this.botTimer);
     this.turn = 0;
     this.scores = new Array(0, 0);
     this.flipped = new Array();
@@ -46,17 +53,18 @@ window.GameModules.memoryflip = {
     clearTimeout(this.previewTimer);
     this.locked = true;
     this.cards.forEach((c) => { c.revealed = true; });
-    this.api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:13px; font-weight:900;">👀 ৩ সেকেন্ড কার্ডগুলো ভালোভাবে দেখে মনে রাখুন!</div>';
+    this.api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:900; padding-bottom:24px;">👀 ৩ সেকেন্ড কার্ডগুলো দেখে মনে রাখুন! (👑 ও 💎 = +2 Bonus Pts)</div>';
     this.render();
     this.updateHUD();
 
     this.previewTimer = setTimeout(() => {
       this.cards.forEach((c) => { if (!c.matched) c.revealed = false; });
       this.locked = false;
-      this.api.controls.innerHTML = '<div style="text-align:center; color:#86efac; font-size:13px; font-weight:800;">🃏 এখন একই জোড়া (Pair) কার্ড উল্টে মেলান!</div>';
+      this.api.controls.innerHTML = '<div style="text-align:center; color:#86efac; font-size:12.5px; font-weight:800; padding-bottom:24px;">🃏 একই জোড়া (Pair) কার্ড উল্টে মেলান! (👑 ও 💎 = +2 Pts)</div>';
       this.render();
     }, 3000);
   },
+
   flipCard(idx, fromRemote = false) {
     if (window.isGamePaused || this.locked) return;
     if (this.isOnline && !fromRemote && this.turn !== this.mySlot) return;
@@ -73,7 +81,7 @@ window.GameModules.memoryflip = {
 
     if (this.flipped.length === 2) {
       this.locked = true;
-      setTimeout(() => this.evaluatePair(), 650);
+      setTimeout(() => this.evaluatePair(), 620);
     }
   },
   evaluatePair() {
@@ -83,9 +91,16 @@ window.GameModules.memoryflip = {
 
     if (c1 && c2 && c1.icon === c2.icon) {
       SFX.coin();
-      c1.matched = true; c2.matched = true; c1.owner = this.turn; c2.owner = this.turn;
-      this.botMemory.delete(idx1); this.botMemory.delete(idx2);
-      this.scores.splice(this.turn, 1, this.scores.at(this.turn) + 1);
+      c1.matched = true;
+      c2.matched = true;
+      c1.owner = this.turn;
+      c2.owner = this.turn;
+      this.botMemory.delete(idx1);
+      this.botMemory.delete(idx2);
+      const isRoyal = c1.icon === '👑' || c1.icon === '💎';
+      const pts = isRoyal ? 2 : 1;
+      this.scores.splice(this.turn, 1, this.scores.at(this.turn) + pts);
+      if (isRoyal && this.turn === 0) Core.toast('👑 Royal Pair! +2 Bonus Points!');
     } else {
       SFX.capture();
       if (c1) c1.revealed = false;
@@ -98,38 +113,56 @@ window.GameModules.memoryflip = {
     this.updateHUD();
 
     if (this.cards.every((c) => c.matched)) {
+      this.locked = true;
       SFX.win();
       if (!this.is2P && !this.isBot) {
         if (this.level < 12) {
-          this.api.unlockLevel(this.level + 1);
+          if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
           Core.toast(`🎉 Memory Stage ${this.level} Cleared!`);
-          this.level++; setTimeout(() => this.setupDeck(), 850);
-        } else setTimeout(() => this.api.onWin('P1 (Memory Grandmaster!)'), 650);
+          this.level++;
+          setTimeout(() => this.setupDeck(), 850);
+        } else {
+          setTimeout(() => this.api.onWin('P1 (Memory Grandmaster!)'), 650);
+        }
         return;
       }
+
+      const s0 = this.scores.at(0);
+      const s1 = this.scores.at(1);
+      const winTxt = s0 >= s1
+        ? (this.isBot ? `🔵 আপনি জয়ী! (${s0} vs ${s1} pts)` : `🔵 P1 জয়ী! (${s0} vs ${s1} pts)`)
+        : (this.isBot ? `🤖 Smart Bot জয়ী! (${s1} vs ${s0} pts)` : `🔴 P2 জয়ী! (${s1} vs ${s0} pts)`);
+
       if (this.isOnline) {
-        Core.toast('🃏 সব কার্ড মিলেছে! নতুন ডেক আসছে...');
-        setTimeout(() => this.setupDeck(), 1100); return;
+        this.api.syncMove({ type: 'win', winnerText: winTxt });
       }
-      const p1Won = this.scores.at(0) >= this.scores.at(1);
-      setTimeout(() => this.api.onWin(p1Won ? (this.isBot ? 'You (Memory Champion!)' : '🔵 P1 (Memory Champion!)') : (this.isBot ? 'Bot AI' : '🔴 P2 (Memory Champion!)')), 700);
+      setTimeout(() => this.api.onWin(winTxt), 750);
       return;
     }
 
-    if (this.isBot && this.turn === 1) setTimeout(() => this.doBotTurn(), 550);
-    else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) setTimeout(() => this.doBotTurn(), 550);
+    if (this.isBot && this.turn === 1) {
+      clearTimeout(this.botTimer);
+      this.botTimer = setTimeout(() => this.doBotTurn(), 520);
+    } else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) {
+      clearTimeout(this.botTimer);
+      this.botTimer = setTimeout(() => this.doBotTurn(), 520);
+    }
   },
+
   doBotTurn() {
     if (window.isGamePaused || this.locked) return;
+    if (this.isBot && this.turn !== 1) return;
     const avail = this.cards.filter((c) => !c.matched && !c.revealed).map((c) => c.id);
     if (avail.length < 2) return;
     let pick1 = -1, pick2 = -1;
     const seen = new Map();
-    for (const id of avail) {
-      if (this.botMemory.has(id)) {
-        const ico = this.botMemory.get(id);
-        if (seen.has(ico)) { pick1 = seen.get(ico); pick2 = id; break; }
-        seen.set(ico, id);
+    if (Math.random() < 0.65) {
+      for (const id of avail) {
+        if (this.botMemory.has(id)) {
+          const ico = this.botMemory.get(id);
+          if (seen.has(ico)) { pick1 = seen.get(ico); pick2 = id; break; }
+          seen.set(ico, id);
+        }
       }
     }
     if (pick1 === -1) {
@@ -137,30 +170,42 @@ window.GameModules.memoryflip = {
       const rest = avail.filter((id) => id !== pick1);
       pick2 = rest.at(Math.floor(Math.random() * rest.length));
     }
-    this.flipCard(pick1, false);
-    setTimeout(() => { if (!window.isGamePaused) this.flipCard(pick2, false); }, 450);
+    this.flipCard(pick1, true);
+    this.botTimer = setTimeout(() => {
+      if (!window.isGamePaused) this.flipCard(pick2, true);
+    }, 450);
   },
   onRemoteState(st) {
     if (!st) return;
-    if (st.type === 'deck' && Array.isArray(st.cards)) { this.cards = st.cards; this.startPreview(); }
-    else if (st.type === 'flip' && typeof st.idx === 'number') this.flipCard(st.idx, true);
+    if (st.type === 'win') {
+      this.locked = true;
+      return this.api.onWin(st.winnerText);
+    }
+    if (st.type === 'deck' && Array.isArray(st.cards)) {
+      this.cards = st.cards;
+      this.startPreview();
+    } else if (st.type === 'flip' && typeof st.idx === 'number') {
+      this.flipCard(st.idx, true);
+    }
   },
   updateHUD() {
     if (this.is2P) {
-      const lbl = this.turn === 0 ? '🔵 P1 Turn' : '🔴 P2 Turn';
+      const lbl = this.turn === 0
+        ? (this.isOnline && this.mySlot === 0 ? 'Your Turn (🔵 P1)' : '🔵 P1 Turn')
+        : (this.isOnline && this.mySlot === 1 ? 'Your Turn (🔴 P2)' : '🔴 P2 Turn');
       this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else if (this.isBot) {
-      this.api.setTurn(this.turn === 0 ? 'Your Turn (🔵)' : 'Bot Thinking...', this.turn === 0 ? '#059669' : '#d97706');
+      this.api.setTurn(this.turn === 0 ? 'Your Turn (🔵)' : 'Bot Moving...', this.turn === 0 ? '#059669' : '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)} | Bot: ${this.scores.at(1)}`);
     } else {
       this.api.setTurn(`Stage ${this.level}/12`, '#059669');
-      this.api.updateScore(this.scores.at(0), 0, `Pairs: ${this.scores.at(0)}/${this.cards.length / 2}`);
+      this.api.updateScore(this.scores.at(0), 0, `Score: ${this.scores.at(0)}`);
     }
   },
   render() {
     const cols = 4, cellW = 66, cellH = 72;
-    let html = '<div style="background:#04130f; padding:12px; border-radius:18px; border:3px solid #f59e0b; display:inline-block;">';
+    let html = '<div style="background:#04130f; padding:12px; border-radius:18px; border:3px solid #f59e0b; display:inline-block; box-shadow:0 10px 24px rgba(0,0,0,0.6);">';
     html += `<div style="display:grid; grid-template-columns:repeat(${cols}, ${cellW}px); gap:7px;">`;
     this.cards.forEach((c) => {
       if (c.matched) {
@@ -176,5 +221,9 @@ window.GameModules.memoryflip = {
     html += '</div></div>';
     this.api.stage.innerHTML = html;
   },
-  destroy() { clearTimeout(this.previewTimer); this.locked = true; }
+  destroy() {
+    clearTimeout(this.previewTimer);
+    clearTimeout(this.botTimer);
+    this.locked = true;
+  }
 };
