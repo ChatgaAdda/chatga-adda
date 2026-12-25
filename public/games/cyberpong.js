@@ -14,7 +14,7 @@ window.GameModules.cyberpong = {
     this.lastPadSend = 0;
 
     api.stage.innerHTML = `<canvas id="pgCanvas" width="320" height="440" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2px solid #38bdf8; touch-action:none;"></canvas>`;
-    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12px; font-weight:800; padding-bottom:24px;">🛡️ দুপাশে ৫০% বাউন্স ওয়াল • ⭐ তারা ধরলে +২ গোল • First to 7!</div>';
+    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12px; font-weight:800; padding-bottom:24px;">🛡️ দুপাশে ৫০% বাউন্স ওয়াল • প্রতিপক্ষের অর্ধেক পার করলেই গোল (First to 7)!</div>';
 
     this.canvas = document.getElementById('pgCanvas');
     this.ctx = this.canvas.getContext('2d');
@@ -57,8 +57,6 @@ window.GameModules.cyberpong = {
     this.gameEnded = false;
     this.targetPts = 7;
     this.ringAng = 0;
-    this.lastHitter = 0;
-    this.bonusStar = { active: true, x: 160, y: 220, timer: 0 };
     this.paddles = new Array(
       { x: 160, y: 365, px: 160, py: 365, r: 24, color: '#10b981' },
       { x: 160, y: 75, px: 160, py: 75, r: 24, color: '#f43f5e' }
@@ -69,7 +67,6 @@ window.GameModules.cyberpong = {
   resetBall(dirY) {
     const baseSpd = 4.5;
     const ang = (Math.random() - 0.5) * 0.72;
-    this.lastHitter = dirY === 1 ? 1 : 0;
     this.ball = {
       x: 160,
       y: 220,
@@ -198,24 +195,6 @@ window.GameModules.cyberpong = {
           }
         }
 
-        // Bonus Star Pickup (+2 Goals)
-        if (this.bonusStar.active) {
-          if (Math.hypot(this.ball.x - this.bonusStar.x, this.ball.y - this.bonusStar.y) < this.ball.r + 12) {
-            this.bonusStar.active = false;
-            this.bonusStar.timer = 260;
-            SFX.coin();
-            Core.spawnParticles(this.particles, this.bonusStar.x, this.bonusStar.y, '#fde047', 20);
-            this.scores.splice(this.lastHitter, 1, this.scores.at(this.lastHitter) + 2);
-            Core.toast('⭐ স্টার বোনাস! +2 Goals!');
-            this.updateHUD();
-            if (this.checkVictory(this.lastHitter)) return;
-          }
-        } else if (--this.bonusStar.timer <= 0) {
-          this.bonusStar.active = true;
-          this.bonusStar.x = 110 + Math.random() * 100;
-          this.bonusStar.y = 175 + Math.random() * 90;
-        }
-
         for (let s = 0; s < 2; s++) {
           const pd = this.paddles.at(s);
           const dx = this.ball.x - pd.x;
@@ -223,7 +202,6 @@ window.GameModules.cyberpong = {
           const dist = Math.hypot(dx, dy);
           const minD = pd.r + this.ball.r;
           if (dist > 0 && dist < minD) {
-            this.lastHitter = s;
             const nx = dx / dist;
             const ny = dy / dist;
             this.ball.x = pd.x + nx * (minD + 2);
@@ -294,11 +272,6 @@ window.GameModules.cyberpong = {
     ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
-
-    if (this.bonusStar.active) {
-      ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('⭐', this.bonusStar.x, this.bonusStar.y);
-    }
 
     this.paddles.forEach((pd) => {
       ctx.fillStyle = pd.color; ctx.beginPath(); ctx.arc(pd.x, pd.y, pd.r, 0, Math.PI * 2); ctx.fill();
