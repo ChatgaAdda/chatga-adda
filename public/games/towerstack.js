@@ -10,153 +10,291 @@ window.GameModules.towerstack = {
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.turn = 0;
     this.scores = new Array(0, 0);
-    this.lastSync = 0;
+    this.gameEnded = false;
 
-    api.stage.innerHTML = `<canvas id="tsCanvas" width="320" height="420" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
-    if (this.isOnline) {
-      const cls = this.mySlot === 0 ? 'btn-emerald' : 'btn-royal';
-      const lbl = this.mySlot === 0 ? '🔵 P1 (You) • DROP 🏗️' : '🔴 P2 (You) • DROP 🏗️';
-      api.controls.innerHTML = `<button class="${cls}" style="width:100%; height:56px; border:none; border-radius:14px; font-size:17px; font-weight:900; color:#fff;" onpointerdown="GameModules.towerstack.dropBlock(${this.mySlot})">${lbl}</button>`;
-    } else if (api.mode === 'offline_p2') {
-      api.controls.innerHTML =
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">' +
-          '<button class="btn-emerald" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.towerstack.dropBlock(0)">🔵 P1 DROP 🏗️</button>' +
-          '<button class="btn-royal" style="height:56px; border:none; border-radius:14px; font-size:15px; font-weight:900; color:#fff;" onpointerdown="GameModules.towerstack.dropBlock(1)">🔴 P2 DROP 🏗️</button>' +
-        '</div>';
-    } else {
-      api.controls.innerHTML = `<button class="full-btn btn-gold" style="height:56px; margin:0; font-size:17px;" onpointerdown="GameModules.towerstack.dropBlock(0)">🏗️ TAP TO DROP BLOCK</button>`;
+    if (api && api.unlockLevel) {
+      for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
     }
 
-    this.canvas = document.getElementById('tsCanvas');
+    api.stage.innerHTML = `<canvas id="bsCanvas" width="320" height="420" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2.5px solid #f59e0b; touch-action:none;"></canvas>`;
+    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800; padding-bottom:24px;">🫧 ট্যাপ বা ড্র্যাগ করে একই রঙের ৩টি বাবল মিলিয়ে ফাটান!</div>';
+
+    this.canvas = document.getElementById('bsCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.particles = new Array();
-    this.canvas.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      this.dropBlock(api.mode === 'offline_p2' ? this.turn : (this.isOnline ? this.mySlot : 0));
+    this.palette = new Array('#ef4444', '#3b82f6', '#10b981', '#eab308', '#a855f7');
+    this.aimAng = -Math.PI / 2;
+
+    const updateAim = (cx, cy) => {
+      if (window.isGamePaused || this.gameEnded || this.shot) return;
+      if (this.isBot && this.turn === 1) return;
+      if (this.isOnline && this.turn !== this.mySlot) return;
+      const r = this.canvas.getBoundingClientRect();
+      const nx = ((cx - r.left) / r.width) * 320;
+      const ny = ((cy - r.top) / r.height) * 420;
+      this.aimAng = Math.max(-2.85, Math.min(-0.29, Math.atan2(Math.min(-25, ny - 382), nx - 160)));
+    };
+
+    this.canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); updateAim(e.clientX, e.clientY); });
+    this.canvas.addEventListener('pointermove', (e) => { if (e.buttons === 1) { e.preventDefault(); updateAim(e.clientX, e.clientY); } });
+    this.canvas.addEventListener('pointerup', (e) => {
+      if (window.isGamePaused || this.gameEnded || this.shot) return;
+      if (this.isBot && this.turn === 1) return;
+      if (this.isOnline && this.turn !== this.mySlot) return;
+      updateAim(e.clientX, e.clientY);
+      this.fireBubble(this.aimAng, false);
     });
-    this.setupTower();
+
+    this.setupBoard();
     this.raf = requestAnimationFrame(() => this.loop());
   },
-  setupTower() {
+
+  setupBoard() {
+    this.cols = 9;
+    this.rows = 11;
+    this.rad = 16;
     this.turn = 0;
-    this.targetFloors = 10 + this.level * 2;
-    this.cameraY = 0; this.targetCameraY = 0;
-    this.palette = new Array('#10b981', '#38bdf8', '#f59e0b', '#a855f7', '#ec4899', '#eab308');
-    this.blocks = new Array({ x: 85, y: 380, w: 150, h: 22, color: '#f59e0b' });
-    this.spawnMovingBlock();
+    this.gameEnded = false;
+    this.targetScore = (this.is2P || this.isBot) ? 250 : (140 + this.level * 30);
+    this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
+    const initRows = Math.min(6, 3 + Math.floor(this.level / 3));
+    for (let r = 0; r < initRows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (r % 2 === 1 && c === this.cols - 1) continue;
+        this.grid[r][c] = this.palette.at(Math.floor(Math.random() * this.palette.length));
+      }
+    }
+    this.shot = null;
+    this.curColor = this.pickAvailableColor();
+    this.nextColor = this.pickAvailableColor();
     this.updateHUD();
   },
-  spawnMovingBlock() {
-    const top = this.blocks.at(this.blocks.length - 1);
-    const fn = this.blocks.length;
-    const spd = 2.4 + Math.min(3.4, fn * 0.14 + this.level * 0.12);
-    const left = fn % 2 === 1;
-    const col = (this.is2P || this.isBot) ? (this.turn === 0 ? '#10b981' : '#f43f5e') : this.palette.at(fn % this.palette.length);
-    this.mover = { x: left ? 10 : (310 - top.w), y: top.y - 22, w: top.w, h: 22, vx: left ? spd : -spd, color: col };
-    if (fn > 8) this.targetCameraY = (fn - 8) * 22;
-  },
-  dropBlock(slot, fromRemote = false) {
-    if (window.isGamePaused || !this.mover) return;
-    if (this.isBot && !fromRemote && slot === 1) return;
-    if ((this.is2P || this.isBot) && slot !== this.turn) return;
-    if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
-
-    const top = this.blocks.at(this.blocks.length - 1), m = this.mover;
-    const ovL = Math.max(top.x, m.x), ovR = Math.min(top.x + top.w, m.x + m.w), ovW = ovR - ovL;
-    if (ovW <= 3) {
-      SFX.capture();
-      if (!this.is2P && !this.isBot) { Core.toast('💥 ব্লক পড়ে গেছে! রিস্টার্ট...'); this.scores.splice(0, 1, 0); this.setupTower(); }
-      else if (this.isOnline) {
-        Core.toast('💥 নতুন টাওয়ার শুরু...');
-        this.setupTower();
-        if (!fromRemote) this.api.syncMove({ type: 'reset' });
-      } else {
-        cancelAnimationFrame(this.raf);
-        return this.api.onWin(slot === 0 ? (this.isBot ? 'Bot AI' : '🔴 P2 Champion!') : (this.isBot ? 'You (Tower Master!)' : '🔵 P1 Champion!'));
+  pickAvailableColor() {
+    const present = new Set();
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (this.grid[r][c]) present.add(this.grid[r][c]);
       }
-      return;
     }
-    const diff = Math.abs(m.x - top.x);
-    const finalX = diff <= 5 ? top.x : ovL, finalW = diff <= 5 ? Math.min(165, top.w + 4) : ovW;
-    if (diff <= 5) { SFX.goal(); Core.spawnParticles(this.particles, finalX + finalW / 2, m.y + this.cameraY, '#fde047', 16); }
-    else SFX.click();
-    this.blocks.push({ x: finalX, y: m.y, w: finalW, h: 22, color: m.color });
-    this.scores.splice(slot, 1, this.scores.at(slot) + (diff <= 5 ? 25 : 10));
-    if (this.isOnline && !fromRemote) this.api.syncMove({ type: 'drop', slot, x: Number(m.x.toFixed(1)) });
+    const arr = Array.from(present);
+    return arr.length > 0 ? arr.at(Math.floor(Math.random() * arr.length)) : this.palette.at(0);
+  },
+  cellPos(r, c) {
+    const offset = (r % 2 === 1) ? this.rad : 0;
+    return { x: 24 + c * (this.rad * 2) + offset, y: 26 + r * (this.rad * 1.75) };
+  },
+  fireBubble(ang, fromRemote = false) {
+    if (this.shot || this.gameEnded) return;
+    SFX.move();
+    this.aimAng = ang;
+    this.shot = {
+      x: 160,
+      y: 382,
+      vx: Math.cos(ang) * 10.5,
+      vy: Math.sin(ang) * 10.5,
+      color: this.curColor,
+      owner: (this.is2P || this.isBot) ? this.turn : 0
+    };
+    this.curColor = this.nextColor;
+    this.nextColor = this.pickAvailableColor();
+    if (this.isOnline && !fromRemote) {
+      this.api.syncMove({ type: 'fire', ang: Number(ang.toFixed(3)) });
+    }
+  },
+  doBotShot() {
+    if (this.shot || window.isGamePaused || this.gameEnded) return;
+    let bestAng = -Math.PI / 2 + (Math.random() - 0.5) * 0.7;
+    for (let r = this.rows - 1; r >= 0; r--) {
+      for (let c = 0; c < this.cols; c++) {
+        if (this.grid[r][c] === this.curColor) {
+          const p = this.cellPos(r, c);
+          bestAng = Math.atan2(p.y - 382, p.x - 160) + (Math.random() - 0.5) * 0.08;
+          return this.fireBubble(Math.max(-2.8, Math.min(-0.34, bestAng)), false);
+        }
+      }
+    }
+    this.fireBubble(bestAng, false);
+  },
+  snapBubble(sx, sy, color, owner) {
+    let bestR = 0, bestC = 0, bestD = 9999;
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (r % 2 === 1 && c === this.cols - 1) continue;
+        if (this.grid[r][c] !== null) continue;
+        const p = this.cellPos(r, c);
+        const d = Math.hypot(sx - p.x, sy - p.y);
+        if (d < bestD) { bestD = d; bestR = r; bestC = c; }
+      }
+    }
+    this.grid[bestR][bestC] = color;
+    const matched = this.findCluster(bestR, bestC, color);
+    if (matched.length >= 3) {
+      SFX.coin();
+      matched.forEach((cell) => {
+        const p = this.cellPos(cell.r, cell.c);
+        Core.spawnParticles(this.particles, p.x, p.y, color, 8);
+        this.grid[cell.r][cell.c] = null;
+      });
+      const pts = matched.length * 15;
+      this.scores.splice(owner, 1, this.scores.at(owner) + pts);
+      Core.toast(`🫧 Popped ${matched.length} Bubbles! +${pts}`);
+    } else {
+      SFX.click();
+    }
 
-    if (!this.is2P && !this.isBot && (this.blocks.length - 1) >= this.targetFloors) {
+    const remCount = this.grid.flat().filter((x) => x !== null).length;
+    if (remCount === 0 || (!this.is2P && !this.isBot && this.scores.at(0) >= this.targetScore)) {
       SFX.win();
-      if (this.level < 12) { this.api.unlockLevel(this.level + 1); Core.toast(`🎉 Tower ${this.level} Complete!`); this.level++; this.setupTower(); }
-      else { cancelAnimationFrame(this.raf); return this.api.onWin('P1 (Skyscraper Architect!)'); }
-      return;
-    }
-    if (this.is2P || this.isBot) this.turn = 1 - this.turn;
-    this.spawnMovingBlock();
-    this.updateHUD();
-  },
-  onRemoteState(st) {
-    if (!st) return;
-    if (st.type === 'drop' && typeof st.x === 'number') {
-      if (this.mover) this.mover.x = st.x;
-      this.dropBlock(st.slot, true);
-    } else if (st.type === 'reset') {
-      this.setupTower();
-    } else if (st.type === 'sync' && this.mySlot === 1 && this.mover) {
-      if (Math.abs(this.mover.x - st.mx) > 12) {
-        this.mover.x = st.mx;
-        this.mover.vx = st.mvx;
+      if (!this.is2P && !this.isBot) {
+        if (this.level < 12) {
+          if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
+          Core.toast(`🎉 Bubble Stage ${this.level} Cleared!`);
+          this.level++;
+          return this.setupBoard();
+        }
+        this.gameEnded = true;
+        cancelAnimationFrame(this.raf);
+        return this.api.onWin('P1 (Bubble Royal Master - 12 Stages!)');
       }
     }
+
+    if ((this.is2P || this.isBot) && this.scores.at(owner) >= this.targetScore) {
+      this.gameEnded = true;
+      SFX.win();
+      cancelAnimationFrame(this.raf);
+      const winTxt = owner === 0
+        ? (this.isBot ? `🔵 আপনি জয়ী! (${this.scores.at(0)} pts)` : `🔵 P1 জয়ী! (${this.scores.at(0)} pts)`)
+        : (this.isBot ? `🤖 Smart Bot জয়ী! (${this.scores.at(1)} pts)` : `🔴 P2 জয়ী! (${this.scores.at(1)} pts)`);
+      if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
+      return this.api.onWin(winTxt);
+    }
+
+    if (this.grid.at(this.rows - 1).some((x) => x !== null)) {
+      SFX.capture();
+      Core.toast('⚠️ বাবল নিচে নেমে গেছে! বোর্ড রিসেট...');
+      return this.setupBoard();
+    }
+
+    if (this.is2P || this.isBot) {
+      this.turn = 1 - this.turn;
+      this.updateHUD();
+      if (this.isBot && this.turn === 1) setTimeout(() => this.doBotShot(), 650);
+    } else {
+      this.updateHUD();
+    }
+  },
+
+  findCluster(sr, sc, color) {
+    const visited = new Set();
+    const stack = new Array({ r: sr, c: sc });
+    const res = new Array();
+    while (stack.length > 0) {
+      const cur = stack.pop();
+      const key = `${cur.r},${cur.c}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      if (this.grid[cur.r][cur.c] !== color) continue;
+      res.push(cur);
+      const p1 = this.cellPos(cur.r, cur.c);
+      for (let nr = Math.max(0, cur.r - 1); nr <= Math.min(this.rows - 1, cur.r + 1); nr++) {
+        for (let nc = 0; nc < this.cols; nc++) {
+          if (nr % 2 === 1 && nc === this.cols - 1) continue;
+          const p2 = this.cellPos(nr, nc);
+          if (Math.hypot(p1.x - p2.x, p1.y - p2.y) <= this.rad * 2.3) {
+            stack.push({ r: nr, c: nc });
+          }
+        }
+      }
+    }
+    return res;
   },
   updateHUD() {
-    if (this.isOnline) {
-      const isMe = this.turn === this.mySlot;
-      const lbl = isMe ? (this.mySlot === 0 ? 'Your Turn (🔵 P1)' : 'Your Turn (🔴 P2)') : 'Opponent Turn...';
+    if (this.is2P) {
+      const lbl = this.turn === 0 ? '🔵 P1 Shot' : '🔴 P2 Shot';
       this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
-    } else if (this.is2P) {
-      this.api.setTurn(this.turn === 0 ? '🔵 P1 Turn' : '🔴 P2 Turn', this.turn === 0 ? '#059669' : '#2563eb');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)}/${this.targetScore} | 🔴 P2: ${this.scores.at(1)}/${this.targetScore}`);
     } else if (this.isBot) {
-      this.api.setTurn(this.turn === 0 ? 'Your Turn' : 'Bot Building...', this.turn === 0 ? '#059669' : '#d97706');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)} | Bot: ${this.scores.at(1)}`);
+      this.api.setTurn(this.turn === 0 ? 'Your Shot' : 'Bot Aiming...', this.turn === 0 ? '#059669' : '#d97706');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)}/${this.targetScore} | Bot: ${this.scores.at(1)}/${this.targetScore}`);
     } else {
-      this.api.setTurn(`Tower ${this.level}/12`, '#059669');
-      this.api.updateScore(this.scores.at(0), 0, `Floors: ${this.blocks.length - 1}/${this.targetFloors}`);
+      this.api.setTurn(`Stage ${this.level}/12`, '#059669');
+      this.api.updateScore(this.scores.at(0), 0, `Score: ${this.scores.at(0)}/${this.targetScore}`);
     }
   },
+  onRemoteState(st) {
+    if (!st || this.gameEnded) return;
+    if (st.type === 'win') {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      return this.api.onWin(st.winnerText);
+    }
+    if (st.type === 'fire') this.fireBubble(st.ang, true);
+  },
   loop() {
-    if (!this.canvas) return;
-    const now = performance.now();
-    if (!window.isGamePaused) {
-      this.cameraY += (this.targetCameraY - this.cameraY) * 0.12;
-      if (this.mover) {
-        this.mover.x += this.mover.vx;
-        if (this.mover.x < 10) { this.mover.x = 10; this.mover.vx = Math.abs(this.mover.vx); }
-        if (this.mover.x + this.mover.w > 310) { this.mover.x = 310 - this.mover.w; this.mover.vx = -Math.abs(this.mover.vx); }
+    if (!this.canvas || this.gameEnded) return;
+    if (!window.isGamePaused && this.shot) {
+      this.shot.x += this.shot.vx;
+      this.shot.y += this.shot.vy;
+      if (this.shot.x <= 18) { this.shot.x = 18; this.shot.vx = Math.abs(this.shot.vx); SFX.click(); }
+      if (this.shot.x >= 302) { this.shot.x = 302; this.shot.vx = -Math.abs(this.shot.vx); SFX.click(); }
 
-        if (this.isBot && this.turn === 1) {
-          const top = this.blocks.at(this.blocks.length - 1);
-          if (Math.abs(this.mover.x - top.x) <= 6) this.dropBlock(1, true);
-        } else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) {
-          const top = this.blocks.at(this.blocks.length - 1);
-          if (Math.abs(this.mover.x - top.x) <= 6) this.dropBlock(this.mySlot, false);
-        }
-
-        if (this.isOnline && this.mySlot === 0 && now - this.lastSync > 80) {
-          this.lastSync = now;
-          this.api.syncMove({ type: 'sync', mx: Number(this.mover.x.toFixed(1)), mvx: this.mover.vx });
+      let hit = this.shot.y <= 26;
+      if (!hit) {
+        for (let r = 0; r < this.rows && !hit; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            if (!this.grid[r][c]) continue;
+            const p = this.cellPos(r, c);
+            if (Math.hypot(this.shot.x - p.x, this.shot.y - p.y) <= this.rad * 1.82) {
+              hit = true;
+              break;
+            }
+          }
         }
       }
+      if (hit) {
+        const s = this.shot;
+        this.shot = null;
+        this.snapBubble(s.x, s.y, s.color, s.owner);
+      }
     }
+
     const ctx = this.ctx;
     ctx.fillStyle = '#04130f'; ctx.fillRect(0, 0, 320, 420);
-    ctx.save(); ctx.translate(0, this.cameraY);
-    this.blocks.forEach((b) => { ctx.fillStyle = b.color; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, 20, 5); ctx.fill(); });
-    if (this.mover) { ctx.fillStyle = this.mover.color; ctx.beginPath(); ctx.roundRect(this.mover.x, this.mover.y, this.mover.w, 20, 5); ctx.fill(); }
-    ctx.restore();
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5; ctx.strokeRect(6, 6, 308, 408);
+
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)'; ctx.setLineDash(new Array(6, 6));
+    ctx.beginPath(); ctx.moveTo(10, 342); ctx.lineTo(310, 342); ctx.stroke();
+    ctx.setLineDash(new Array());
+
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const col = this.grid[r][c];
+        if (!col) continue;
+        const p = this.cellPos(r, c);
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, this.rad - 1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(p.x - 4, p.y - 4, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    if (!this.shot) {
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)'; ctx.lineWidth = 2; ctx.setLineDash(new Array(6, 6));
+      ctx.beginPath(); ctx.moveTo(160, 382); ctx.lineTo(160 + Math.cos(this.aimAng) * 145, 382 + Math.sin(this.aimAng) * 145); ctx.stroke();
+      ctx.setLineDash(new Array());
+    }
+
+    if (this.shot) {
+      ctx.fillStyle = this.shot.color; ctx.beginPath(); ctx.arc(this.shot.x, this.shot.y, this.rad - 1, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = this.curColor; ctx.beginPath(); ctx.arc(160, 382, this.rad + 1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5; ctx.stroke();
+
+    ctx.fillStyle = this.nextColor; ctx.beginPath(); ctx.arc(215, 390, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+
     Core.updateAndDrawParticles(ctx, this.particles);
-    this.raf = requestAnimationFrame(() => this.loop());
+    if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
+
