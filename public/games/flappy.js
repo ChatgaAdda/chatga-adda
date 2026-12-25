@@ -8,8 +8,13 @@ window.GameModules.flappy = {
     this.mySlot = api.mySlot || 0;
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
+    this.gameEnded = false;
     this.lastSync = 0;
     this.lastP2Send = 0;
+
+    if (api && api.unlockLevel) {
+      for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
+    }
 
     if (api.mode === 'offline_p2') {
       api.controls.innerHTML = '';
@@ -64,7 +69,10 @@ window.GameModules.flappy = {
   setupCourt() {
     this.groundY = this.canvas ? this.canvas.height - 48 : 342;
     this.playerFloorY = this.groundY - 17;
+    this.gameEnded = false;
     this.targetPts = this.is2P ? 7 : (4 + Math.floor(this.level / 2));
+    this.botMissBias = 0;
+    this.botSkipJump = false;
     this.players = new Array(
       { x: 85, y: this.playerFloorY, vy: 0, r: 22, color: '#38bdf8' },
       { x: 255, y: this.playerFloorY, vy: 0, r: 22, color: '#f43f5e' }
@@ -73,11 +81,15 @@ window.GameModules.flappy = {
     this.updateHUD();
   },
   resetBall(server) {
-    this.ball = { x: server === 0 ? 85 : 255, y: 120, vx: server === 0 ? 1.8 : -1.8, vy: -1, r: 16, rot: 0 };
+    this.ball = { x: server === 0 ? 85 : 255, y: 120, vx: server === 0 ? 1.9 : -1.9, vy: -1, r: 16, rot: 0 };
     if (this.netBall) { this.netBall.x = this.ball.x; this.netBall.y = this.ball.y; }
+    // Give bot occasional natural human-like misjudgment so player can score
+    const shouldMiss = Math.random() < Math.max(0.28, 0.52 - this.level * 0.018);
+    this.botMissBias = shouldMiss ? ((Math.random() < 0.5 ? -1 : 1) * (28 + Math.random() * 20)) : ((Math.random() - 0.5) * 14);
+    this.botSkipJump = shouldMiss && Math.random() < 0.45;
   },
   jump(slot, fromRemote = false) {
-    if (window.isGamePaused) return;
+    if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const p = this.players.at(slot);
     if (p && p.y >= this.playerFloorY - 5) {
@@ -88,15 +100,20 @@ window.GameModules.flappy = {
   },
   updateHUD() {
     if (this.is2P) {
-      this.api.setTurn(this.isOnline ? (this.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : 'Beach Ball 1v1', '#0284c7');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+      this.api.setTurn(this.isOnline ? (this.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : 'Beach Ball 1v1 • First to 7', '#0284c7');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)}/7 | 🔴 P2: ${this.scores.at(1)}/7`);
     } else {
       this.api.setTurn(`Beach ${this.level}/12`, '#0284c7');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)}/${this.targetPts} | Bot: ${this.scores.at(1)}`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)}/${this.targetPts} | Bot: ${this.scores.at(1)}/${this.targetPts}`);
     }
   },
   onRemoteState(st) {
-    if (!st) return;
+    if (!st || this.gameEnded) return;
+    if (st.type === 'win') {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      return this.api.onWin(st.winnerText);
+    }
     if (st.type === 'jump' && this.mySlot === 0) {
       this.players.at(st.slot).x = st.x;
       this.jump(st.slot, true);
@@ -124,7 +141,7 @@ window.GameModules.flappy = {
     }
   },
   loop() {
-    if (!this.canvas) return;
+    if (!this.canvas || this.gameEnded) return;
     const ch = this.canvas.height;
     const gY = this.groundY;
     const netTop = gY - 96;
@@ -153,12 +170,13 @@ window.GameModules.flappy = {
         const botSlot = !this.is2P ? 1 : this.mySlot;
         const bot = this.players.at(botSlot);
         const inBotSide = botSlot === 1 ? (this.ball.x > 165) : (this.ball.x < 175);
-        const tx = inBotSide ? this.ball.x : (botSlot === 1 ? 255 : 85);
+        const tx = inBotSide ? (this.ball.x + this.botMissBias) : (botSlot === 1 ? 255 : 85);
         const minB = botSlot === 1 ? 194 : 24;
         const maxB = botSlot === 1 ? 316 : 146;
-        bot.x += Math.sign(tx - bot.x) * Math.min(3.6 + this.level * 0.16, Math.abs(tx - bot.x));
+        const botSpd = Math.min(4.6, 3.0 + this.level * 0.12);
+        bot.x += Math.sign(tx - bot.x) * Math.min(botSpd, Math.abs(tx - bot.x));
         bot.x = Math.max(minB, Math.min(maxB, bot.x));
-        if (inBotSide && this.ball.y > gY - 145 && this.ball.vy > 0 && Math.abs(this.ball.x - bot.x) < 38) {
+        if (!this.botSkipJump && inBotSide && this.ball.y > gY - 140 && this.ball.vy > 0 && Math.abs(this.ball.x - bot.x) < 34) {
           this.jump(botSlot, !this.isOnline);
         }
       }
@@ -186,6 +204,11 @@ window.GameModules.flappy = {
             b.vy = Math.min(-6.8, ny * 8.2);
             SFX.coin();
             Core.spawnParticles(this.particles, b.x, b.y, '#fde047', 10);
+            if (idx === 0) {
+              const shouldMiss = Math.random() < Math.max(0.28, 0.52 - this.level * 0.018);
+              this.botMissBias = shouldMiss ? ((Math.random() < 0.5 ? -1 : 1) * (28 + Math.random() * 20)) : ((Math.random() - 0.5) * 14);
+              this.botSkipJump = shouldMiss && Math.random() < 0.45;
+            }
           }
         });
         if (b.y > gY) {
@@ -194,14 +217,24 @@ window.GameModules.flappy = {
           this.scores.splice(winner, 1, this.scores.at(winner) + 1);
           Core.spawnParticles(this.particles, b.x, gY - 5, '#38bdf8', 22);
           this.updateHUD();
-          if (!this.isOnline && this.scores.at(winner) >= this.targetPts) {
+          if (this.scores.at(winner) >= this.targetPts) {
             if (!this.is2P && winner === 0 && this.level < 12) {
-              this.api.unlockLevel(this.level + 1); Core.toast(`🎉 Beach ${this.level} Cleared!`); this.level++; this.scores = new Array(0, 0); this.setupCourt();
+              if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
+              Core.toast(`🎉 Beach ${this.level} Cleared!`);
+              this.level++;
+              this.scores = new Array(0, 0);
+              this.setupCourt();
             } else if (!this.is2P && winner === 1) {
-              Core.toast('🤖 বট জিতেছে! আবার চেষ্টা করুন'); this.scores = new Array(0, 0); this.setupCourt();
+              Core.toast('🤖 বট জিতেছে! আবার চেষ্টা করুন');
+              this.scores = new Array(0, 0);
+              this.setupCourt();
             } else {
+              this.gameEnded = true;
+              SFX.win();
               cancelAnimationFrame(this.raf);
-              return this.api.onWin(winner === 0 ? (this.is2P ? '🔵 P1 (Beach Champion!)' : 'P1 (Beach King - 12 Levels!)') : '🔴 P2 (Beach Champion!)');
+              const winTxt = winner === 0 ? (this.is2P ? '🔵 P1 (Beach Champion!)' : 'P1 (Beach King - 12 Levels!)') : '🔴 P2 (Beach Champion!)';
+              if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
+              return this.api.onWin(winTxt);
             }
           } else this.resetBall(winner);
         }
@@ -239,7 +272,7 @@ window.GameModules.flappy = {
     ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, this.ball.r, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
     Core.updateAndDrawParticles(ctx, this.particles);
-    this.raf = requestAnimationFrame(() => this.loop());
+    if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
   destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
