@@ -83,7 +83,7 @@ const GAMES_LIST = new Array(
   { id: 'moneygrabber', name: 'Gold Miner 1v1', sub: '12 Mines & Bot Claw', icon: '💰', badge: 'NEW • 12 Lvl', maxLvl: 12 },
   { id: 'fruitduel', name: 'Fruit Duel 1v1', sub: '10 Arenas & Split Slice', icon: '⚔️', badge: 'NEW • 1v1', maxLvl: 10 },
   { id: 'pool', name: '8-Ball Pool Pro', sub: '12 Tables & 1v1 Cue', icon: '🎱', badge: 'NEW • 12 Lvl', maxLvl: 12 },
-  { id: 'blockfit', name: 'Falling Wall Fit', sub: 'Rotate & Fit Walls 1v1', icon: '🧱', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'blockfit', name: 'Falling Wall Fit', sub: 'Block Puzzle & 1v1 Wall Race', icon: '🧩', badge: '12 Stages', maxLvl: 12 },
   { id: 'basketball', name: 'Hoop Battle 1v1', sub: '12 Courts & 1v1 Shot', icon: '🏀', badge: 'NEW • 12 Lvl', maxLvl: 12 },
   { id: 'archery', name: 'Archery Target Pro', sub: '12 Wind Ranges & 1v1', icon: '🏹', badge: 'NEW • 12 Lvl', maxLvl: 12 },
   { id: 'darts', name: '301 Darts Pro', sub: '12 Stages & 301 Duel', icon: '🎯', badge: 'NEW • 12 Lvl', maxLvl: 12 },
