@@ -128,9 +128,19 @@ window.GameModules.bowling = {
   },
   doBotToss() {
     if (this.bag.flying || window.isGamePaused || this.gameEnded) return;
-    const err = this.api.mode === 'bot_hard' ? 8 : 22;
-    const tx = this.board.holeX + (Math.random() - 0.5) * err;
-    const ty = this.board.holeY + (Math.random() - 0.5) * err;
+    const roll = Math.random();
+    let tx = this.board.holeX;
+    let ty = this.board.holeY;
+    if (roll < 0.22) {
+      tx += (Math.random() - 0.5) * 14;
+      ty += (Math.random() - 0.5) * 14;
+    } else if (roll < 0.72) {
+      tx += (Math.random() - 0.5) * 78;
+      ty = this.board.y + 15 + (Math.random() - 0.5) * 65;
+    } else {
+      tx += (Math.random() < 0.5 ? -1 : 1) * (72 + Math.random() * 28);
+      ty += (Math.random() - 0.5) * 50;
+    }
     const frames = 24;
     const vx = (tx - 165) / frames - 0.5 * this.wind * frames;
     const vy = ((ty - 368) / frames) - 0.5 * 0.18 * frames;
