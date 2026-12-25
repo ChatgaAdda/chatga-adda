@@ -388,7 +388,7 @@ if (bot) {
     { id: 'ludo', name: 'Ludo Star Royal' }, { id: 'snake', name: 'Classic Snake' },
     { id: 'hockey', name: 'Neon Air Hockey' }, { id: 'carrom', name: 'Chicken Jump' },
     { id: 'tank', name: 'Tank Battle' }, { id: 'pong', name: 'Ping Pong Battle' },
-    { id: 'penalty', name: 'Pac-Maze Gold Rush' }, { id: 'dots', name: 'Chattogram Hill Run' },
+    { id: 'penalty', name: 'Gem Hunter Maze' }, { id: 'dots', name: 'Chattogram Hill Run' },
     { id: 'tictactoe', name: 'Tic-Tac-Toe Neon' }, { id: 'sumo', name: 'Archer Duel 3D' },
     { id: 'bounce', name: 'Bounce World' }, { id: 'spaceimpact', name: 'Space Impact Pro' },
     { id: 'brick', name: 'Brick Breaker DX' }, { id: 'knife', name: 'Knife Hit 2P' },
