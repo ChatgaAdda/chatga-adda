@@ -10,14 +10,21 @@ window.GameModules.dotboxes = {
     this.turn = 0;
     this.scores = new Array(0, 0);
     this.locked = false;
+    this.botTimer = null;
 
-    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:13px; font-weight:800;">🔲 দুটি ডটের মাঝের লাইনে ট্যাপ করে ঘর (Box) দখল করুন! ঘর বানালে বোনাস চাল পাবেন।</div>';
+    if (api && api.unlockLevel) {
+      for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
+    }
+
+    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800; padding-bottom:24px;">🔲 দুটি ডটের মাঝের লাইনে ট্যাপ করে ঘর (Box) দখল করুন! ঘর বানালে বোনাস চাল পাবেন।</div>';
     this.setupBoard();
   },
   setupBoard() {
+    clearTimeout(this.botTimer);
     this.turn = 0;
     this.scores = new Array(0, 0);
     this.locked = false;
+    this.lastLine = '';
     this.gridSize = (!this.is2P && !this.isBot && this.level <= 3) ? 4 : 5;
     this.hLines = Array.from({ length: this.gridSize + 1 }, () => Array(this.gridSize).fill(0));
     this.vLines = Array.from({ length: this.gridSize }, () => Array(this.gridSize + 1).fill(0));
@@ -28,9 +35,7 @@ window.GameModules.dotboxes = {
       for (let i = 0; i < preMoves; i++) {
         const r = (i * 2) % this.gridSize;
         const c = (i + 1) % this.gridSize;
-        if (this.hLines[r][c] === 0) {
-          this.hLines[r][c] = (i % 2) + 1;
-        }
+        if (this.hLines[r][c] === 0) this.hLines[r][c] = (i % 2) + 1;
       }
     }
 
@@ -50,6 +55,7 @@ window.GameModules.dotboxes = {
       this.vLines[r][c] = this.turn + 1;
     }
 
+    this.lastLine = `${type}_${r}_${c}`;
     SFX.move();
     let captured = 0;
     const ownerVal = this.turn + 1;
@@ -72,6 +78,7 @@ window.GameModules.dotboxes = {
     if (captured > 0) {
       SFX.coin();
       this.scores.splice(this.turn, 1, this.scores.at(this.turn) + captured);
+      if (this.turn === 0) Core.toast(`🎁 ঘর দখল (+${captured})! বোনাস চাল পেয়েছেন!`);
     } else {
       this.turn = 1 - this.turn;
     }
@@ -82,7 +89,6 @@ window.GameModules.dotboxes = {
 
     this.render();
     this.updateHUD();
-
     const totalBoxes = this.gridSize * this.gridSize;
     if (this.scores.at(0) + this.scores.at(1) >= totalBoxes) {
       this.locked = true;
@@ -92,7 +98,7 @@ window.GameModules.dotboxes = {
       if (!this.is2P && !this.isBot) {
         if (p1Won) {
           if (this.level < 12) {
-            this.api.unlockLevel(this.level + 1);
+            if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
             Core.toast(`🎉 Grid ${this.level} Cleared!`);
             this.level++;
             setTimeout(() => this.setupBoard(), 950);
@@ -106,23 +112,23 @@ window.GameModules.dotboxes = {
         return;
       }
 
-      if (this.isOnline) {
-        Core.toast(p1Won ? '🔵 P1 Round Won! নতুন বোর্ড...' : '🔴 P2 Round Won! নতুন বোর্ড...');
-        setTimeout(() => this.setupBoard(), 1100);
-        return;
-      }
-
       const winTxt = p1Won
-        ? (this.isBot ? 'You (Boxes Master!)' : '🔵 P1 (Boxes Master!)')
-        : (this.isBot ? 'Bot AI' : '🔴 P2 (Boxes Master!)');
+        ? (this.isBot ? `🔵 আপনি জয়ী! (${this.scores.at(0)} vs ${this.scores.at(1)})` : `🔵 P1 জয়ী! (${this.scores.at(0)} vs ${this.scores.at(1)})`)
+        : (this.isBot ? `🤖 Smart Bot জয়ী! (${this.scores.at(1)} vs ${this.scores.at(0)})` : `🔴 P2 জয়ী! (${this.scores.at(1)} vs ${this.scores.at(0)})`);
+
+      if (this.isOnline) {
+        this.api.syncMove({ type: 'win', winnerText: winTxt });
+      }
       setTimeout(() => this.api.onWin(winTxt), 750);
       return;
     }
 
     if (!this.is2P && this.turn === 1) {
-      setTimeout(() => this.doBotMove(), 500);
+      clearTimeout(this.botTimer);
+      this.botTimer = setTimeout(() => this.doBotMove(), 480);
     } else if (this.isOnline && window.onlineAutoBot && this.turn === this.mySlot) {
-      setTimeout(() => this.doBotMove(), 500);
+      clearTimeout(this.botTimer);
+      this.botTimer = setTimeout(() => this.doBotMove(), 500);
     }
   },
   countBoxSides(r, c) {
@@ -135,6 +141,7 @@ window.GameModules.dotboxes = {
   },
   doBotMove() {
     if (window.isGamePaused || this.locked) return;
+    if (this.isBot && this.turn !== 1) return;
     const moves = new Array();
 
     for (let r = 0; r <= this.gridSize; r++) {
@@ -149,18 +156,16 @@ window.GameModules.dotboxes = {
     }
     if (moves.length === 0) return;
 
-    // 1. Look for any move that completes a box (3 sides already drawn)
     for (const mv of moves) {
       if (mv.type === 'h') {
-        if (mv.r > 0 && this.countBoxSides(mv.r - 1, mv.c) === 3) return this.selectLine('h', mv.r, mv.c, false);
-        if (mv.r < this.gridSize && this.countBoxSides(mv.r, mv.c) === 3) return this.selectLine('h', mv.r, mv.c, false);
+        if (mv.r > 0 && this.countBoxSides(mv.r - 1, mv.c) === 3) return this.selectLine('h', mv.r, mv.c, true);
+        if (mv.r < this.gridSize && this.countBoxSides(mv.r, mv.c) === 3) return this.selectLine('h', mv.r, mv.c, true);
       } else {
-        if (mv.c > 0 && this.countBoxSides(mv.r, mv.c - 1) === 3) return this.selectLine('v', mv.r, mv.c, false);
-        if (mv.c < this.gridSize && this.countBoxSides(mv.r, mv.c) === 3) return this.selectLine('v', mv.r, mv.c, false);
+        if (mv.c > 0 && this.countBoxSides(mv.r, mv.c - 1) === 3) return this.selectLine('v', mv.r, mv.c, true);
+        if (mv.c < this.gridSize && this.countBoxSides(mv.r, mv.c) === 3) return this.selectLine('v', mv.r, mv.c, true);
       }
     }
 
-    // 2. Avoid giving opponent a 3-sided box (unless on easy mode)
     const safeMoves = moves.filter((mv) => {
       if (mv.type === 'h') {
         const top3 = mv.r > 0 && this.countBoxSides(mv.r - 1, mv.c) === 2;
@@ -175,10 +180,14 @@ window.GameModules.dotboxes = {
 
     const pool = (this.api.mode !== 'bot_easy' && safeMoves.length > 0) ? safeMoves : moves;
     const pick = pool.at(Math.floor(Math.random() * pool.length));
-    this.selectLine(pick.type, pick.r, pick.c, false);
+    this.selectLine(pick.type, pick.r, pick.c, true);
   },
   onRemoteState(st) {
-    if (!st) return;
+    if (!st || this.locked) return;
+    if (st.type === 'win') {
+      this.locked = true;
+      return this.api.onWin(st.winnerText);
+    }
     if ((st.type === 'h' || st.type === 'v') && typeof st.r === 'number' && typeof st.c === 'number') {
       this.selectLine(st.type, st.r, st.c, true);
     }
@@ -191,7 +200,7 @@ window.GameModules.dotboxes = {
       this.api.setTurn(lbl, this.turn === 0 ? '#059669' : '#2563eb');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
     } else if (this.isBot) {
-      this.api.setTurn(this.turn === 0 ? 'Your Turn (🔵)' : 'Bot Thinking... (🔴)', this.turn === 0 ? '#059669' : '#d97706');
+      this.api.setTurn(this.turn === 0 ? 'Your Turn (🔵)' : 'Bot Moving... (🔴)', this.turn === 0 ? '#059669' : '#d97706');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)} | Bot: ${this.scores.at(1)}`);
     } else {
       this.api.setTurn(`Grid ${this.level}/12`, '#059669');
@@ -219,12 +228,16 @@ window.GameModules.dotboxes = {
           html += `<div style="width:${dotPx}px; height:${dotPx}px; border-radius:50%; background:#fde047; box-shadow:0 0 6px rgba(253,224,71,0.6);"></div>`;
         } else if (isDotRow && !isDotCol) {
           const val = this.hLines[rIdx][cIdx];
+          const isLast = this.lastLine === `h_${rIdx}_${cIdx}`;
           const bg = val === 1 ? '#10b981' : (val === 2 ? '#f43f5e' : 'rgba(255,255,255,0.12)');
-          html += `<div onclick="GameModules.dotboxes.selectLine('h',${rIdx},${cIdx})" style="width:${cellPx}px; height:10px; border-radius:5px; background:${bg}; cursor:pointer;"></div>`;
+          const bdr = isLast ? '1.5px solid #fde047' : 'none';
+          html += `<div onclick="GameModules.dotboxes.selectLine('h',${rIdx},${cIdx})" style="width:${cellPx}px; height:10px; border-radius:5px; background:${bg}; border:${bdr}; cursor:pointer;"></div>`;
         } else if (!isDotRow && isDotCol) {
           const val = this.vLines[rIdx][cIdx];
-          const bg = val === 1 ? '#10b981' : (val === 2 ? '#f43f5e' : 'rgba(255,255,255,0.12)');
-          html += `<div onclick="GameModules.dotboxes.selectLine('v',${rIdx},${cIdx})" style="width:10px; height:${cellPx}px; border-radius:5px; background:${bg}; cursor:pointer;"></div>`;
+          const isLast = this.lastLine === `v_${rIdx}_${cIdx}`;
+          const vBg = val === 1 ? '#10b981' : (val === 2 ? '#f43f5e' : 'rgba(255,255,255,0.12)');
+          const vBdr = isLast ? '1.5px solid #fde047' : 'none';
+          html += `<div onclick="GameModules.dotboxes.selectLine('v',${rIdx},${cIdx})" style="width:10px; height:${cellPx}px; border-radius:5px; background:${vBg}; border:${vBdr}; cursor:pointer;"></div>`;
         } else {
           const owner = this.boxes[rIdx][cIdx];
           const bg = owner === 1 ? 'rgba(16,185,129,0.35)' : (owner === 2 ? 'rgba(244,63,94,0.35)' : 'transparent');
@@ -239,6 +252,7 @@ window.GameModules.dotboxes = {
     this.api.stage.innerHTML = html;
   },
   destroy() {
+    clearTimeout(this.botTimer);
     this.locked = true;
   }
 };
