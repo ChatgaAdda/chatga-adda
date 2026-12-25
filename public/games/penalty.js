@@ -11,43 +11,73 @@ window.GameModules.penalty = {
     this.scores = new Array(0, 0);
     this.gameEnded = false;
     this.lastSync = 0;
+    this.holdTimers = new Array(null, null);
 
     if (api && api.unlockLevel) {
       for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
     }
 
-    api.stage.innerHTML = `<canvas id="pmCanvas" width="330" height="330" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2.5px solid #f59e0b; touch-action:none;"></canvas>`;
-    const mySlot = this.isOnline ? this.mySlot : 0;
-    api.controls.innerHTML =
-      '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; max-width:250px; margin:0 auto; padding-bottom:24px;">' +
+    api.stage.innerHTML = `<canvas id="pmCanvas" width="330" height="330" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2.5px solid #38bdf8; touch-action:none;"></canvas>`;
+
+    const makePad = (slot, color) =>
+      `<div style="display:grid; grid-template-columns:repeat(3, 44px); gap:5px; justify-content:center;">` +
         '<div></div>' +
-        `<button class="pad-btn" style="height:48px; font-size:20px;" onpointerdown="GameModules.penalty.setDir(${mySlot},0,-1)">▲</button>` +
+        `<button class="pad-btn" style="height:42px; font-size:17px; border-color:${color};" onpointerdown="GameModules.penalty.startHold(${slot},0,-1)" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">▲</button>` +
         '<div></div>' +
-        `<button class="pad-btn" style="height:48px; font-size:20px;" onpointerdown="GameModules.penalty.setDir(${mySlot},-1,0)">◀</button>` +
-        `<button class="pad-btn" style="height:48px; font-size:20px;" onpointerdown="GameModules.penalty.setDir(${mySlot},0,1)">▼</button>` +
-        `<button class="pad-btn" style="height:48px; font-size:20px;" onpointerdown="GameModules.penalty.setDir(${mySlot},1,0)">▶</button>` +
+        `<button class="pad-btn" style="height:42px; font-size:17px; border-color:${color};" onpointerdown="GameModules.penalty.startHold(${slot},-1,0)" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">◀</button>` +
+        `<button class="pad-btn" style="height:42px; font-size:17px; border-color:${color};" onpointerdown="GameModules.penalty.startHold(${slot},0,1)" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">▼</button>` +
+        `<button class="pad-btn" style="height:42px; font-size:17px; border-color:${color};" onpointerdown="GameModules.penalty.startHold(${slot},1,0)" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">▶</button>` +
       '</div>';
+
+    if (api.mode === 'offline_p2') {
+      api.controls.innerHTML =
+        '<div style="display:flex; justify-content:space-around; align-items:center; gap:8px; padding-bottom:24px;">' +
+          `<div><div style="text-align:center; font-size:10px; font-weight:900; color:#38bdf8; margin-bottom:2px;">🥷 P1</div>${makePad(0, '#38bdf8')}</div>` +
+          '<div style="width:2px; height:84px; background:#f59e0b;"></div>' +
+          `<div><div style="text-align:center; font-size:10px; font-weight:900; color:#f43f5e; margin-bottom:2px;">🦸 P2</div>${makePad(1, '#f43f5e')}</div>` +
+        '</div>';
+    } else {
+      const mySlot = this.isOnline ? this.mySlot : 0;
+      api.controls.innerHTML = `<div style="padding-bottom:24px;">${makePad(mySlot, '#38bdf8')}</div>`;
+    }
 
     this.canvas = document.getElementById('pmCanvas');
     this.ctx = this.canvas.getContext('2d');
     this.particles = new Array();
 
     let sx = 0, sy = 0;
+    const swipeSlot = this.isOnline ? this.mySlot : 0;
     this.canvas.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
     this.canvas.addEventListener('pointerup', (e) => {
       const dx = e.clientX - sx, dy = e.clientY - sy;
-      if (Math.hypot(dx, dy) < 16) return;
-      if (Math.abs(dx) > Math.abs(dy)) this.setDir(mySlot, dx > 0 ? 1 : -1, 0);
-      else this.setDir(mySlot, 0, dy > 0 ? 1 : -1);
+      if (Math.hypot(dx, dy) < 15) return;
+      if (Math.abs(dx) > Math.abs(dy)) this.stepPlayer(swipeSlot, dx > 0 ? 1 : -1, 0, false);
+      else this.stepPlayer(swipeSlot, 0, dy > 0 ? 1 : -1, false);
     });
 
     this.setupMaze();
     this.raf = requestAnimationFrame(() => this.loop());
   },
+  startHold(slot, dx, dy) {
+    this.stopHold(slot);
+    this.stepPlayer(slot, dx, dy, false);
+    this.holdTimers[slot] = setInterval(() => {
+      if (!window.isGamePaused && !this.gameEnded) {
+        this.stepPlayer(slot, dx, dy, false);
+      }
+    }, 145);
+  },
+  stopHold(slot) {
+    if (this.holdTimers[slot]) {
+      clearInterval(this.holdTimers[slot]);
+      this.holdTimers[slot] = null;
+    }
+  },
   setupMaze() {
     this.gameEnded = false;
     this.tick = 0;
-    this.powerTimer = 0;
+    this.freezeTimer = 0;
+    this.bonusGem = { active: false, r: 7, c: 7, timer: 120 };
     const baseMap = new Array(
       '###############',
       '#P..o.....o..E#',
@@ -82,40 +112,75 @@ window.GameModules.penalty = {
     }
 
     this.runners = new Array(
-      { r: 1, c: 1, dr: 0, dc: 1, nextDr: 0, nextDc: 1, color: '#fde047', alive: true },
-      { r: 1, c: 13, dr: 0, dc: -1, nextDr: 0, nextDc: -1, color: '#38bdf8', alive: true }
+      { r: 1, c: 1, icon: '🥷', color: '#38bdf8' },
+      { r: 1, c: 13, icon: '🦸', color: '#f43f5e' }
     );
     this.ghosts = new Array(
-      { r: 7, c: 7, dr: -1, dc: 0, color: '#ef4444' },
-      { r: 7, c: 6, dr: 0, dc: -1, color: '#ec4899' }
+      { r: 7, c: 7, dr: -1, dc: 0 },
+      { r: 7, c: 6, dr: 0, dc: -1 }
     );
-    if (this.level >= 4) this.ghosts.push({ r: 7, c: 8, dr: 0, dc: 1, color: '#a855f7' });
+    if (this.level >= 4) this.ghosts.push({ r: 7, c: 8, dr: 0, dc: 1 });
     this.updateHUD();
-  },
-  setDir(slot, dx, dy, fromRemote = false) {
-    if (window.isGamePaused || this.gameEnded) return;
-    if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
-    const rn = this.runners.at(slot);
-    if (!rn) return;
-    rn.nextDc = dx;
-    rn.nextDr = dy;
-    if (this.isOnline && !fromRemote) {
-      this.api.syncMove({ type: 'dir', slot, dx, dy });
-    }
   },
   canStep(r, c) {
     return r >= 0 && r < this.rows && c >= 0 && c < this.cols && !this.walls[r][c];
   },
+  stepPlayer(slot, dx, dy, fromRemote = false) {
+    if (window.isGamePaused || this.gameEnded) return;
+    if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
+    const rn = this.runners.at(slot);
+    if (!rn) return;
+
+    const nr = rn.r + dy;
+    const nc = rn.c + dx;
+    if (!this.canStep(nr, nc)) return;
+
+    rn.r = nr;
+    rn.c = nc;
+
+    if (this.isOnline && !fromRemote) {
+      this.api.syncMove({ type: 'step', slot, r: rn.r, c: rn.c });
+    }
+
+    const dVal = this.dots[rn.r][rn.c];
+    if (dVal > 0) {
+      this.dots[rn.r][rn.c] = 0;
+      this.totalDots--;
+      if (dVal === 2) {
+        this.freezeTimer = 35;
+        SFX.goal();
+        this.scores.splice(slot, 1, this.scores.at(slot) + 30);
+        Core.spawnParticles(this.particles, rn.c * 22 + 11, rn.r * 22 + 11, '#38bdf8', 16);
+        if (slot === 0) Core.toast('❄️ FREEZE CRYSTAL! দানব জমে গেছে (+30)!');
+      } else {
+        SFX.coin();
+        this.scores.splice(slot, 1, this.scores.at(slot) + 10);
+      }
+      this.updateHUD();
+    }
+
+    if (this.bonusGem.active && rn.r === this.bonusGem.r && rn.c === this.bonusGem.c) {
+      this.bonusGem.active = false;
+      this.bonusGem.timer = 180;
+      SFX.goal();
+      this.scores.splice(slot, 1, this.scores.at(slot) + 50);
+      Core.spawnParticles(this.particles, rn.c * 22 + 11, rn.r * 22 + 11, '#fde047', 22);
+      if (slot === 0) Core.toast('💎 রাজকীয় হীরা সংগ্রহ! +50 Bonus!');
+      this.updateHUD();
+    }
+
+    this.checkMazeCompletion();
+  },
   updateHUD() {
     if (this.isOnline) {
-      this.api.setTurn(this.mySlot === 0 ? '🟡 You vs 🔵 Rival' : '🔵 You vs 🟡 Rival', '#d97706');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🟡 P1: ${this.scores.at(0)} | 🔵 P2: ${this.scores.at(1)}`);
+      this.api.setTurn(this.mySlot === 0 ? '🥷 You vs 🦸 Rival' : '🦸 You vs 🥷 Rival', '#0284c7');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🥷 P1: ${this.scores.at(0)} | 🦸 P2: ${this.scores.at(1)}`);
     } else if (this.is2P || this.isBot) {
-      this.api.setTurn('Pac-Maze Gold Rush', '#d97706');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🟡 You: ${this.scores.at(0)} | 🔵 ${this.isBot ? 'Bot' : 'P2'}: ${this.scores.at(1)}`);
+      this.api.setTurn('Gem Hunter Maze', '#0284c7');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🥷 You: ${this.scores.at(0)} | 🦸 ${this.isBot ? 'Bot' : 'P2'}: ${this.scores.at(1)}`);
     } else {
-      this.api.setTurn(`Maze ${this.level}/12`, '#d97706');
-      this.api.updateScore(this.scores.at(0), 0, `Gold Left: ${this.totalDots} • Score: ${this.scores.at(0)}`);
+      this.api.setTurn(`Maze ${this.level}/12`, '#0284c7');
+      this.api.updateScore(this.scores.at(0), 0, `Gems Left: ${this.totalDots} • Score: ${this.scores.at(0)}`);
     }
   },
   onRemoteState(st) {
@@ -125,80 +190,94 @@ window.GameModules.penalty = {
       cancelAnimationFrame(this.raf);
       return this.api.onWin(st.winnerText);
     }
-    if (st.type === 'dir') {
-      this.setDir(st.slot, st.dx, st.dy, true);
+    if (st.type === 'step') {
+      const rn = this.runners.at(st.slot);
+      if (rn) {
+        rn.r = st.r;
+        rn.c = st.c;
+        if (this.dots[rn.r][rn.c] > 0) {
+          this.dots[rn.r][rn.c] = 0;
+          this.totalDots--;
+        }
+      }
     } else if (st.type === 'sync' && this.mySlot === 1) {
       if (Array.isArray(st.scores)) this.scores = st.scores;
       if (typeof st.totalDots === 'number') this.totalDots = st.totalDots;
-      if (typeof st.powerTimer === 'number') this.powerTimer = st.powerTimer;
+      if (typeof st.freezeTimer === 'number') this.freezeTimer = st.freezeTimer;
+      if (st.bonusGem) Object.assign(this.bonusGem, st.bonusGem);
       if (Array.isArray(st.dots)) this.dots = st.dots;
-      if (Array.isArray(st.runners)) st.runners.forEach((rd, i) => Object.assign(this.runners.at(i), rd));
       if (Array.isArray(st.ghosts)) st.ghosts.forEach((gd, i) => { if (this.ghosts.at(i)) Object.assign(this.ghosts.at(i), gd); });
       this.updateHUD();
     }
   },
-  stepEntities() {
+  checkMazeCompletion() {
+    if (this.totalDots > 0 || this.gameEnded) return;
+    SFX.win();
+    if (!this.is2P && !this.isBot) {
+      if (this.level < 12) {
+        if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
+        Core.toast(`🎉 Maze ${this.level} Cleared!`);
+        this.level++;
+        return this.setupMaze();
+      }
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      return this.api.onWin('🥷 P1 (Gem Hunter Grandmaster!)');
+    }
+
+    this.gameEnded = true;
+    cancelAnimationFrame(this.raf);
+    const s0 = this.scores.at(0), s1 = this.scores.at(1);
+    const winTxt = s0 >= s1
+      ? (this.isBot ? `🥷 আপনি জয়ী! (${s0} vs ${s1})` : `🥷 P1 জয়ী! (${s0} vs ${s1})`)
+      : (this.isBot ? `🤖 Smart Bot জয়ী! (${s1} vs ${s0})` : `🦸 P2 জয়ী! (${s1} vs ${s0})`);
+    if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
+    return this.api.onWin(winTxt);
+  },
+  stepWorldTick() {
     const count = (this.is2P || this.isBot) ? 2 : 1;
-    for (let i = 0; i < count; i++) {
-      const rn = this.runners.at(i);
-      if (!rn || !rn.alive) continue;
 
-      if (i === 1 && this.isBot) {
-        const dirs = new Array({ dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 });
-        const valid = dirs.filter((d) => this.canStep(rn.r + d.dr, rn.c + d.dc) && !(d.dr === -rn.dr && d.dc === -rn.dc));
-        const pool = valid.length > 0 ? valid : dirs.filter((d) => this.canStep(rn.r + d.dr, rn.c + d.dc));
-        const dotPick = pool.find((d) => this.dots[rn.r + d.dr][rn.c + d.dc] > 0);
-        const pick = dotPick || pool.at(Math.floor(Math.random() * pool.length));
-        if (pick) { rn.nextDr = pick.dr; rn.nextDc = pick.dc; }
-      }
+    if (this.isBot) {
+      const botRn = this.runners.at(1);
+      const dirs = new Array({ dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 });
+      const valid = dirs.filter((d) => this.canStep(botRn.r + d.dr, botRn.c + d.dc));
+      const dotPick = valid.find((d) => this.dots[botRn.r + d.dr][botRn.c + d.dc] > 0);
+      const pick = dotPick || valid.at(Math.floor(Math.random() * valid.length));
+      if (pick) this.stepPlayer(1, pick.dc, pick.dr, true);
+    }
 
-      if (this.canStep(rn.r + rn.nextDr, rn.c + rn.nextDc)) {
-        rn.dr = rn.nextDr;
-        rn.dc = rn.nextDc;
-      }
-      if (this.canStep(rn.r + rn.dr, rn.c + rn.dc)) {
-        rn.r += rn.dr;
-        rn.c += rn.dc;
-      }
-
-      const dVal = this.dots[rn.r][rn.c];
-      if (dVal > 0) {
-        this.dots[rn.r][rn.c] = 0;
-        this.totalDots--;
-        if (dVal === 2) {
-          this.powerTimer = 45;
-          SFX.goal();
-          this.scores.splice(i, 1, this.scores.at(i) + 30);
-          if (i === 0) Core.toast('⚡ SUPER POWER! ভূত ধরলে +50 বোনাস!');
-        } else {
-          SFX.coin();
-          this.scores.splice(i, 1, this.scores.at(i) + 10);
-        }
-        this.updateHUD();
+    if (!this.bonusGem.active) {
+      this.bonusGem.timer--;
+      if (this.bonusGem.timer <= 0) {
+        this.bonusGem.active = true;
+        this.bonusGem.r = 7;
+        this.bonusGem.c = 7;
       }
     }
 
     this.ghosts.forEach((gh) => {
-      const dirs = new Array({ dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 });
-      const valid = dirs.filter((d) => this.canStep(gh.r + d.dr, gh.c + d.dc) && !(d.dr === -gh.dr && d.dc === -gh.dc));
-      const pool = valid.length > 0 ? valid : dirs.filter((d) => this.canStep(gh.r + d.dr, gh.c + d.dc));
-      if (pool.length > 0) {
-        const pick = pool.at(Math.floor(Math.random() * pool.length));
-        gh.dr = pick.dr;
-        gh.dc = pick.dc;
-        gh.r += gh.dr;
-        gh.c += gh.dc;
+      if (this.freezeTimer <= 0) {
+        const dirs = new Array({ dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 });
+        const valid = dirs.filter((d) => this.canStep(gh.r + d.dr, gh.c + d.dc) && !(d.dr === -gh.dr && d.dc === -gh.dc));
+        const pool = valid.length > 0 ? valid : dirs.filter((d) => this.canStep(gh.r + d.dr, gh.c + d.dc));
+        if (pool.length > 0) {
+          const pick = pool.at(Math.floor(Math.random() * pool.length));
+          gh.dr = pick.dr;
+          gh.dc = pick.dc;
+          gh.r += gh.dr;
+          gh.c += gh.dc;
+        }
       }
 
       for (let i = 0; i < count; i++) {
         const rn = this.runners.at(i);
-        if (rn && rn.alive && rn.r === gh.r && rn.c === gh.c) {
-          if (this.powerTimer > 0) {
+        if (rn && rn.r === gh.r && rn.c === gh.c) {
+          if (this.freezeTimer > 0) {
             SFX.goal();
             gh.r = 7; gh.c = 7;
             this.scores.splice(i, 1, this.scores.at(i) + 50);
             Core.spawnParticles(this.particles, rn.c * 22 + 11, rn.r * 22 + 11, '#38bdf8', 18);
-            if (i === 0) Core.toast('👻 ভূত ধরা পড়েছে! +50 Bonus!');
+            if (i === 0) Core.toast('❄️ জমে থাকা দানব ধরা পড়েছে! +50 Bonus!');
             this.updateHUD();
           } else {
             SFX.capture();
@@ -206,38 +285,14 @@ window.GameModules.penalty = {
             rn.r = 1;
             rn.c = i === 0 ? 1 : 13;
             this.scores.splice(i, 1, Math.max(0, this.scores.at(i) - 20));
-            if (i === 0) Core.toast('👻 ভূতে ধরেছে! -20 pts');
+            if (i === 0) Core.toast('👾 প্রহরী দানবে ধরেছে! -20 pts');
             this.updateHUD();
           }
         }
       }
     });
 
-    if (this.powerTimer > 0) this.powerTimer--;
-
-    if (this.totalDots <= 0) {
-      SFX.win();
-      if (!this.is2P && !this.isBot) {
-        if (this.level < 12) {
-          if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
-          Core.toast(`🎉 Maze ${this.level} Cleared!`);
-          this.level++;
-          return this.setupMaze();
-        }
-        this.gameEnded = true;
-        cancelAnimationFrame(this.raf);
-        return this.api.onWin('🟡 P1 (Pac-Maze Grandmaster!)');
-      }
-
-      this.gameEnded = true;
-      cancelAnimationFrame(this.raf);
-      const s0 = this.scores.at(0), s1 = this.scores.at(1);
-      const winTxt = s0 >= s1
-        ? (this.isBot ? `🟡 আপনি জয়ী! (${s0} vs ${s1})` : `🟡 P1 জয়ী! (${s0} vs ${s1})`)
-        : (this.isBot ? `🤖 Smart Bot জয়ী! (${s1} vs ${s0})` : `🔵 P2 জয়ী! (${s1} vs ${s0})`);
-      if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
-      return this.api.onWin(winTxt);
-    }
+    if (this.freezeTimer > 0) this.freezeTimer--;
   },
   loop() {
     if (!this.canvas || this.gameEnded) return;
@@ -246,58 +301,66 @@ window.GameModules.penalty = {
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
         this.tick++;
-        const stepRate = Math.max(9, 14 - Math.floor(this.level / 3));
+        const stepRate = Math.max(12, 18 - Math.floor(this.level / 3));
         if (this.tick % stepRate === 0) {
-          this.stepEntities();
+          this.stepWorldTick();
           if (this.isOnline && now - this.lastSync > 60) {
             this.lastSync = now;
-            this.api.syncMove({ type: 'sync', scores: this.scores, totalDots: this.totalDots, powerTimer: this.powerTimer, dots: this.dots, runners: this.runners, ghosts: this.ghosts });
+            this.api.syncMove({ type: 'sync', scores: this.scores, totalDots: this.totalDots, freezeTimer: this.freezeTimer, bonusGem: this.bonusGem, dots: this.dots, ghosts: this.ghosts });
           }
         }
       }
     }
 
     const ctx = this.ctx;
-    ctx.fillStyle = '#04130f'; ctx.fillRect(0, 0, 330, 330);
+    ctx.fillStyle = '#071326'; ctx.fillRect(0, 0, 330, 330);
     const sz = this.cell;
 
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
         if (this.walls[r][c]) {
-          ctx.fillStyle = '#065f46';
+          ctx.fillStyle = '#1e3a8a';
           ctx.fillRect(c * sz + 1, r * sz + 1, sz - 2, sz - 2);
-          ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1;
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.2;
           ctx.strokeRect(c * sz + 1, r * sz + 1, sz - 2, sz - 2);
         } else if (this.dots[r][c] === 1) {
           ctx.fillStyle = '#fde047';
           ctx.beginPath(); ctx.arc(c * sz + 11, r * sz + 11, 2.8, 0, Math.PI * 2); ctx.fill();
         } else if (this.dots[r][c] === 2) {
-          ctx.fillStyle = '#f97316';
-          ctx.beginPath(); ctx.arc(c * sz + 11, r * sz + 11, 6, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('❄️', c * sz + 11, r * sz + 12);
         }
       }
     }
 
+    if (this.bonusGem.active) {
+      ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('💎', this.bonusGem.c * sz + 11, this.bonusGem.r * sz + 12);
+    }
+
     const drawCount = (this.is2P || this.isBot) ? 2 : 1;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let i = 0; i < drawCount; i++) {
       const rn = this.runners.at(i);
       if (!rn) continue;
       ctx.fillStyle = rn.color;
-      ctx.beginPath(); ctx.arc(rn.c * sz + 11, rn.r * sz + 11, 8.5, 0.25 * Math.PI, 1.75 * Math.PI);
-      ctx.lineTo(rn.c * sz + 11, rn.r * sz + 11); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(rn.c * sz + 11, rn.r * sz + 11, 9.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '13px sans-serif';
+      ctx.fillText(rn.icon, rn.c * sz + 11, rn.r * sz + 12);
     }
 
     this.ghosts.forEach((gh) => {
-      ctx.fillStyle = this.powerTimer > 0 ? '#2563eb' : gh.color;
-      ctx.beginPath(); ctx.arc(gh.c * sz + 11, gh.r * sz + 10, 8.5, Math.PI, 0);
-      ctx.lineTo(gh.c * sz + 19.5, gh.r * sz + 19); ctx.lineTo(gh.c * sz + 2.5, gh.r * sz + 19); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(gh.c * sz + 8, gh.r * sz + 9, 2, 0, Math.PI * 2); ctx.arc(gh.c * sz + 14, gh.r * sz + 9, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '15px sans-serif';
+      ctx.fillText(this.freezeTimer > 0 ? '🧊' : '👾', gh.c * sz + 11, gh.r * sz + 12);
     });
 
     Core.updateAndDrawParticles(ctx, this.particles);
     if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
-  destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    this.stopHold(0);
+    this.stopHold(1);
+    this.canvas = null;
+  }
 };
