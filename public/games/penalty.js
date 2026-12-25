@@ -10,6 +10,7 @@ window.GameModules.penalty = {
     this.mySlot = api.mySlot || 0;
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
+    this.lives = new Array(3, 3);
     this.gameEnded = false;
     this.lastSync = 0;
     this.holdTimers = new Array(null, null);
@@ -24,13 +25,13 @@ window.GameModules.penalty = {
       const leftDir = flip180 ? 1 : -1;
       const rightDir = flip180 ? -1 : 1;
       return (
-        `<div style="display:grid; grid-template-columns:repeat(3, 52px); gap:9px; justify-content:center; ${flip180 ? 'transform:rotate(180deg);' : ''}">` +
+        `<div style="display:grid; grid-template-columns:repeat(3, 56px); gap:15px; justify-content:center; ${flip180 ? 'transform:rotate(180deg);' : ''}">` +
           '<div></div>' +
-          `<button class="pad-btn" style="height:46px; font-size:18px; border-radius:12px; border:2px solid ${color};" onpointerdown="GameModules.penalty.startHold(${slot},0,${upDir})" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">▲</button>` +
+          `<button class="pad-btn" style="height:48px; font-size:19px; border-radius:13px; border:2px solid ${color};" onpointerdown="GameModules.penalty.startHold(${slot},0,${upDir})" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">▲</button>` +
           '<div></div>' +
-          `<button class="pad-btn" style="height:46px; font-size:18px; border-radius:12px; border:2px solid ${color};" onpointerdown="GameModules.penalty.startHold(${slot},${leftDir},0)" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">◀</button>` +
-          `<button class="pad-btn" style="height:46px; font-size:18px; border-radius:12px; border:2px solid ${color};" onpointerdown="GameModules.penalty.startHold(${slot},0,${downDir})" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">▼</button>` +
-          `<button class="pad-btn" style="height:46px; font-size:18px; border-radius:12px; border:2px solid ${color};" onpointerdown="GameModules.penalty.startHold(${slot},${rightDir},0)" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">▶</button>` +
+          `<button class="pad-btn" style="height:48px; font-size:19px; border-radius:13px; border:2px solid ${color};" onpointerdown="GameModules.penalty.startHold(${slot},${leftDir},0)" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">◀</button>` +
+          `<button class="pad-btn" style="height:48px; font-size:19px; border-radius:13px; border:2px solid ${color};" onpointerdown="GameModules.penalty.startHold(${slot},0,${downDir})" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">▼</button>` +
+          `<button class="pad-btn" style="height:48px; font-size:19px; border-radius:13px; border:2px solid ${color};" onpointerdown="GameModules.penalty.startHold(${slot},${rightDir},0)" onpointerup="GameModules.penalty.stopHold(${slot})" onpointerleave="GameModules.penalty.stopHold(${slot})" onpointercancel="GameModules.penalty.stopHold(${slot})">▶</button>` +
         '</div>'
       );
     };
@@ -39,12 +40,12 @@ window.GameModules.penalty = {
       api.controls.innerHTML = '';
       api.stage.innerHTML =
         '<div style="width:100%; max-width:356px; margin:0 auto; display:flex; flex-direction:column; gap:10px; align-items:center;">' +
-          `<div style="width:100%; display:flex; justify-content:space-between; align-items:center; background:rgba(244,63,94,0.15); border:1.5px solid #f43f5e; border-radius:14px; padding:6px 12px;">` +
+          `<div style="width:100%; display:flex; justify-content:space-between; align-items:center; background:rgba(244,63,94,0.15); border:1.5px solid #f43f5e; border-radius:14px; padding:8px 12px;">` +
             `<div style="transform:rotate(180deg); font-size:11px; font-weight:900; color:#fda4af;">🦸 P2<br><span id="pmLife1">❤️❤️❤️</span></div>` +
             makePad(1, '#f43f5e', true) +
           '</div>' +
-          `<canvas id="pmCanvas" width="330" height="330" style="width:100%; max-width:310px; height:auto; border-radius:16px; border:2.5px solid #f59e0b; touch-action:none;"></canvas>` +
-          `<div style="width:100%; display:flex; justify-content:space-between; align-items:center; background:rgba(56,189,248,0.15); border:1.5px solid #38bdf8; border-radius:14px; padding:6px 12px; margin-bottom:22px;">` +
+          `<canvas id="pmCanvas" width="330" height="330" style="width:100%; max-width:295px; height:auto; border-radius:16px; border:2.5px solid #f59e0b; touch-action:none;"></canvas>` +
+          `<div style="width:100%; display:flex; justify-content:space-between; align-items:center; background:rgba(56,189,248,0.15); border:1.5px solid #38bdf8; border-radius:14px; padding:8px 12px; margin-bottom:22px;">` +
             `<div style="font-size:11px; font-weight:900; color:#7dd3fc;">🥷 P1<br><span id="pmLife0">❤️❤️❤️</span></div>` +
             makePad(0, '#38bdf8', false) +
           '</div>' +
@@ -72,6 +73,7 @@ window.GameModules.penalty = {
     this.setupMaze();
     this.raf = requestAnimationFrame(() => this.loop());
   },
+
   startHold(slot, dx, dy) {
     this.stopHold(slot);
     this.stepPlayer(slot, dx, dy, false);
@@ -128,14 +130,14 @@ window.GameModules.penalty = {
     }
 
     this.runners = new Array(
-      { r: 1, c: 1, icon: '🥷', color: '#38bdf8', lives: 3 },
-      { r: 1, c: 13, icon: '🦸', color: '#f43f5e', lives: 3 }
+      { r: 1, c: 1, icon: '🥷', color: '#38bdf8' },
+      { r: 1, c: 13, icon: '🦸', color: '#f43f5e' }
     );
     this.ghosts = new Array(
       { r: 7, c: 6, dr: 0, dc: -1 },
       { r: 7, c: 8, dr: 0, dc: 1 }
     );
-    if (this.level >= 4) this.ghosts.push({ r: 11, c: 7, dr: -1, dc: 0 });
+    if (this.level >= 3) this.ghosts.push({ r: 11, c: 7, dr: -1, dc: 0 });
     this.updateHUD();
   },
   canStep(r, c) {
@@ -145,7 +147,7 @@ window.GameModules.penalty = {
     if (window.isGamePaused || this.gameEnded) return;
     if (this.isOnline && !fromRemote && slot !== this.mySlot) return;
     const rn = this.runners.at(slot);
-    if (!rn || rn.lives <= 0) return;
+    if (!rn || this.lives.at(slot) <= 0) return;
 
     const nr = rn.r + dy;
     const nc = rn.c + dx;
@@ -176,7 +178,7 @@ window.GameModules.penalty = {
         this.exitOpen = true;
         SFX.goal();
         Core.spawnParticles(this.particles, this.exitPos.c * 22 + 11, this.exitPos.r * 22 + 11, '#fde047', 24);
-        Core.toast('🚪 মাঝখানের জয়ী ঘর (Exit Door) খুলে গেছে! এখন ঘরে ঢুকুন!');
+        Core.toast('🚪 মাঝখানের ঘর (Exit Door) খুলে গেছে! ঘরে প্রবেশ করুন!');
       }
       this.updateHUD();
     }
@@ -192,45 +194,49 @@ window.GameModules.penalty = {
     }
 
     if (this.exitOpen && rn.r === this.exitPos.r && rn.c === this.exitPos.c) {
-      this.finishStageByExit(slot);
+      this.advanceNextMaze(slot);
     }
   },
-  finishStageByExit(winnerSlot) {
+  advanceNextMaze(moverSlot) {
     if (this.gameEnded) return;
     SFX.win();
-    if (!this.is2P && !this.isBot) {
-      if (this.level < 12) {
-        if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
-        Core.toast(`🎉 Maze ${this.level} সম্পূর্ণ! পরের লেভেল শুরু হচ্ছে...`);
-        this.level++;
-        return this.setupMaze();
+    this.scores.splice(moverSlot, 1, this.scores.at(moverSlot) + 100);
+    if (this.level < 12) {
+      if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
+      Core.toast(`🚪 Maze ${this.level} সম্পূর্ণ (+100)! লেভেল ${this.level + 1} শুরু (লাইফ অপরিবর্তিত)`);
+      this.level++;
+      if (this.isOnline && this.mySlot === 0) {
+        this.api.syncMove({ type: 'next_maze', level: this.level, scores: this.scores, lives: this.lives });
       }
+      this.setupMaze();
+    } else {
       this.gameEnded = true;
       cancelAnimationFrame(this.raf);
-      return this.api.onWin('🥷 P1 (Gem Hunter Grandmaster!)');
+      if (!this.is2P && !this.isBot) {
+        return this.api.onWin('🥷 P1 (Gem Hunter Grandmaster - All 12 Mazes!)');
+      }
+      const s0 = this.scores.at(0), s1 = this.scores.at(1);
+      const winTxt = s0 >= s1
+        ? (this.isBot ? `🥷 আপনি জয়ী! (${s0} vs ${s1} pts)` : `🥷 P1 জয়ী! (${s0} vs ${s1} pts)`)
+        : (this.isBot ? `🤖 Smart Bot জয়ী! (${s1} vs ${s0} pts)` : `🦸 P2 জয়ী! (${s1} vs ${s0} pts)`);
+      if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
+      return this.api.onWin(winTxt);
     }
-
-    this.gameEnded = true;
-    cancelAnimationFrame(this.raf);
-    const winTxt = winnerSlot === 0
-      ? (this.isBot ? `🥷 আপনি আগে ঘরে ঢুকে জয়ী! (${this.scores.at(0)} pts)` : `🥷 P1 আগে ঘরে ঢুকে জয়ী! (${this.scores.at(0)} pts)`)
-      : (this.isBot ? `🤖 Smart Bot আগে ঘরে ঢুকে জয়ী!` : `🦸 P2 আগে ঘরে ঢুকে জয়ী! (${this.scores.at(1)} pts)`);
-    if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
-    return this.api.onWin(winTxt);
   },
+
   updateHUD() {
-    const l0 = '❤️'.repeat(Math.max(0, this.runners.at(0).lives));
-    const l1 = '❤️'.repeat(Math.max(0, this.runners.at(1).lives));
+    const l0 = '❤️'.repeat(Math.max(0, this.lives.at(0)));
+    const l1 = '❤️'.repeat(Math.max(0, this.lives.at(1)));
     const el0 = document.getElementById('pmLife0');
     const el1 = document.getElementById('pmLife1');
     if (el0) el0.innerText = l0 || '💀';
     if (el1) el1.innerText = l1 || '💀';
 
     if (this.isOnline) {
-      this.api.setTurn(this.exitOpen ? '🚪 Enter Exit Door!' : `Gems: ${this.totalDots}`, '#0284c7');
+      this.api.setTurn(this.exitOpen ? `🚪 Lvl ${this.level}: Exit!` : `Lvl ${this.level} • Gems: ${this.totalDots}`, '#0284c7');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🥷${l0} ${this.scores.at(0)} | 🦸${l1} ${this.scores.at(1)}`);
     } else if (this.is2P || this.isBot) {
-      this.api.setTurn(this.exitOpen ? '🚪 Enter Exit Door!' : `Gems Left: ${this.totalDots}`, '#0284c7');
+      this.api.setTurn(this.exitOpen ? `🚪 Lvl ${this.level}: Exit!` : `Lvl ${this.level} • Gems: ${this.totalDots}`, '#0284c7');
       this.api.updateScore(this.scores.at(0), this.scores.at(1), `🥷${l0} ${this.scores.at(0)} | 🦸${l1} ${this.scores.at(1)}`);
     } else {
       this.api.setTurn(this.exitOpen ? '🚪 Enter Exit Door!' : `Maze ${this.level}/12`, '#0284c7');
@@ -243,6 +249,13 @@ window.GameModules.penalty = {
       this.gameEnded = true;
       cancelAnimationFrame(this.raf);
       return this.api.onWin(st.winnerText);
+    }
+    if (st.type === 'next_maze') {
+      this.level = st.level;
+      if (Array.isArray(st.scores)) this.scores = st.scores;
+      if (Array.isArray(st.lives)) this.lives = st.lives;
+      this.setupMaze();
+      return;
     }
     if (st.type === 'step') {
       const rn = this.runners.at(st.slot);
@@ -262,10 +275,7 @@ window.GameModules.penalty = {
       if (typeof st.exitOpen === 'boolean') this.exitOpen = st.exitOpen;
       if (st.bonusGem) Object.assign(this.bonusGem, st.bonusGem);
       if (Array.isArray(st.dots)) this.dots = st.dots;
-      if (Array.isArray(st.lives)) {
-        this.runners.at(0).lives = st.lives.at(0);
-        this.runners.at(1).lives = st.lives.at(1);
-      }
+      if (Array.isArray(st.lives)) this.lives = st.lives;
       if (Array.isArray(st.ghosts)) st.ghosts.forEach((gd, i) => { if (this.ghosts.at(i)) Object.assign(this.ghosts.at(i), gd); });
       this.updateHUD();
     }
@@ -273,19 +283,17 @@ window.GameModules.penalty = {
   stepWorldTick() {
     const count = (this.is2P || this.isBot) ? 2 : 1;
 
-    if (this.isBot) {
+    if (this.isBot && this.lives.at(1) > 0) {
       const botRn = this.runners.at(1);
-      if (botRn && botRn.lives > 0) {
-        const dirs = new Array({ dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 });
-        const valid = dirs.filter((d) => this.canStep(botRn.r + d.dr, botRn.c + d.dc));
-        let pick = null;
-        if (this.exitOpen) {
-          pick = valid.slice().sort((a, b) => Math.hypot(botRn.r + a.dr - 7, botRn.c + a.dc - 7) - Math.hypot(botRn.r + b.dr - 7, botRn.c + b.dc - 7)).at(0);
-        } else {
-          pick = valid.find((d) => this.dots[botRn.r + d.dr][botRn.c + d.dc] > 0) || valid.at(Math.floor(Math.random() * valid.length));
-        }
-        if (pick) this.stepPlayer(1, pick.dc, pick.dr, true);
+      const dirs = new Array({ dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 });
+      const valid = dirs.filter((d) => this.canStep(botRn.r + d.dr, botRn.c + d.dc));
+      let pick = null;
+      if (this.exitOpen) {
+        pick = valid.slice().sort((a, b) => Math.hypot(botRn.r + a.dr - 7, botRn.c + a.dc - 7) - Math.hypot(botRn.r + b.dr - 7, botRn.c + b.dc - 7)).at(0);
+      } else {
+        pick = valid.find((d) => this.dots[botRn.r + d.dr][botRn.c + d.dc] > 0) || valid.at(Math.floor(Math.random() * valid.length));
       }
+      if (pick) this.stepPlayer(1, pick.dc, pick.dr, true);
     }
 
     if (!this.bonusGem.active) {
@@ -313,7 +321,7 @@ window.GameModules.penalty = {
 
       for (let i = 0; i < count; i++) {
         const rn = this.runners.at(i);
-        if (rn && rn.lives > 0 && rn.r === gh.r && rn.c === gh.c) {
+        if (rn && this.lives.at(i) > 0 && rn.r === gh.r && rn.c === gh.c) {
           if (this.freezeTimer > 0) {
             SFX.goal();
             gh.r = 7; gh.c = 6;
@@ -324,16 +332,19 @@ window.GameModules.penalty = {
           } else {
             SFX.capture();
             Core.spawnParticles(this.particles, rn.c * 22 + 11, rn.r * 22 + 11, '#ef4444', 22);
-            rn.lives--;
+            const remLives = this.lives.at(i) - 1;
+            this.lives.splice(i, 1, remLives);
             rn.r = 1;
             rn.c = i === 0 ? 1 : 13;
             this.updateHUD();
 
-            if (rn.lives <= 0) {
+            if (remLives <= 0) {
               this.gameEnded = true;
               cancelAnimationFrame(this.raf);
               if (!this.is2P && !this.isBot) {
-                Core.toast('💀 ৩ বার ধরা পড়েছেন! লেভেল রিস্টার্ট হচ্ছে...');
+                Core.toast('💀 ৩ বার ধরা পড়েছেন! লেভেল ১ থেকে রিস্টার্ট হচ্ছে...');
+                this.lives = new Array(3, 3);
+                this.scores = new Array(0, 0);
                 setTimeout(() => { this.setupMaze(); this.raf = requestAnimationFrame(() => this.loop()); }, 1100);
                 return;
               }
@@ -343,7 +354,7 @@ window.GameModules.penalty = {
               if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
               return this.api.onWin(winTxt);
             } else {
-              Core.toast(`👾 ${i === 0 ? 'P1' : 'P2'} ধরা পড়েছে! বাকি লাইফ: ${rn.lives}/3`);
+              Core.toast(`👾 ${i === 0 ? 'P1' : 'P2'} ধরা পড়েছে! বাকি লাইফ: ${remLives}/3`);
             }
           }
         }
@@ -364,7 +375,7 @@ window.GameModules.penalty = {
           this.stepWorldTick();
           if (this.isOnline && now - this.lastSync > 60) {
             this.lastSync = now;
-            this.api.syncMove({ type: 'sync', scores: this.scores, totalDots: this.totalDots, freezeTimer: this.freezeTimer, exitOpen: this.exitOpen, lives: new Array(this.runners.at(0).lives, this.runners.at(1).lives), bonusGem: this.bonusGem, dots: this.dots, ghosts: this.ghosts });
+            this.api.syncMove({ type: 'sync', scores: this.scores, totalDots: this.totalDots, freezeTimer: this.freezeTimer, exitOpen: this.exitOpen, lives: this.lives, bonusGem: this.bonusGem, dots: this.dots, ghosts: this.ghosts });
           }
         }
       }
@@ -394,7 +405,6 @@ window.GameModules.penalty = {
       }
     }
 
-    // Center Exit Portal Door
     ctx.save();
     ctx.fillStyle = this.exitOpen ? 'rgba(253, 224, 71, 0.28)' : 'rgba(148, 163, 184, 0.14)';
     ctx.beginPath(); ctx.roundRect(this.exitPos.c * sz + 1, this.exitPos.r * sz + 1, sz - 2, sz - 2, 5); ctx.fill();
@@ -412,7 +422,7 @@ window.GameModules.penalty = {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let i = 0; i < drawCount; i++) {
       const rn = this.runners.at(i);
-      if (!rn || rn.lives <= 0) continue;
+      if (!rn || this.lives.at(i) <= 0) continue;
       ctx.fillStyle = rn.color;
       ctx.beginPath(); ctx.arc(rn.c * sz + 11, rn.r * sz + 11, 9.5, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
