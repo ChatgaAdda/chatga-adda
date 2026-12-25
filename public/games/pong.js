@@ -6,39 +6,45 @@ window.GameModules.pong = {
     const isBot = ctx.mode === 'offline_bot';
     const flipView = isOnline && ctx.mySlot === 1;
     let mission = Math.min(20, Math.max(1, ctx.startLevel || 1));
-    let winTarget = isOnline ? 9999 : 10;
+    let winTarget = 10;
     let s1 = 0, s2 = 0, over = false;
     let lastNetSend = 0, lastPaddleSend = 0;
 
+    if (ctx && ctx.unlockLevel) {
+      for (let lv = 1; lv <= 20; lv++) ctx.unlockLevel(lv);
+    }
+
     ctx.stage.innerHTML = `<canvas id="pongCanvas" width="380" height="480" style="width:100%; max-width:365px; height:auto; border-radius:16px; border:2px solid #38bdf8; touch-action:none;"></canvas>`;
     if (!isOnline) {
-      ctx.controls.innerHTML = `<div id="pgMissionTxt" style="font-size:13px; font-weight:900; color:#fde047; padding-bottom:20px;">🏓 Mission ${mission}/20 • Target: 10 Goals</div>`;
+      ctx.controls.innerHTML = `<div id="pgMissionTxt" style="font-size:13px; font-weight:900; color:#fde047; padding-bottom:24px;">🏓 Mission ${mission}/20 • Bumper Curve Ping Pong (10 Goals)</div>`;
     } else {
-      ctx.controls.innerHTML = '<div style="font-size:12px; font-weight:800; color:#38bdf8; padding-bottom:20px;">⚡ Fast Online Rally • প্যাডেল সরিয়ে গোল করুন!</div>';
+      ctx.controls.innerHTML = '<div style="font-size:12px; font-weight:800; color:#38bdf8; padding-bottom:24px;">⚡ Curve Spin & Bumper Rally • First to 10 Goals!</div>';
     }
     const canvas = document.getElementById('pongCanvas');
     const c = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
-    const p1 = { x: W / 2 - 44, y: H - 24, w: 88, h: 13 };
-    const p2 = { x: W / 2 - 44, y: 11, w: 88, h: 13 };
-    const ball = { x: W / 2, y: H / 2, r: 8.5, vx: 4.5, vy: 5.6, trail: new Array() };
+    const p1 = { x: W / 2 - 44, px: W / 2 - 44, y: H - 24, w: 88, h: 13 };
+    const p2 = { x: W / 2 - 44, px: W / 2 - 44, y: 11, w: 88, h: 13 };
+    const bumpers = new Array({ x: 115, y: H / 2, r: 16 }, { x: 265, y: H / 2, r: 16 });
+    const ball = { x: W / 2, y: H / 2, r: 8.5, vx: 4.5, vy: 5.6, spin: 0, trail: new Array() };
     const netBall = { x: W / 2, y: H / 2 };
     const particles = new Array();
 
     const resetBall = (dir = 1) => {
       ball.x = W / 2;
-      ball.y = H / 2;
+      ball.y = H / 2 + dir * 35;
+      ball.spin = 0;
       ball.trail = new Array();
-      const spdBoost = isOnline ? 1.12 : (1.08 + mission * 0.03);
-      ball.vx = (Math.random() > 0.5 ? 1 : -1) * (3.4 + Math.random() * 1.6) * spdBoost;
-      ball.vy = dir * 5.6 * spdBoost;
+      const spdBoost = isOnline ? 1.1 : (1.06 + mission * 0.025);
+      ball.vx = (Math.random() > 0.5 ? 1 : -1) * (3.2 + Math.random() * 1.4) * spdBoost;
+      ball.vy = dir * 5.4 * spdBoost;
       netBall.x = ball.x;
       netBall.y = ball.y;
     };
 
     resetBall(1);
     ctx.setTurn(isOnline ? (ctx.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)') : 'First to 10 Goals!', '#0284c7');
-    ctx.updateScore(0, 0, isOnline ? 'P1: 0 | P2: 0' : 'P1: 0/10 | P2: 0/10');
+    ctx.updateScore(0, 0, 'P1: 0/10 | P2: 0/10');
 
     const movePaddle = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
@@ -49,12 +55,14 @@ window.GameModules.pong = {
       const now = performance.now();
       if (isOnline) {
         if (ctx.mySlot === 0) {
+          p1.px = p1.x;
           p1.x = Math.max(4, Math.min(W - p1.w - 4, nx - p1.w / 2));
           if (now - lastPaddleSend > 20) {
             lastPaddleSend = now;
             ctx.syncMove({ type: 'paddle', slot: 0, x: Math.round(p1.x) });
           }
         } else {
+          p2.px = p2.x;
           p2.x = Math.max(4, Math.min(W - p2.w - 4, nx - p2.w / 2));
           if (now - lastPaddleSend > 20) {
             lastPaddleSend = now;
@@ -63,24 +71,22 @@ window.GameModules.pong = {
         }
       } else {
         if (ny > H / 2 || isBot) {
+          p1.px = p1.x;
           p1.x = Math.max(4, Math.min(W - p1.w - 4, nx - p1.w / 2));
         } else {
+          p2.px = p2.x;
           p2.x = Math.max(4, Math.min(W - p2.w - 4, nx - p2.w / 2));
         }
       }
     };
     canvas.addEventListener('touchstart', (e) => {
       e.preventDefault();
-      for (let i = 0; i < e.touches.length; i++) {
-        movePaddle(e.touches.item(i).clientX, e.touches.item(i).clientY);
-      }
+      for (let i = 0; i < e.touches.length; i++) movePaddle(e.touches.item(i).clientX, e.touches.item(i).clientY);
     }, { passive: false });
 
     canvas.addEventListener('touchmove', (e) => {
       e.preventDefault();
-      for (let i = 0; i < e.touches.length; i++) {
-        movePaddle(e.touches.item(i).clientX, e.touches.item(i).clientY);
-      }
+      for (let i = 0; i < e.touches.length; i++) movePaddle(e.touches.item(i).clientX, e.touches.item(i).clientY);
     }, { passive: false });
 
     canvas.addEventListener('mousemove', (e) => {
@@ -88,7 +94,11 @@ window.GameModules.pong = {
     });
 
     this.onRemoteMove = (st) => {
-      if (!st) return;
+      if (!st || over) return;
+      if (st.type === 'win') {
+        over = true;
+        return ctx.onWin(st.winnerText);
+      }
       if (st.type === 'paddle') {
         if (st.slot === 0) p1.x = st.x;
         else p2.x = st.x;
@@ -103,7 +113,7 @@ window.GameModules.pong = {
           ball.x = netBall.x;
           ball.y = netBall.y;
           ball.trail = new Array();
-          ctx.updateScore(s1, s2);
+          ctx.updateScore(s1, s2, `P1: ${s1}/10 | P2: ${s2}/10`);
           SFX.goal();
         }
       }
@@ -117,8 +127,9 @@ window.GameModules.pong = {
       }
 
       if (isBot) {
-        const botSpd = Math.min(7.2, 4.2 + mission * 0.16);
+        const botSpd = Math.min(7.0, 4.1 + mission * 0.15);
         const target = ball.x - p2.w / 2;
+        p2.px = p2.x;
         p2.x += Math.sign(target - p2.x) * Math.min(Math.abs(target - p2.x), botSpd);
         p2.x = Math.max(4, Math.min(W - p2.w - 4, p2.x));
       } else if (isOnline && window.onlineAutoBot) {
@@ -133,8 +144,10 @@ window.GameModules.pong = {
       }
 
       if (!isOnline || ctx.mySlot === 0) {
-        if (Math.abs(ball.vx) < 2.2) ball.vx = (ball.vx >= 0 ? 1 : -1) * 2.6;
-        if (Math.abs(ball.vy) < 4.8) ball.vy = (ball.vy >= 0 ? 1 : -1) * 5.2;
+        ball.vx += ball.spin * 0.04;
+        ball.spin *= 0.985;
+        if (Math.abs(ball.vx) < 2.1) ball.vx = (ball.vx >= 0 ? 1 : -1) * 2.5;
+        if (Math.abs(ball.vy) < 4.6) ball.vy = (ball.vy >= 0 ? 1 : -1) * 5.0;
 
         ball.x += ball.vx;
         ball.y += ball.vy;
@@ -148,20 +161,42 @@ window.GameModules.pong = {
           ball.vx = -Math.abs(ball.vx);
           SFX.click();
         }
+
+        for (const bmp of bumpers) {
+          const dx = ball.x - bmp.x;
+          const dy = ball.y - bmp.y;
+          const dist = Math.hypot(dx, dy);
+          const minD = ball.r + bmp.r;
+          if (dist > 0 && dist < minD) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            ball.x = bmp.x + nx * (minD + 1);
+            ball.y = bmp.y + ny * (minD + 1);
+            const spd = Math.min(12, Math.hypot(ball.vx, ball.vy) * 1.06);
+            ball.vx = nx * spd;
+            ball.vy = ny * spd;
+            SFX.coin();
+            Core.spawnParticles(particles, bmp.x, bmp.y, '#a855f7', 12);
+          }
+        }
         if (ball.vy > 0 && ball.y + ball.r >= p1.y && ball.y - ball.r <= p1.y + p1.h && ball.x + ball.r >= p1.x && ball.x - ball.r <= p1.x + p1.w) {
           ball.y = p1.y - ball.r - 1;
-          ball.vy = -Math.min(12.5, Math.abs(ball.vy) * 1.05);
+          ball.vy = -Math.min(12.2, Math.abs(ball.vy) * 1.04);
           const hitOff = (ball.x - (p1.x + p1.w / 2)) / (p1.w / 2);
-          ball.vx = Math.max(-8.2, Math.min(8.2, hitOff * 6.8 + (Math.random() - 0.5) * 0.7));
+          const padVel = p1.x - p1.px;
+          ball.spin = Math.max(-2.5, Math.min(2.5, padVel * 0.14));
+          ball.vx = Math.max(-8.0, Math.min(8.0, hitOff * 6.5 + padVel * 0.25));
           SFX.move();
           Core.spawnParticles(particles, ball.x, p1.y, '#38bdf8', 15);
         }
 
         if (ball.vy < 0 && ball.y - ball.r <= p2.y + p2.h && ball.y + ball.r >= p2.y && ball.x + ball.r >= p2.x && ball.x - ball.r <= p2.x + p2.w) {
           ball.y = p2.y + p2.h + ball.r + 1;
-          ball.vy = Math.min(12.5, Math.abs(ball.vy) * 1.05);
+          ball.vy = Math.min(12.2, Math.abs(ball.vy) * 1.04);
           const hitOff = (ball.x - (p2.x + p2.w / 2)) / (p2.w / 2);
-          ball.vx = Math.max(-8.2, Math.min(8.2, hitOff * 6.8 + (Math.random() - 0.5) * 0.7));
+          const padVel = p2.x - p2.px;
+          ball.spin = Math.max(-2.5, Math.min(2.5, padVel * 0.14));
+          ball.vx = Math.max(-8.0, Math.min(8.0, hitOff * 6.5 + padVel * 0.25));
           SFX.move();
           Core.spawnParticles(particles, ball.x, p2.y + p2.h, '#f43f5e', 15);
         }
@@ -181,18 +216,10 @@ window.GameModules.pong = {
           resetBall(1);
         }
 
-        ctx.updateScore(s1, s2, isOnline ? `P1: ${s1} | P2: ${s2}` : `P1: ${s1}/10 | P2: ${s2}/10`);
+        ctx.updateScore(s1, s2, `P1: ${s1}/10 | P2: ${s2}/10`);
         if (isOnline && (scored || now - lastNetSend > 22)) {
           lastNetSend = now;
-          ctx.syncMove({
-            type: 'ball',
-            bx: Math.round(ball.x),
-            by: Math.round(ball.y),
-            vx: Number(ball.vx.toFixed(2)),
-            vy: Number(ball.vy.toFixed(2)),
-            s1,
-            s2
-          });
+          ctx.syncMove({ type: 'ball', bx: Math.round(ball.x), by: Math.round(ball.y), vx: Number(ball.vx.toFixed(2)), vy: Number(ball.vy.toFixed(2)), s1, s2 });
         }
       } else {
         ball.x += ball.vx;
@@ -208,10 +235,12 @@ window.GameModules.pong = {
       ball.trail.push({ x: ball.x, y: ball.y });
       if (ball.trail.length > 8) ball.trail.shift();
 
-      if (!isOnline && (s1 >= winTarget || s2 >= winTarget)) {
+      if (s1 >= winTarget || s2 >= winTarget) {
         over = true;
-        if (s1 >= winTarget && mission < 20) ctx.unlockLevel(mission + 1);
-        return ctx.onWin(s1 >= winTarget ? '🔵 Player 1 (Ping Pong Master!)' : (isBot ? '🤖 Smart Bot' : '🔴 Player 2 (Red)'));
+        const winTxt = s1 >= winTarget ? '🔵 Player 1 (Ping Pong Master!)' : (isBot ? '🤖 Smart Bot' : '🔴 Player 2 (Red)');
+        if (isOnline) ctx.syncMove({ type: 'win', winnerText: winTxt });
+        else if (s1 >= winTarget && mission < 20) ctx.unlockLevel(mission + 1);
+        return ctx.onWin(winTxt);
       }
 
       c.save();
@@ -227,6 +256,11 @@ window.GameModules.pong = {
       c.strokeStyle = 'rgba(253,224,71,0.28)'; c.lineWidth = 2; c.setLineDash(new Array(10, 8));
       c.beginPath(); c.moveTo(4, H / 2); c.lineTo(W - 4, H / 2); c.stroke(); c.setLineDash(new Array());
       c.beginPath(); c.arc(W / 2, H / 2, 46, 0, Math.PI * 2); c.stroke();
+
+      bumpers.forEach((bmp) => {
+        c.fillStyle = '#7e22ce'; c.beginPath(); c.arc(bmp.x, bmp.y, bmp.r, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#fde047'; c.lineWidth = 2.5; c.stroke();
+      });
 
       c.fillStyle = '#38bdf8'; c.beginPath(); c.roundRect(p1.x, p1.y, p1.w, p1.h, 6); c.fill();
       c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.stroke();
