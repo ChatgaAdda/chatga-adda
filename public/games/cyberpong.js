@@ -10,11 +10,16 @@ window.GameModules.cyberpong = {
     this.flipView = this.isOnline && this.mySlot === 1;
     this.level = Math.min(12, Math.max(1, api.startLevel || 1));
     this.scores = new Array(0, 0);
+    this.gameEnded = false;
     this.lastSync = 0;
     this.lastPadSend = 0;
 
-    api.stage.innerHTML = `<canvas id="pgCanvas" width="320" height="440" style="border-radius:16px; border:2px solid #f59e0b; touch-action:none;"></canvas>`;
-    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:13px; font-weight:800;">🏓 আঙুল বা মাউস ডানে-বামে সরিয়ে বল ফেরত পাঠান!</div>';
+    if (api && api.unlockLevel) {
+      for (let lv = 1; lv <= 12; lv++) api.unlockLevel(lv);
+    }
+
+    api.stage.innerHTML = `<canvas id="pgCanvas" width="320" height="440" style="width:100%; max-width:345px; height:auto; border-radius:16px; border:2.5px solid #f59e0b; touch-action:none;"></canvas>`;
+    api.controls.innerHTML = '<div style="text-align:center; color:#fde047; font-size:12.5px; font-weight:800; padding-bottom:24px;">🛸 নিজের কোর্টের সবদিকে (উপরে-নিচে-ডানে-বামে) প্যাডেল সরিয়ে গোল করুন!</div>';
 
     this.canvas = document.getElementById('pgCanvas');
     this.ctx = this.canvas.getContext('2d');
@@ -27,27 +32,21 @@ window.GameModules.cyberpong = {
       const t = e.touches ? e.touches.at(0) : e;
       let x = (t.clientX - r.left) * (320 / r.width);
       let y = (t.clientY - r.top) * (440 / r.height);
-      if (this.flipView) {
-        x = 320 - x;
-        y = 440 - y;
-      }
+      if (this.flipView) { x = 320 - x; y = 440 - y; }
       return { x, y };
     };
 
     const handleMove = (e) => {
       e.preventDefault();
-      if (window.isGamePaused) return;
+      if (window.isGamePaused || this.gameEnded) return;
       const list = e.touches ? Array.from(e.touches) : new Array(e);
       list.forEach((pt) => {
         const p = getPos(pt);
         if (this.api.mode === 'offline_p2') {
-          if (p.y > 220) {
-            this.movePaddle(0, p.x, false);
-          } else {
-            this.movePaddle(1, p.x, false);
-          }
+          if (p.y > 220) this.movePaddle(0, p.x, p.y, false);
+          else this.movePaddle(1, p.x, p.y, false);
         } else {
-          this.movePaddle(this.isOnline ? this.mySlot : 0, p.x, false);
+          this.movePaddle(this.isOnline ? this.mySlot : 0, p.x, p.y, false);
         }
       });
     };
@@ -60,70 +59,80 @@ window.GameModules.cyberpong = {
   },
   setupMatch() {
     this.scores = new Array(0, 0);
-    this.targetPts = this.is2P ? 7 : Math.min(8, 3 + Math.floor(this.level / 2));
-    const pw = this.is2P ? 82 : Math.max(58, 86 - this.level * 2);
+    this.gameEnded = false;
+    this.targetPts = 7;
     this.paddles = new Array(
-      { x: 160, y: 406, w: pw, h: 12, color: '#10b981' },
-      { x: 160, y: 34, w: pw, h: 12, color: '#38bdf8' }
+      { x: 160, y: 380, px: 160, py: 380, r: 24, color: '#10b981' },
+      { x: 160, y: 60, px: 160, py: 60, r: 24, color: '#38bdf8' }
     );
     this.resetBall(1);
     this.updateHUD();
   },
   resetBall(dirY) {
-    const baseSpd = 4.2 + (this.is2P ? 0.5 : this.level * 0.22);
+    const baseSpd = 4.3 + (this.is2P ? 0.5 : this.level * 0.2);
     const ang = (Math.random() - 0.5) * 0.85;
     this.ball = {
       x: 160,
       y: 220,
       vx: Math.sin(ang) * baseSpd,
       vy: dirY * Math.cos(ang) * baseSpd,
-      r: 8.5,
+      r: 10,
       spd: baseSpd
     };
     if (this.netBall) Object.assign(this.netBall, this.ball);
   },
-  movePaddle(slot, rawX, fromRemote) {
+  movePaddle(slot, rawX, rawY, fromRemote) {
     const pd = this.paddles.at(slot);
     if (!pd) return;
-    const halfW = pd.w / 2;
-    const nx = Math.max(14 + halfW, Math.min(306 - halfW, rawX));
+    pd.px = pd.x;
+    pd.py = pd.y;
+    const nx = Math.max(14 + pd.r, Math.min(306 - pd.r, rawX));
+    const minY = slot === 0 ? (220 + pd.r + 4) : (14 + pd.r);
+    const maxY = slot === 0 ? (426 - pd.r) : (220 - pd.r - 4);
+    const ny = Math.max(minY, Math.min(maxY, rawY));
     pd.x = nx;
+    pd.y = ny;
 
     if (this.isOnline && !fromRemote && slot === this.mySlot) {
       const now = performance.now();
       if (now - this.lastPadSend > 28) {
         this.lastPadSend = now;
-        this.api.syncMove({ type: 'paddle', slot, x: Math.round(nx) });
+        this.api.syncMove({ type: 'paddle', slot, x: Math.round(nx), y: Math.round(ny) });
       }
     }
   },
   updateHUD() {
     if (this.isOnline) {
       this.api.setTurn(this.mySlot === 0 ? 'Online (🔵 P1)' : 'Online (🔴 P2)', '#059669');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)}/7 | 🔴 P2: ${this.scores.at(1)}/7`);
     } else if (this.api.mode === 'offline_p2') {
-      this.api.setTurn(`First to ${this.targetPts} Points`, '#059669');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)} | 🔴 P2: ${this.scores.at(1)}`);
+      this.api.setTurn('First to 7 Points', '#059669');
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `🔵 P1: ${this.scores.at(0)}/7 | 🔴 P2: ${this.scores.at(1)}/7`);
     } else {
       this.api.setTurn(`Stage ${this.level}/12`, '#059669');
-      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)}/${this.targetPts} | Bot: ${this.scores.at(1)}`);
+      this.api.updateScore(this.scores.at(0), this.scores.at(1), `You: ${this.scores.at(0)}/7 | Bot: ${this.scores.at(1)}/7`);
     }
   },
   onRemoteState(st) {
-    if (!st) return;
+    if (!st || this.gameEnded) return;
+    if (st.type === 'win') {
+      this.gameEnded = true;
+      cancelAnimationFrame(this.raf);
+      return this.api.onWin(st.winnerText);
+    }
     if (st.type === 'paddle') {
       const pd = this.paddles.at(st.slot);
-      if (pd) pd.x = st.x;
+      if (pd) { pd.x = st.x; if (typeof st.y === 'number') pd.y = st.y; }
     } else if (st.type === 'sync' && this.mySlot === 1) {
       if (st.ball) {
         this.netBall.x = st.ball.x;
         this.netBall.y = st.ball.y;
         this.ball.vx = st.ball.vx;
         this.ball.vy = st.ball.vy;
-        this.ball.spd = st.ball.spd || this.ball.spd;
       }
       if (typeof st.p0x === 'number') {
         this.paddles.at(0).x = st.p0x;
+        this.paddles.at(0).y = st.p0y || 380;
       }
       if (Array.isArray(st.scores) && (this.scores.at(0) !== st.scores.at(0) || this.scores.at(1) !== st.scores.at(1))) {
         this.scores = st.scores;
@@ -137,28 +146,36 @@ window.GameModules.cyberpong = {
   updateBotAI(slot) {
     const pd = this.paddles.at(slot);
     if (!pd) return;
-    const spd = this.isOnline ? 5.2 : (this.api.mode === 'bot_hard' ? 6.4 : (this.api.mode === 'bot_mid' ? 4.8 : 3.4 + this.level * 0.16));
-    const dx = this.ball.x - pd.x;
-    if (Math.abs(dx) > 2) {
-      const step = Math.sign(dx) * Math.min(spd, Math.abs(dx));
-      this.movePaddle(slot, pd.x + step, false);
+    const spd = this.isOnline ? 5.2 : (this.api.mode === 'bot_hard' ? 6.2 : (this.api.mode === 'bot_mid' ? 4.8 : 3.6 + this.level * 0.16));
+    const targetX = this.ball.x;
+    const targetY = this.ball.y < 215 ? Math.min(185, Math.max(48, this.ball.y - 16)) : 65;
+    const dx = targetX - pd.x;
+    const dy = targetY - pd.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 2) {
+      this.movePaddle(slot, pd.x + (dx / dist) * Math.min(spd, dist), pd.y + (dy / dist) * Math.min(spd, dist), false);
     }
   },
   loop() {
-    if (!this.canvas) return;
+    if (!this.canvas || this.gameEnded) return;
     const now = performance.now();
     if (!window.isGamePaused) {
-      if (!this.is2P) {
-        this.updateBotAI(1);
-      } else if (this.isOnline && window.onlineAutoBot) {
-        this.updateBotAI(this.mySlot);
-      }
+      if (!this.is2P) this.updateBotAI(1);
+      else if (this.isOnline && window.onlineAutoBot) this.updateBotAI(this.mySlot);
 
       const canSim = !this.isOnline || this.mySlot === 0;
       if (canSim) {
         this.ball.x += this.ball.vx;
         this.ball.y += this.ball.vy;
+        this.ball.vx *= 0.996;
+        this.ball.vy *= 0.996;
+        if (Math.hypot(this.ball.vx, this.ball.vy) < 4.0) {
+          const a = Math.atan2(this.ball.vy, this.ball.vx);
+          this.ball.vx = Math.cos(a) * 4.2;
+          this.ball.vy = Math.sin(a) * 4.2;
+        }
 
+        const inCenterGate = this.ball.x > 95 && this.ball.x < 225;
         if (this.ball.x < 14 + this.ball.r) {
           this.ball.x = 14 + this.ball.r;
           this.ball.vx = Math.abs(this.ball.vx);
@@ -170,66 +187,74 @@ window.GameModules.cyberpong = {
           SFX.click();
         }
 
-        const p0 = this.paddles.at(0);
-        if (this.ball.vy > 0 && this.ball.y + this.ball.r >= p0.y - p0.h / 2 && this.ball.y - this.ball.r <= p0.y + p0.h / 2) {
-          if (Math.abs(this.ball.x - p0.x) <= p0.w / 2 + this.ball.r) {
-            const hitOffset = (this.ball.x - p0.x) / (p0.w / 2);
-            const bounceAng = hitOffset * 1.05;
-            this.ball.spd = Math.min(11.5, this.ball.spd + 0.25);
-            this.ball.vx = Math.sin(bounceAng) * this.ball.spd;
-            this.ball.vy = -Math.abs(Math.cos(bounceAng) * this.ball.spd);
-            this.ball.y = p0.y - p0.h / 2 - this.ball.r;
-            SFX.move();
-            Core.spawnParticles(this.particles, this.ball.x, this.ball.y, '#10b981', 8);
+        if (!inCenterGate) {
+          if (this.ball.y < 14 + this.ball.r) {
+            this.ball.y = 14 + this.ball.r;
+            this.ball.vy = Math.abs(this.ball.vy);
+            SFX.click();
+          }
+          if (this.ball.y > 426 - this.ball.r) {
+            this.ball.y = 426 - this.ball.r;
+            this.ball.vy = -Math.abs(this.ball.vy);
+            SFX.click();
           }
         }
 
-        const p1 = this.paddles.at(1);
-        if (this.ball.vy < 0 && this.ball.y - this.ball.r <= p1.y + p1.h / 2 && this.ball.y + this.ball.r >= p1.y - p1.h / 2) {
-          if (Math.abs(this.ball.x - p1.x) <= p1.w / 2 + this.ball.r) {
-            const hitOffset = (this.ball.x - p1.x) / (p1.w / 2);
-            const bounceAng = hitOffset * 1.05;
-            this.ball.spd = Math.min(11.5, this.ball.spd + 0.25);
-            this.ball.vx = Math.sin(bounceAng) * this.ball.spd;
-            this.ball.vy = Math.abs(Math.cos(bounceAng) * this.ball.spd);
-            this.ball.y = p1.y + p1.h / 2 + this.ball.r;
+        for (let s = 0; s < 2; s++) {
+          const pd = this.paddles.at(s);
+          const dx = this.ball.x - pd.x;
+          const dy = this.ball.y - pd.y;
+          const dist = Math.hypot(dx, dy);
+          const minD = pd.r + this.ball.r;
+          if (dist > 0 && dist < minD) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            this.ball.x = pd.x + nx * (minD + 1);
+            this.ball.y = pd.y + ny * (minD + 1);
+            const pvx = (pd.x - pd.px) * 0.45;
+            const pvy = (pd.y - pd.py) * 0.45;
+            const spd = Math.min(11.5, Math.max(5.5, Math.hypot(this.ball.vx, this.ball.vy) + 0.4));
+            this.ball.vx = nx * spd + pvx;
+            this.ball.vy = ny * spd + pvy;
             SFX.move();
-            Core.spawnParticles(this.particles, this.ball.x, this.ball.y, '#38bdf8', 8);
+            Core.spawnParticles(this.particles, this.ball.x, this.ball.y, pd.color, 10);
           }
         }
-        if (this.ball.y < 6) {
+
+        if (this.ball.y < 8) {
           SFX.goal();
           Core.spawnParticles(this.particles, this.ball.x, 16, '#fde047', 22);
           this.scores.splice(0, 1, this.scores.at(0) + 1);
           this.updateHUD();
-          if (!this.isOnline && this.scores.at(0) >= this.targetPts) {
+          if (this.scores.at(0) >= this.targetPts) {
+            this.gameEnded = true;
             SFX.win();
+            cancelAnimationFrame(this.raf);
             if (!this.is2P && this.level < 12) {
-              this.api.unlockLevel(this.level + 1);
+              if (this.api.unlockLevel) this.api.unlockLevel(this.level + 1);
               Core.toast(`🎉 Stage ${this.level} Cleared!`);
               this.level++;
               this.setupMatch();
             } else {
-              cancelAnimationFrame(this.raf);
-              return this.api.onWin(this.is2P ? '🔵 P1 (Cyber Pong Champion!)' : 'P1 (Cyber Pong Master - 12 Stages!)');
+              const winTxt = this.is2P ? '🔵 P1 (Cyber Smash Champion!)' : '🔵 You (Cyber Smash Master!)';
+              if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
+              return this.api.onWin(winTxt);
             }
           } else {
             this.resetBall(-1);
           }
-        } else if (this.ball.y > 434) {
+        } else if (this.ball.y > 432) {
           SFX.goal();
           Core.spawnParticles(this.particles, this.ball.x, 424, '#f43f5e', 22);
           this.scores.splice(1, 1, this.scores.at(1) + 1);
           this.updateHUD();
-          if (!this.isOnline && this.scores.at(1) >= this.targetPts) {
-            if (this.is2P) {
-              SFX.win();
-              cancelAnimationFrame(this.raf);
-              return this.api.onWin('🔴 P2 (Cyber Pong Champion!)');
-            }
-            SFX.capture();
-            Core.toast('🤖 বট জিতেছে! আবার চেষ্টা করুন');
-            this.setupMatch();
+          if (this.scores.at(1) >= this.targetPts) {
+            this.gameEnded = true;
+            SFX.win();
+            cancelAnimationFrame(this.raf);
+            const winTxt = this.is2P ? '🔴 P2 (Cyber Smash Champion!)' : '🤖 Smart Bot';
+            if (this.isOnline) this.api.syncMove({ type: 'win', winnerText: winTxt });
+            return this.api.onWin(winTxt);
           } else {
             this.resetBall(1);
           }
@@ -241,13 +266,8 @@ window.GameModules.cyberpong = {
             type: 'sync',
             scores: this.scores,
             p0x: Math.round(this.paddles.at(0).x),
-            ball: {
-              x: Number(this.ball.x.toFixed(1)),
-              y: Number(this.ball.y.toFixed(1)),
-              vx: Number(this.ball.vx.toFixed(2)),
-              vy: Number(this.ball.vy.toFixed(2)),
-              spd: Number(this.ball.spd.toFixed(2))
-            }
+            p0y: Math.round(this.paddles.at(0).y),
+            ball: { x: Number(this.ball.x.toFixed(1)), y: Number(this.ball.y.toFixed(1)), vx: Number(this.ball.vx.toFixed(2)), vy: Number(this.ball.vy.toFixed(2)) }
           });
         }
       } else {
@@ -255,58 +275,34 @@ window.GameModules.cyberpong = {
         this.ball.y += this.ball.vy;
         this.ball.x += (this.netBall.x - this.ball.x) * 0.35;
         this.ball.y += (this.netBall.y - this.ball.y) * 0.35;
-        const p1 = this.paddles.at(1);
-        if (this.ball.vy < 0 && this.ball.y - this.ball.r <= p1.y + p1.h / 2 && this.ball.y + this.ball.r >= p1.y - p1.h / 2) {
-          if (Math.abs(this.ball.x - p1.x) <= p1.w / 2 + this.ball.r) {
-            this.ball.vy = Math.abs(this.ball.vy);
-            this.ball.y = p1.y + p1.h / 2 + this.ball.r;
-          }
-        }
       }
     }
 
     const ctx = this.ctx;
     ctx.save();
-    if (this.flipView) {
-      ctx.translate(320, 440);
-      ctx.rotate(Math.PI);
-    }
+    if (this.flipView) { ctx.translate(320, 440); ctx.rotate(Math.PI); }
 
-    ctx.fillStyle = '#04130f';
-    ctx.fillRect(0, 0, 320, 440);
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(12, 12, 296, 416);
+    ctx.fillStyle = '#04130f'; ctx.fillRect(0, 0, 320, 440);
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(95, 12); ctx.lineTo(12, 12); ctx.lineTo(12, 428); ctx.lineTo(95, 428); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(225, 12); ctx.lineTo(308, 12); ctx.lineTo(308, 428); ctx.lineTo(225, 428); ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
-    ctx.setLineDash(new Array(8, 8));
-    ctx.beginPath();
-    ctx.moveTo(14, 220);
-    ctx.lineTo(306, 220);
-    ctx.stroke();
-    ctx.setLineDash(new Array());
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(14, 220); ctx.lineTo(306, 220); ctx.stroke();
+    ctx.beginPath(); ctx.arc(160, 220, 42, 0, Math.PI * 2); ctx.stroke();
 
     this.paddles.forEach((pd) => {
-      ctx.fillStyle = pd.color;
-      ctx.beginPath();
-      ctx.roundRect(pd.x - pd.w / 2, pd.y - pd.h / 2, pd.w, pd.h, 6);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      ctx.fillStyle = pd.color; ctx.beginPath(); ctx.arc(pd.x, pd.y, pd.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.beginPath(); ctx.arc(pd.x, pd.y, pd.r * 0.45, 0, Math.PI * 2); ctx.stroke();
     });
 
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(this.ball.x, this.ball.y, this.ball.r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(this.ball.x, this.ball.y, this.ball.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
 
     Core.updateAndDrawParticles(ctx, this.particles);
     ctx.restore();
-    this.raf = requestAnimationFrame(() => this.loop());
+    if (!this.gameEnded) this.raf = requestAnimationFrame(() => this.loop());
   },
-  destroy() {
-    cancelAnimationFrame(this.raf);
-    this.canvas = null;
-  }
+  destroy() { cancelAnimationFrame(this.raf); this.canvas = null; }
 };
