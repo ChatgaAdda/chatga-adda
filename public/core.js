@@ -93,7 +93,7 @@ const GAMES_LIST = new Array(
   { id: 'carrompro', name: 'Carrom Striker Pro', sub: 'Slider Aim + Drag & 1v1', icon: '👑', badge: 'PRO • 12 Lvl', maxLvl: 12 },
   { id: 'knifehit', name: 'Knife Master 1v1', sub: '12 Bosses & Bot 1v1', icon: '🗡️', badge: 'NEW • 12 Lvl', maxLvl: 12 },
   { id: 'connect4', name: 'Connect 4 Pro', sub: '12 Grids & Smart Bot', icon: '🟡', badge: 'NEW • 12 Lvl', maxLvl: 12 },
-  { id: 'cyberpong', name: 'Cyber Pong 1v1', sub: '12 Stages & Neon 1v1', icon: '💠', badge: 'NEW • 12 Lvl', maxLvl: 12 },
+  { id: 'cyberpong', name: 'Cyber Pong 1v1', sub: 'No Walls • 360° Open Arena', icon: '💠', badge: 'Open 1v1', maxLvl: 0 },
   { id: 'towerstack', name: 'Tower Stack 3D', sub: '12 Towers & Bot 1v1', icon: '🏗️', badge: 'NEW • 12 Lvl', maxLvl: 12 },
   { id: 'dotboxes', name: 'Dots & Boxes Pro', sub: '12 Grids & Box Capture', icon: '🔲', badge: 'NEW • 12 Lvl', maxLvl: 12 },
   { id: 'memoryflip', name: 'Memory Duel 1v1', sub: '3s Preview & Pair Battle', icon: '🃏', badge: 'NEW • 12 Lvl', maxLvl: 12 },
