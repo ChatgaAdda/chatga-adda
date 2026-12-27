@@ -3,7 +3,7 @@
   "name": "Chatga Adda",
   "short_name": "Chatga Adda",
   "description": "40-in-1 Offline and Online Multiplayer Game Hub",
-  "start_url": "/",
+  "start_url": "/?playstore=1",
   "scope": "/",
   "display": "standalone",
   "background_color": "#022c22",
