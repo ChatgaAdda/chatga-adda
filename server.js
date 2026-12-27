@@ -169,12 +169,12 @@ app.get('/privacy', (req, res) => {
 });
 
 app.get('/.well-known/assetlinks.json', (req, res) => {
-  const sha256Fp = process.env.SHA256_FINGERPRINT || 'REPLACE_WITH_PWABUILDER_SHA256';
+  const sha256Fp = process.env.SHA256_FINGERPRINT || '84:B5:43:31:A2:48:48:80:2B:0F:B7:8F:5C:B8:C1:7F:D3:B7:3A:8F:D2:BF:C3:53:B2:57:61:94:A1:D9:99:68';
   res.json([{
     relation: ['delegate_permission/common.handle_all_urls'],
     target: {
       namespace: 'android_app',
-      package_name: 'com.chatgaadda.app',
+      package_name: 'com.onrender.chatga_adda.twa',
       sha256_cert_fingerprints: [sha256Fp]
     }
   }]);
