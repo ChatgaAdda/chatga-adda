@@ -145,6 +145,40 @@ function awardRoomVictory(room, winnerPlayerId, reasonText) {
 }
 
 app.get('/ping', (req, res) => res.status(200).send('pong'));
+app.get('/privacy', (req, res) => {
+  res.send(`<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy - Chatga Adda</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 30px auto; padding: 0 16px; line-height: 1.7; color: #1e293b; }
+    h1 { color: #064e3b; }
+  </style>
+</head>
+<body>
+  <h1>Privacy Policy — Chatga Adda (চাটগাঁ আড্ডা)</h1>
+  <p><strong>Effective Date:</strong> December 2026</p>
+  <p>Chatga Adda is an offline and online multiplayer mini-games hub. We store your player nickname, coin balance, and game progress locally on your device and on our secure server to enable multiplayer gameplay.</p>
+  <p><strong>Microphone Permission:</strong> Audio permission is requested strictly when you manually turn on the live voice chat during an online multiplayer match. Audio is streamed peer-to-peer and is never recorded or stored.</p>
+  <p><strong>Data Security:</strong> We do not sell, rent, or share any personal data with third parties.</p>
+  <p><strong>Contact Us:</strong> For any questions or data deletion requests, contact us at <a href="https://wa.me">01871682222</a>.</p>
+</body>
+</html>`);
+});
+
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  const sha256Fp = process.env.SHA256_FINGERPRINT || 'REPLACE_WITH_PWABUILDER_SHA256';
+  res.json([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: {
+      namespace: 'android_app',
+      package_name: 'com.chatgaadda.app',
+      sha256_cert_fingerprints: [sha256Fp]
+    }
+  }]);
+});
 app.get('/api/config', (req, res) => res.json(siteConfig));
 
 app.post('/api/order', (req, res) => {
