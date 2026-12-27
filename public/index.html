@@ -249,5 +249,35 @@
   <script src="/games/dotboxes.js"></script>
   <script src="/games/memoryflip.js"></script>
   <script src="/games/penaltykick.js"></script>
+    <script>
+    (function() {
+      if (location.search.includes('playstore=1') || localStorage.getItem('cg_ps_mode') === '1') {
+        localStorage.setItem('cg_ps_mode', '1');
+        document.addEventListener('DOMContentLoaded', function() {
+          document.querySelectorAll('[onclick*="storeModal"]').forEach(function(el) {
+            if (el.classList.contains('coin-badge')) {
+              el.removeAttribute('onclick');
+              var plus = el.querySelector('.plus-tag');
+              if (plus) plus.style.display = 'none';
+            } else {
+              el.style.display = 'none';
+            }
+          });
+
+          var storeModal = document.getElementById('storeModal');
+          if (storeModal) storeModal.remove();
+
+          document.querySelectorAll('.promo-grid, .amarkhata-card, .app-download-card').forEach(function(el) {
+            el.style.display = 'none';
+          });
+
+          var notice = document.getElementById('noticeText');
+          if (notice) {
+            notice.innerText = '🇧🇩 স্বাগতম Chatga Adda-তে! ৪০টি প্রিমিয়াম গেম খেলুন ফ্রি অফলাইন ও অনলাইনে! 🎁 প্রতিদিন ফ্রি কয়েন বোনাস নিন!';
+          }
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
