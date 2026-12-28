@@ -249,11 +249,273 @@
   <script src="/games/dotboxes.js"></script>
   <script src="/games/memoryflip.js"></script>
   <script src="/games/penaltykick.js"></script>
-    <script>
+  <script>
     (function() {
-      if (location.search.includes('playstore=1') || localStorage.getItem('cg_ps_mode') === '1') {
+      var isPlayStore = location.search.includes('playstore=1') || localStorage.getItem('cg_ps_mode') === '1';
+      if (isPlayStore) {
         localStorage.setItem('cg_ps_mode', '1');
-        document.addEventListener('DOMContentLoaded', function() {
+      }
+
+      var savedLang = localStorage.getItem('cg_lang');
+      var sysLang = (navigator.language || '').toLowerCase();
+      var currentLang = savedLang || (sysLang.startsWith('bn') ? 'bn' : 'en');
+
+      var dict = {
+        '(চাটগাঁ আড্ডা)': '(Chattogram Hub)',
+        'স্বাগতম Chatga Adda-তে! ৪০টি প্রিমিয়াম গেম খেলুন ফ্রি অফলাইন ও অনলাইনে!': 'Welcome to Chatga Adda! Play 40 premium games free offline & online!',
+        'অফলাইন অ্যাপ (APK) ডাউনলোড করতে নিচে Scroll করুন ⬇': 'Scroll down to install the Offline App ⬇',
+        'প্রতিদিন ফ্রি কয়েন বোনাস নিন!': 'Claim your free daily coin bonus!',
+        '🏆 জয়:': '🏆 Wins:',
+        '🎁 ডেইলি বোনাস': '🎁 Daily Bonus',
+        '🛒 কয়েন স্টোর': '🛒 Coin Store',
+        'সেরা দামে ফ্যাশন ও গ্যাজেট শপিং': 'Best deals on fashion & gadgets',
+        'ফ্রি ফায়ার ও গেম টপ-আপ ২৪/৭': 'Free Fire & game top-up 24/7',
+        '🎮 ৪০-ইন-১ মেগা গেম হাব (অফলাইন ফ্রি ও অনলাইন মাল্টিপ্লেয়ার)': '🎮 40-in-1 Mega Game Hub (Free Offline & Online Multiplayer)',
+        '🔍 ৪০টি গেমের মধ্যে পছন্দের গেম খুঁজুন...': '🔍 Search among 40 games...',
+        'ডিজিটাল টালিখাতা ও রিচার্জ': 'Digital Ledger & Mobile Recharge',
+        'ব্যবসার বাকি হিসাব ও মোবাইল রিচার্জের সেরা অ্যাপ': 'Best app for business accounting & mobile recharge',
+        '🚀 AmarKhata ওপেন করুন ➔': '🚀 Open AmarKhata ➔',
+        'ইন্টারনেট ছাড়াই ৪০টি গেম অফলাইনে খেলতে অ্যাপটি ইনস্টল করুন!': 'Install the app to play 40 games offline without internet!',
+        'ফোনে ইনস্টল করার নিয়ম:': 'How to install on phone:',
+        'ব্রাউজারের মেনু': 'Tap browser menu',
+        'তে চাপ দিয়ে': 'and select',
+        'সিলেক্ট করুন।': 'to install.',
+        '🎧 ২৪/৭ কাস্টমার সাপোর্ট (চাটগাঁ আড্ডা)': '🎧 24/7 Customer Support (Chatga Adda)',
+        '🎧 ২৪/৭ কাস্টমার সাপোর্ট': '🎧 24/7 Customer Support',
+        '⏸ গেম বিরতি (Paused)': '⏸ Game Paused',
+        'Online Match Paused (সর্বোচ্চ ২ মিনিট)': 'Online Match Paused (Max 2 Mins)',
+        'আপনার বর্তমান গেমের অবস্থা সংরক্ষিত আছে। নিচের অপশন বেছে নিন:': 'Your current game state is saved. Choose an option below:',
+        '▶ Resume (খেলা চালিয়ে যান)': '▶ Resume Game',
+        '🔄 New Game (নতুন করে শুরু)': '🔄 Restart Game',
+        '🔢 Select Level (লেভেল বেছে নিন)': '🔢 Select Level',
+        '🏠 Exit to Lobby (লবিতে ফিরুন)': '🏠 Exit to Lobby',
+        '🎮 গেম মোড নির্বাচন করুন': '🎮 Select Game Mode',
+        'অফলাইনে বন্ধুদের সাথে বা বটের সাথে একদম ফ্রি খেলুন, অথবা অনলাইন রুম তৈরি করুন।': 'Play free offline with friends or smart bot, or create an online room.',
+        'বন্ধ করুন': 'Close',
+        '🌐 অনলাইন রুমে জয়েন করুন': '🌐 Join Online Room',
+        'বন্ধুর দেওয়া ৪ ডিজিটের রুম কোডটি লিখুন (এন্ট্রি ফি: ৫০ কয়েন):': 'Enter your friend\'s 4-digit room code (Entry fee: 50 Coins):',
+        'রুমে প্রবেশ করুন ➔': 'Enter Room ➔',
+        '🛒 Chatga Adda কয়েন স্টোর': '🛒 Chatga Adda Coin Store',
+        'প্যাকেজ সিলেক্ট করে নিচের নম্বরে টাকা পাঠান এবং TrxID সাবমিট করুন:': 'Select a package, send money to the number below & submit TrxID:',
+        'যে নম্বর থেকে টাকা পাঠিয়েছেন...': 'Sender phone number...',
+        'Transaction ID (TrxID) লিখুন...': 'Enter Transaction ID (TrxID)...',
+        '✅ পেমেন্ট সাবমিট করুন': '✅ Submit Payment',
+        'কয়েন ক্রয় বা যেকোনো সাহায্যের জন্য সরাসরি যোগাযোগ করুন:': 'Contact us directly for support or inquiries:',
+        'বলটি ওপরের দিকে সোয়াইপ করে ৬ গোল করুন!': 'Swipe the ball upward to score 6 goals!',
+        'ধনুক টেনে ধরে লক্ষ্য স্থির করে তীর ছুড়ুন! (Wind বাতাসের দিক খেয়াল রাখুন)': 'Pull the bow, aim, and release to shoot! (Watch wind direction)',
+        'টেনে বা বাটনে সরান': 'Drag or use buttons',
+        '◀ বামে': '◀ Left',
+        'ডানে ▶': 'Right ▶',
+        'প্রতিপক্ষ ৬ গোল করে জয়ী হয়েছে!': 'Opponent scored 6 goals and won!',
+        'শিল্ড রক্ষা করেছে!': 'Shield protected you!',
+        'কাঁটায় লেগেছে! আবার শুরু হচ্ছে...': 'Hit a spike! Restarting...',
+        'কাঁটায় লেগেছে! প্রতিপক্ষ জয়ী হয়েছে': 'Hit a spike! Opponent won!',
+        'দুপাশে ৫০% বাউন্স ওয়াল • প্রতিপক্ষের অর্ধেক পার করলেই গোল (First to 7)!': '50% side bounce walls • Cross opponent half to score (First to 7)!',
+        'নিয়ম: যেকোনো কলামে ট্যাপ করে গুটি ফেলুন!': 'Rule: Tap any column to drop your disc!',
+        'পাশাপাশি (—), উপর-নিচে (|) বা কোনাকুনি (/) ৪টি গুটি মেলালেই জয়!': 'Connect 4 horizontally (—), vertically (|), or diagonally (/) to win!',
+        'এই কলামটি ভরে গেছে! অন্য কলামে ফেলুন': 'Column is full! Try another column',
+        'বট ৪টি মিলিয়েছে! আবার চেষ্টা করুন': 'Bot connected 4! Try again',
+        'রাউন্ড জয়! পরবর্তী রাউন্ড শুরু হচ্ছে...': 'Round won! Starting next round...',
+        'বোর্ড পূর্ণ! ম্যাচ ড্র — নতুন বোর্ড...': 'Board full! Match draw — resetting...',
+        'বলের রঙ দিয়ে পার হোন!': 'Pass through the matching color!',
+        'ভুল রঙে লেগেছে! আবার চেষ্টা করুন': 'Hit the wrong color! Try again',
+        'পজিশন': 'Position',
+        'নিশানা': 'Angle',
+        '(অথবা স্ট্রাইকার টেনে মারুন)': '(or drag striker to shoot)',
+        'গুটি পকেটে! বোনাস শট!': 'Coin potted! Bonus shot!',
+        'এখন Bijoy-এর পালা! প্রস্তুত হলে নিচের বাটনে চাপ দিন।': 'Now it\'s Bijoy\'s turn! Tap below when ready.',
+        'এর দূরত্ব:': 'Distance:',
+        'সব ব্লক ভেঙে লেভেল জিতুন!': 'Break all blocks to clear the level!',
+        'সব লাইফ শেষ! লেভেল আবার শুরু হচ্ছে...': 'Out of lives! Restarting level...',
+        'ব্লক নিচে নেমেছে! বাকি লাইফ:': 'Blocks reached bottom! Lives left:',
+        'প্যাডেল সরিয়ে সব ইট ভাঙুন': 'Move paddle to break all bricks',
+        'গেম ওভার!': 'Game Over!',
+        'সোয়াইপ করে গর্তে (+3) বা বোর্ডে (+1) ফেলুন • First to 21!': 'Swipe to toss into hole (+3) or board (+1) • First to 21!',
+        'ধাক্কা লেগে আগের ব্যাগ গর্তে পড়েছে!': 'Knocked previous bag into the hole!',
+        'বোর্ডের বাইরে পড়েছে!': 'Landed off the board!',
+        '৪টি ব্যাগ শেষ! নতুন রাউন্ড...': 'All 4 bags tossed! Next round...',
+        'প্রতিপক্ষ ২১ পয়েন্ট করে জয়ী হয়েছে!': 'Opponent reached 21 points and won!',
+        'সব রিং সংগ্রহ করে দরজায় যান': 'Collect all rings and reach the door',
+        'টি রিং বাদ পড়েছে!': 'ring(s) missed behind!',
+        'পেছনে যান)': 'go back)',
+        'পরের রিং সামনে': 'Next ring ahead',
+        'দূরে (বাকি:': 'away (Left:',
+        'সব রিং সংগ্রহ হয়েছে! এখন সবুজ দরজায় প্রবেশ করুন!': 'All rings collected! Enter the green door now!',
+        'সময় শেষ! আবার চেষ্টা করুন': 'Time\'s up! Try again',
+        '১টি লাইফ কমেছে! শেষ চেকপয়েন্ট থেকে শুরু হচ্ছে...': 'Lost 1 life! Respawning at checkpoint...',
+        'সব লাইফ শেষ! লেভেল রিস্টার্ট হচ্ছে': 'Out of lives! Restarting level...',
+        'সম্পূর্ণ! পরের এরিয়ায় যাচ্ছেন...': 'Cleared! Moving to next area...',
+        'Bot পরাজিত!': 'Bot Defeated!',
+        'টার্গেট পূর্ণ!': 'Target Reached!',
+        'শুরু হচ্ছে...': 'starting...',
+        'আপনার দেয়াল উপরে উঠে গেছে! আবার চেষ্টা করুন': 'Your wall reached the top! Try again',
+        'আপনার দেয়াল উপরে উঠে যাওয়ায় প্রতিপক্ষ জয়ী হয়েছে!': 'Your wall overflowed! Opponent won!',
+        'ছুরিতে ধাক্কা লেগেছে!': 'Hit another knife!',
+        'ঢালে ধাক্কা লেগেছে!': 'Hit the shield!',
+        'আপেল কাটা হয়েছে!': 'Apple sliced!',
+        'আপেল কাটলে +৩০ বোনাস!': 'Slice apple for +30 Bonus!',
+        'আঙুল দিয়ে স্ট্রাইকার সরিয়ে ১০ গোল করুন!': 'Drag striker to score 10 goals!',
+        'স্ক্রিনে আঙুল বা মাউস ঘষে ফল কাটুন!': 'Swipe across screen to slice fruits!',
+        'বোমা এড়িয়ে চলুন!': 'Avoid bombs!',
+        'বোমা লেগেছে! আবার শুরু হচ্ছে...': 'Hit a bomb! Restarting...',
+        '১ম ইনিংস শেষ! টার্গেট:': '1st Innings over! Target:',
+        'বট টার্গেট চেজ করেছে! আবার খেলুন': 'Bot chased the target! Play again',
+        'বট জিতেছে! আবার চেষ্টা করুন': 'Bot won! Try again',
+        'আপনি পড়ে গেছেন! প্রতিপক্ষ জয়ী হয়েছে': 'You crashed! Opponent won!',
+        'পাইপে ধাক্কা লেগেছে! আবার শুরু হচ্ছে...': 'Hit a pipe! Restarting...',
+        'এখন Player 2-এর পালা! প্রস্তুত হলে নিচের বাটনে চাপ দিন।': 'Now Player 2\'s turn! Tap below when ready.',
+        'আপনি পরাজিত হয়েছেন!': 'You lost!',
+        '৫ বার বাধায় পড়ে আউট হয়েছেন! আবার শুরু হচ্ছে...': 'Hit obstacles 5 times! Restarting...',
+        'বাকি:': 'Left:',
+        'লাইফ:': 'Lives:',
+        'দুটি ডটের মাঝের লাইনে ট্যাপ করে ঘর (Box) দখল করুন! ঘর বানালে বোনাস চাল পাবেন।': 'Tap between two dots to claim a box! Completing a box gives a bonus turn.',
+        'ঘর দখল': 'Box captured',
+        'বোনাস চাল পেয়েছেন!': 'Bonus turn earned!',
+        'বট বেশি ঘর দখল করেছে! আবার চেষ্টা করুন': 'Bot captured more boxes! Try again',
+        'ডার্টটি ওপরের দিকে সোয়াইপ করে ছুড়ুন! (প্রতি টার্নে ৩টি ডার্ট)': 'Swipe dart upward to throw! (3 darts per turn)',
+        'পোস্টের বাইরে গেছে!': 'Missed the goalpost!',
+        'বলটি ওপরের দিকে সোয়াইপ করে গোলপোস্টে কিক নিন! (গোলকিপারকে ফাঁকি দিন)': 'Swipe ball upward to kick into goal! (Beat the keeper)',
+        'গোলকিপার ধরে ফেলেছে!': 'Saved by the keeper!',
+        'বিশেষ অস্ত্র': 'Special Weapon',
+        'শিপ ধ্বংস হয়েছে!': 'Ship destroyed!',
+        'ধাক্কা খেয়েছে! বাকি লাইফ:': 'Crashed! Lives left:',
+        '৪টি লাইফ শেষ! লেভেল ১ থেকে রিস্টার্ট হচ্ছে...': 'All 4 lives lost! Restarting from Level 1...',
+        'সাদা বল (Cue Ball) টেনে ধরে শট দিন!': 'Drag the white Cue Ball to shoot!',
+        'মাঝখানের ঘর (Exit Door) খুলে গেছে! ঘরে প্রবেশ করুন!': 'Center Exit Door is open! Enter now!',
+        'দানব জমে গেছে': 'Monsters frozen',
+        'রাজকীয় হীরা!': 'Royal Diamond!',
+        'জমে থাকা দানব ধরা পড়েছে!': 'Caught frozen monster!',
+        '৩ বার ধরা পড়েছেন! লেভেল ১ থেকে রিস্টার্ট হচ্ছে...': 'Caught 3 times! Restarting from Level 1...',
+        'ধরা পড়েছে! বাকি লাইফ:': 'Caught! Lives left:',
+        'সময় শেষ!': 'Time\'s up!',
+        'গর্ত থেকে বের হওয়া': 'Tap fast on emerging',
+        'এ দ্রুত ট্যাপ করুন!': '!',
+        'বোমায় লেগেছে!': 'Hit a bomb!',
+        'সময় শেষ! টার্গেট পূর্ণ হয়নি, আবার চেষ্টা করুন': 'Time\'s up! Target not reached, try again',
+        'একই জোড়া কার্ড মিলান!': 'Match identical pairs!',
+        'মনে রাখুন (২ সেকেন্ড প্রিভিউ):': 'Memorize (2s preview):',
+        'এখন প্রতিপক্ষের চাল!': 'Opponent\'s turn!',
+        'প্লেয়ারদের নাম পরিবর্তন করুন': 'Edit Player Names',
+        'সেভ করুন': 'Save',
+        'বাতিল': 'Cancel',
+        'প্লেয়ারদের নাম সেভ হয়েছে!': 'Player names saved!',
+        'জোড় চালু': 'Pair ON',
+        'জোড় চালুন': 'Move Pair',
+        'জোড় লক (স্টপে বসাতে হবে)': 'Pair Locked (Reach safe star)',
+        'জমা (আবার মারুন):': 'Rolled (Roll again):',
+        'চাল দিন:': 'Move token:',
+        'আগে সব ডাইস মারা শেষ করুন!': 'Finish rolling all dice first!',
+        'আগে জমা থাকা ডাইস চাল শেষ করুন!': 'Move your rolled dice first!',
+        'সময় শেষ! চাল বাতিল': 'Time\'s up! Turn skipped',
+        '৫ বার চাল মিস করায় আপনি পরাজিত হয়েছেন!': 'Missed 5 turns! You forfeited!',
+        'একসাথে ৩টি ছক্কা! আগের সব চাল বাতিল!': 'Three 6s in a row! Moves cancelled!',
+        'ছক্কা পড়েছে! এখন টিমমেটের গুটি টানতে পারবেন!': 'Rolled a 6! You can now move teammate\'s tokens!',
+        'ছক্কা জমা হয়েছে! আগে সব ডাইস মারা শেষ করুন': '6 banked! Finish rolling first',
+        'টিমমেটকে সাহায্য করতে আগে ১টি ছক্কা (৬) মারতে হবে!': 'Roll a 6 first to help your teammate!',
+        'জোড় নিরাপদ ঘরে পৌঁছেছে! এখন সিঙ্গেল চালাতে পারবেন': 'Pair reached safe zone! Single moves unlocked',
+        'ঘর থেকে গুটি বের হয়েছে! বোনাস ডাইস!': 'Token unlocked! Bonus roll!',
+        'গুটি পাকা হয়েছে! বোনাস ডাইস!': 'Token reached home! Bonus roll!',
+        'গুটি কাটা পড়েছে! বোনাস ডাইস!': 'Opponent token captured! Bonus roll!',
+        'আপনার ৪টি গুটি পাকা হয়েছে! পরের চালে ৬ মারলে টিমমেটকে সাহায্য করতে পারবেন!': 'All 4 tokens home! Roll a 6 next turn to help teammate!',
+        'রাউন্ড জিতল! পরের রাউন্ড...': 'won the round! Next round...',
+        'নতুন রাউন্ড শুরু হয়েছে!': 'New round started!',
+        '৩+ বাবল মেলালেই বোনাস শট! ট্যাপ বা ড্র্যাগ করে ফাটান!': 'Match 3+ bubbles for a bonus shot! Tap or drag to pop!',
+        'বোনাস শট!': 'Bonus Shot!',
+        'বাবল নিচে নেমে গেছে! বোর্ড রিসেট...': 'Bubbles reached bottom! Resetting...',
+        '৩টি ঘর একসাথে মিলিয়ে পয়েন্ট জিতুন!': 'Match 3 in a row to score!',
+        'ম্যাচ ড্র হয়েছে! আবার শুরু হচ্ছে...': 'Match draw! Restarting...',
+        'ট্যাংক ধ্বংস করেছে!': 'destroyed the tank!',
+        'আপনার ট্যাংক ধ্বংস হয়েছে! আবার চেষ্টা করুন': 'Your tank was destroyed! Try again',
+        'তীর ছোড়ার পালা': '\'s turn to shoot',
+        'বাতাস:': 'Wind:',
+        'তীর ছুড়ুন': 'FIRE ARROW',
+        'আপনার পালা (বাম পাশ)': 'Your Turn (Left Side)',
+        'আপনার পালা (ডান পাশ)': 'Your Turn (Right Side)',
+        'প্রতিপক্ষ নিশানা ঠিক করছে...': 'Opponent is aiming...',
+        'তীর লেগেছে!': 'Arrow hit!',
+        'ঠিক সময়ে ট্যাপ করে ব্লক বসান!': 'Tap at the right moment to stack!',
+        'ব্লক মিস হয়েছে! আবার চেষ্টা করুন': 'Missed the block! Try again',
+        'অনলাইন রুম তৈরি করতে ইন্টারনেট প্রয়োজন!': 'Internet required to create an online room!',
+        'অনলাইন ম্যাচ খেলতে ৫০ কয়েন প্রয়োজন!': '50 Coins required to play online match!',
+        'অনলাইন রুমে জয়েন করতে ইন্টারনেট প্রয়োজন!': 'Internet required to join an online room!',
+        'অনলাইন ম্যাচে জয়েন করতে ৫০ কয়েন প্রয়োজন!': '50 Coins required to join an online match!',
+        '৪ ডিজিটের রুম কোড দিন!': 'Enter a valid 4-digit room code!',
+        'ডেইলি বোনাস নিতে ইন্টারনেট সংযোগ প্রয়োজন!': 'Internet required to claim daily bonus!',
+        'সাপোর্ট বাটন ২ মিনিটের জন্য বন্ধ করা হয়েছে': 'Support button hidden for 2 minutes',
+        'ম্যাচ শেষ না হওয়া পর্যন্ত চলবে': 'Full match until a winner is decided',
+        'ম্যাচের সময় নির্বাচন করুন:': 'Select match duration:',
+        'প্লেয়ার ও টিম মোড নির্বাচন করুন:': 'Select players & team mode:',
+        'বাতিল করুন': 'Cancel',
+        'প্রতিপক্ষের জন্য অপেক্ষা করা হচ্ছে...': 'Waiting for opponent...',
+        'কোড কপি করুন': 'Copy Code',
+        'রুম কোড কপি হয়েছে!': 'Room code copied!',
+        'রুম বাতিল করুন (50 Coins ফেরত)': 'Cancel Room (50 Coins Refund)',
+        'রুম বাতিল হয়েছে — ৫০ কয়েন ফেরত দেওয়া হয়েছে!': 'Room cancelled — 50 Coins refunded!',
+        'প্রোফাইল নাম পরিবর্তন': 'Edit Profile Name',
+        'আপনার গেমার নাম লিখুন (সর্বোচ্চ ১৬ অক্ষর)': 'Enter your gamer name (Max 16 chars)',
+        'নাম সেভ করুন': 'Save Name',
+        'নাম পরিবর্তন হয়েছে:': 'Name updated to:',
+        'মেসেজ লিখুন...': 'Type a message...',
+        'এখনো কোনো মেসেজ নেই...': 'No messages yet...',
+        'মাইক্রোফোন বন্ধ করা হয়েছে': 'Microphone turned off',
+        'লাইভ ভয়েস চালু হয়েছে! প্রতিপক্ষ এখন শুনতে পাবে': 'Live voice ON! Opponent can hear you now',
+        'ব্রাউজার সেটিংস থেকে মাইক্রোফোন পারমিশন Allow করুন!': 'Please allow microphone permission in settings!',
+        'মিনিট': 'Mins',
+        'রুম তৈরি করুন': 'Create Room',
+        'প্রতি ম্যাচে ৫০ কয়েন এন্ট্রি ফি • বিজয়ী পাবে পুরো পুল!': '50 Coins entry fee • Winner takes the entire pool!',
+        'জয়ী!': 'Won!',
+        'জয়ী হয়েছে!': 'has won!',
+        'অভিনন্দন!': 'Congratulations!',
+        'কোনো গেম পাওয়া যায়নি!': 'No games found!'
+      };
+      var keys = Object.keys(dict).sort(function(a, b) { return b.length - a.length; });
+
+      function translateString(str) {
+        if (!str || typeof str !== 'string' || !/[\u0980-\u09FF]/.test(str)) return str;
+        var out = str;
+        for (var i = 0; i < keys.length; i++) {
+          if (out.indexOf(keys[i]) !== -1) {
+            out = out.split(keys[i]).join(dict[keys[i]]);
+          }
+        }
+        return out;
+      }
+
+      if (currentLang === 'en' && window.CanvasRenderingContext2D) {
+        var origFillText = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function(text, x, y, maxWidth) {
+          var tr = translateString(String(text));
+          return maxWidth !== undefined ? origFillText.call(this, tr, x, y, maxWidth) : origFillText.call(this, tr, x, y);
+        };
+        var origStrokeText = CanvasRenderingContext2D.prototype.strokeText;
+        CanvasRenderingContext2D.prototype.strokeText = function(text, x, y, maxWidth) {
+          var tr = translateString(String(text));
+          return maxWidth !== undefined ? origStrokeText.call(this, tr, x, y, maxWidth) : origStrokeText.call(this, tr, x, y);
+        };
+      }
+
+      function translateNode(root) {
+        if (currentLang !== 'en' || !root) return;
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+        var node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && /[\u0980-\u09FF]/.test(node.nodeValue)) {
+            var translated = translateString(node.nodeValue);
+            if (translated !== node.nodeValue) node.nodeValue = translated;
+          }
+        }
+        if (root.querySelectorAll) {
+          root.querySelectorAll('[placeholder]').forEach(function(el) {
+            var ph = el.getAttribute('placeholder');
+            if (ph && /[\u0980-\u09FF]/.test(ph)) {
+              el.setAttribute('placeholder', translateString(ph));
+            }
+          });
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function() {
+        if (isPlayStore) {
           document.querySelectorAll('[onclick*="storeModal"]').forEach(function(el) {
             if (el.classList.contains('coin-badge')) {
               el.removeAttribute('onclick');
@@ -263,20 +525,47 @@
               el.style.display = 'none';
             }
           });
-
           var storeModal = document.getElementById('storeModal');
           if (storeModal) storeModal.remove();
-
           document.querySelectorAll('.promo-grid, .amarkhata-card, .app-download-card').forEach(function(el) {
             el.style.display = 'none';
           });
-
           var notice = document.getElementById('noticeText');
           if (notice) {
             notice.innerText = '🇧🇩 স্বাগতম Chatga Adda-তে! ৪০টি প্রিমিয়াম গেম খেলুন ফ্রি অফলাইন ও অনলাইনে! 🎁 প্রতিদিন ফ্রি কয়েন বোনাস নিন!';
           }
-        });
-      }
+        }
+
+        var actions = document.querySelector('.header-actions');
+        if (actions) {
+          var langBtn = document.createElement('button');
+          langBtn.id = 'langToggleBtn';
+          langBtn.className = 'icon-btn';
+          langBtn.style.cssText = 'width:auto; padding:0 8px; border-radius:14px; font-size:11px; font-weight:900;';
+          langBtn.innerText = currentLang === 'en' ? '🌐 বাংলা' : '🌐 EN';
+          langBtn.onclick = function() {
+            var next = currentLang === 'en' ? 'bn' : 'en';
+            localStorage.setItem('cg_lang', next);
+            location.reload();
+          };
+          actions.insertBefore(langBtn, actions.firstChild);
+        }
+
+        if (currentLang === 'en') {
+          translateNode(document.body);
+          var obs = new MutationObserver(function(mutations) {
+            mutations.forEach(function(m) {
+              if (m.type === 'childList') {
+                m.addedNodes.forEach(function(n) { translateNode(n); });
+              } else if (m.type === 'characterData' && m.target && /[\u0980-\u09FF]/.test(m.target.nodeValue)) {
+                var tr = translateString(m.target.nodeValue);
+                if (tr !== m.target.nodeValue) m.target.nodeValue = tr;
+              }
+            });
+          });
+          obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+        }
+      });
     })();
   </script>
 </body>
