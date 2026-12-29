@@ -22,6 +22,9 @@ const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const ADMIN_ID = String(process.env.ADMIN_CHAT_ID || '7086003511');
 const DATA_FILE = path.join(__dirname, 'data.json');
+const TURSO_URL = (process.env.TURSO_DATABASE_URL || '').trim();
+const TURSO_TOKEN = (process.env.TURSO_AUTH_TOKEN || '').trim();
+const USE_TURSO = Boolean(TURSO_URL && TURSO_TOKEN);
 
 const defaultConfig = {
   bkash: '01609471814',
@@ -35,7 +38,8 @@ const defaultConfig = {
   whatsappDisplay: '01871682222',
   telegramUrl: 'https://t.me/ShykatAllinOneBot',
   notice: '🎮 স্বাগতম Chatga Adda-তে! ৪০টি প্রিমিয়াম গেম খেলুন ফ্রি অফলাইন ও অনলাইনে! 🎁 প্রতিদিন ফ্রি কয়েন বোনাস নিন!',
-  gameOrder: []
+  gameOrder: [],
+  maintMode: false
 };
 
 let siteConfig = { ...defaultConfig };
@@ -46,14 +50,42 @@ const orders = new Map();
 let orderSeq = 1001;
 let totalApprovedOrders = 0;
 
-function loadDataFromDisk() {
+async function tursoExec(sql, args = []) {
+  if (!USE_TURSO) return null;
+  const httpUrl = TURSO_URL.replace('libsql://', 'https://').replace(/\/$/, '') + '/v2/pipeline';
+  const encodedArgs = args.map((v) => {
+    if (v === null || v === undefined) return { type: 'null' };
+    if (typeof v === 'number') return Number.isInteger(v) ? { type: 'integer', value: String(v) } : { type: 'float', value: v };
+    return { type: 'text', value: String(v) };
+  });
+  const res = await fetch(httpUrl, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + TURSO_TOKEN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requests: [{ type: 'execute', stmt: { sql, args: encodedArgs } }, { type: 'close' }] })
+  });
+  return res.json();
+}
+
+async function initTursoAndLoad() {
   try {
+    if (USE_TURSO) {
+      await tursoExec('CREATE TABLE IF NOT EXISTS kv_store (k TEXT PRIMARY KEY, v TEXT)');
+      const data = await tursoExec('SELECT v FROM kv_store WHERE k = ?', ['main_state']);
+      const rows = data?.results?.[0]?.response?.result?.rows || [];
+      if (rows.length > 0 && rows[0][0]?.value) {
+        const raw = JSON.parse(rows[0][0].value);
+        if (raw.siteConfig) siteConfig = { ...defaultConfig, ...raw.siteConfig };
+        if (Array.isArray(raw.players)) raw.players.forEach((p) => players.set(p.id, p));
+        if (raw.orderSeq) orderSeq = raw.orderSeq;
+        if (raw.totalApprovedOrders) totalApprovedOrders = raw.totalApprovedOrders;
+        console.log('Loaded Chatga Adda from Turso Cloud:', players.size, 'players');
+        return;
+      }
+    }
     if (fs.existsSync(DATA_FILE)) {
       const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       if (raw.siteConfig) siteConfig = { ...defaultConfig, ...raw.siteConfig };
-      if (Array.isArray(raw.players)) {
-        raw.players.forEach((p) => players.set(p.id, p));
-      }
+      if (Array.isArray(raw.players)) raw.players.forEach((p) => players.set(p.id, p));
       if (raw.orderSeq) orderSeq = raw.orderSeq;
       if (raw.totalApprovedOrders) totalApprovedOrders = raw.totalApprovedOrders;
     }
@@ -62,21 +94,20 @@ function loadDataFromDisk() {
   }
 }
 
+let _saveTimer = null;
 function saveDataToDisk() {
-  try {
-    const payload = {
-      siteConfig,
-      players: Array.from(players.values()),
-      orderSeq,
-      totalApprovedOrders
-    };
-    fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2), 'utf8');
-  } catch (e) {
-    console.error('Data save error:', e.message);
+  const payloadObj = { siteConfig, players: Array.from(players.values()), orderSeq, totalApprovedOrders };
+  const jsonStr = JSON.stringify(payloadObj);
+  try { fs.writeFileSync(DATA_FILE, jsonStr, 'utf8'); } catch (e) {}
+  if (USE_TURSO) {
+    clearTimeout(_saveTimer);
+    _saveTimer = setTimeout(() => {
+      tursoExec('INSERT OR REPLACE INTO kv_store (k, v) VALUES (?, ?)', ['main_state', jsonStr]).catch((e) => console.error('Turso save err:', e.message));
+    }, 600);
   }
 }
 
-loadDataFromDisk();
+initTursoAndLoad();
 let bot = null;
 if (BOT_TOKEN) {
   bot = new TelegramBot(BOT_TOKEN, { polling: true });
@@ -84,9 +115,10 @@ if (BOT_TOKEN) {
 }
 
 function sendAutoBackupToTelegram(reason) {
+  saveDataToDisk();
   if (!bot || !ADMIN_ID || !fs.existsSync(DATA_FILE)) return;
   bot.sendDocument(ADMIN_ID, DATA_FILE, {
-    caption: '💾 Chatga Adda Auto-Backup\n📌 কারণ: ' + reason + '\n👥 মোট প্লেয়ার: ' + players.size + ' জন'
+    caption: '💾 Chatga Adda Cloud Backup\n📌 কারণ: ' + reason + '\n👥 মোট প্লেয়ার: ' + players.size + ' জন'
   }).catch(() => {});
 }
 function getOrCreatePlayer(playerId, name, clientCoins = null, clientWins = null) {
@@ -559,10 +591,27 @@ if (bot) {
     bot.sendMessage(ADMIN_ID, '✅ ' + pid + ' এর বর্তমান ব্যালেন্স: ' + p.coins + ' Coins');
   });
 
+  bot.onText(/^\/maint_on$/, (msg) => {
+    if (!isAdmin(msg)) return;
+    siteConfig.maintMode = true;
+    saveDataToDisk();
+    io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, '🛠️ Chatga Adda Maintenance Mode চালু হয়েছে!');
+  });
+
+  bot.onText(/^\/maint_off$/, (msg) => {
+    if (!isAdmin(msg)) return;
+    siteConfig.maintMode = false;
+    saveDataToDisk();
+    io.emit('config_update', siteConfig);
+    bot.sendMessage(ADMIN_ID, '🟢 Chatga Adda Maintenance Mode বন্ধ হয়েছে!');
+  });
+
   bot.onText(/^\/stats$/, (msg) => {
     if (!isAdmin(msg)) return;
     bot.sendMessage(ADMIN_ID,
-      '📊 Chatga Adda লাইভ স্ট্যাটাস\n🟢 অনলাইন: ' + onlineSockets.size + ' জন\n👥 মোট প্লেয়ার: ' + players.size +
+      '📊 Chatga Adda লাইভ স্ট্যাটাস\n☁️ ডাটাবেজ: ' + (USE_TURSO ? 'Turso Cloud (Permanent)' : 'Local JSON') +
+      '\n🟢 অনলাইন: ' + onlineSockets.size + ' জন\n👥 মোট প্লেয়ার: ' + players.size +
       ' জন\n🎮 অ্যাক্টিভ রুম: ' + rooms.size + ' টি\n✅ অ্যাপ্রুভড অর্ডার: ' + totalApprovedOrders + ' টি'
     );
   });
