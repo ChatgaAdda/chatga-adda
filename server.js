@@ -203,7 +203,8 @@ app.get('/privacy', (req, res) => {
   <p>Chatga Adda is an offline and online multiplayer mini-games hub. We store your player nickname, coin balance, and game progress locally on your device and on our secure server to enable multiplayer gameplay.</p>
   <p><strong>Microphone Permission:</strong> Audio permission is requested strictly when you manually turn on the live voice chat during an online multiplayer match. Audio is streamed peer-to-peer and is never recorded or stored.</p>
   <p><strong>Data Security:</strong> We do not sell, rent, or share any personal data with third parties.</p>
-  <p><strong>Contact Us:</strong> For any questions or data deletion requests, contact us at <a href="https://wa.me">01871682222</a>.</p>
+  <p><strong>Account & Data Deletion:</strong> Players can request account or data deletion anytime by emailing us with their Player ID (e.g., CTG-0000). We will process and permanently delete your data within 48 hours.</p>
+  <p><strong>Contact Us:</strong> For any questions, support, or data deletion requests, contact us at <a href="mailto:ChatgaAddabd@gmail.com">ChatgaAddabd@gmail.com</a> or WhatsApp: <a href="https://wa.me">01871682222</a>.</p>
 </body>
 </html>`);
 });
