@@ -76,6 +76,7 @@ async function initTursoAndLoad() {
         const raw = JSON.parse(rows[0][0].value);
         if (raw.siteConfig) siteConfig = { ...defaultConfig, ...raw.siteConfig };
         if (Array.isArray(raw.players)) raw.players.forEach((p) => players.set(p.id, p));
+        if (Array.isArray(raw.orders)) raw.orders.forEach((o) => orders.set(o.id, o));
         if (raw.orderSeq) orderSeq = raw.orderSeq;
         if (raw.totalApprovedOrders) totalApprovedOrders = raw.totalApprovedOrders;
         console.log('Loaded Chatga Adda from Turso Cloud:', players.size, 'players');
@@ -86,6 +87,7 @@ async function initTursoAndLoad() {
       const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       if (raw.siteConfig) siteConfig = { ...defaultConfig, ...raw.siteConfig };
       if (Array.isArray(raw.players)) raw.players.forEach((p) => players.set(p.id, p));
+      if (Array.isArray(raw.orders)) raw.orders.forEach((o) => orders.set(o.id, o));
       if (raw.orderSeq) orderSeq = raw.orderSeq;
       if (raw.totalApprovedOrders) totalApprovedOrders = raw.totalApprovedOrders;
     }
@@ -96,7 +98,13 @@ async function initTursoAndLoad() {
 
 let _saveTimer = null;
 function saveDataToDisk() {
-  const payloadObj = { siteConfig, players: Array.from(players.values()), orderSeq, totalApprovedOrders };
+  const payloadObj = {
+    siteConfig,
+    players: Array.from(players.values()),
+    orders: Array.from(orders.values()).slice(-200),
+    orderSeq,
+    totalApprovedOrders
+  };
   const jsonStr = JSON.stringify(payloadObj);
   try { fs.writeFileSync(DATA_FILE, jsonStr, 'utf8'); } catch (e) {}
   if (USE_TURSO) {
