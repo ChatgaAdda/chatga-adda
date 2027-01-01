@@ -941,6 +941,24 @@ const Core = {
     if (!navigator.onLine) return this.toast('⚠️ ডেইলি বোনাস নিতে ইন্টারনেট সংযোগ প্রয়োজন!');
     socket.emit('claim_daily_bonus', { playerId: this.saveData.id });
   },
+    async openLeaderboard() {
+    SFX.click();
+    this.showRoyalPopup('🏆 Top 10 Champions', 'Chatga Adda Global Leaderboard', '<div style="padding:15px; color:#fde047;">⏳ Loading rankings...</div>');
+    try {
+      const res = await fetch('/api/leaderboard');
+      const list = await res.json();
+      const rows = (Array.isArray(list) && list.length) ? list.map((p) => {
+        const medal = p.rank === 1 ? '🥇' : (p.rank === 2 ? '🥈' : (p.rank === 3 ? '🥉' : ('#' + p.rank)));
+        return '<div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.07); padding:8px 10px; border-radius:10px; margin-bottom:6px; font-size:12.5px;">' +
+          '<span style="font-weight:900; color:#fde047;">' + medal + ' ' + p.name + '</span>' +
+          '<span style="color:#6ee7b7; font-weight:800;">🏆 ' + p.wins + ' | 🪙 ' + p.coins + '</span>' +
+        '</div>';
+      }).join('') : '<div style="color:#94a3b8; font-size:12px;">No players ranked yet!</div>';
+      this.showRoyalPopup('🏆 Top 10 Champions', 'Chatga Adda Global Leaderboard', '<div style="max-height:260px; overflow-y:auto;">' + rows + '</div>');
+    } catch (e) {
+      this.showRoyalPopup('🏆 Top 10 Champions', 'Offline Mode', '<div style="color:#fca5a5; font-size:12px;">Connect to internet to view live rankings!</div>');
+    }
+  },
   renderLobbyGrid() {
     const grid = document.getElementById('gamesGrid');
     const qInp = document.getElementById('gameSearchInp');
