@@ -1141,9 +1141,10 @@ const Core = {
           this.persistSaveData();
           this.updateProfileUI();
           this.toast('🏆 অভিনন্দন! ' + winnerLabel + ' জয়ী হয়েছে!');
-          if (this.mode === 'online') {
-            socket.emit('claim_win', { playerId: this.saveData.id, code: this.roomCode });
-          }
+          socket.emit('claim_win', {
+            playerId: this.saveData.id,
+            code: this.mode === 'online' ? this.roomCode : ''
+          });
         }
       });
     }
