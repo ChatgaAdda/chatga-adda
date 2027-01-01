@@ -436,11 +436,13 @@ io.on('connection', (socket) => {
     else if (code) socket.to(String(code).trim()).emit('p2p_signal', { fromSocketId: socket.id, signal });
   });
 
-  socket.on('claim_win', ({ playerId, code }) => {
-    if (code && rooms.has(code)) awardRoomVictory(rooms.get(code), playerId, 'ম্যাচ জয়ী!');
-    else if (players.has(playerId)) {
-      const p = players.get(playerId);
-      p.wins += 1;
+  socket.on('claim_win', ({ playerId, name, code }) => {
+    if (!playerId) return;
+    if (code && rooms.has(code)) {
+      awardRoomVictory(rooms.get(code), playerId, 'ম্যাচ জয়ী!');
+    } else {
+      const p = getOrCreatePlayer(playerId, name);
+      p.wins = (Number(p.wins) || 0) + 1;
       saveDataToDisk();
       socket.emit('player_sync', p);
     }
