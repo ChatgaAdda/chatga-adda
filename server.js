@@ -135,7 +135,7 @@ function getOrCreatePlayer(playerId, name, clientCoins = null, clientWins = null
     const safeWins = (typeof clientWins === 'number' && clientWins >= 0 && clientWins <= 100) ? clientWins : 0;
     players.set(playerId, {
       id: playerId,
-      name: name || 'Chittagong Star',
+      name: name || playerId,
       coins: safeCoins,
       wins: safeWins,
       lastBonusDate: ''
