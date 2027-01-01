@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chatga-adda-v107';
+const CACHE_NAME = 'chatga-adda-v108';
 const ASSETS_TO_CACHE = new Array(
   '/',
   '/index.html',
@@ -82,6 +82,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.pathname.startsWith('/api/') || url.pathname === '/ping') return;
+    if (event.request.mode === 'navigate') {
+    event.respondWith(caches.match('/index.html').then((cached) => cached || fetch(event.request)));
+    return;
+  }
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       const fetchPromise = fetch(event.request)
