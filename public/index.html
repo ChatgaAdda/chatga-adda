@@ -557,8 +557,17 @@
         };
       }
 
+      window.cgTr = translateString;
+
       function translateNode(root) {
         if (currentLang !== 'en' || !root) return;
+        if (root.nodeType === 3) {
+          if (root.nodeValue && /[\u0980-\u09FF]/.test(root.nodeValue)) {
+            var tr0 = translateString(root.nodeValue);
+            if (tr0 !== root.nodeValue) root.nodeValue = tr0;
+          }
+          return;
+        }
         var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
         var node;
         while ((node = walker.nextNode())) {
