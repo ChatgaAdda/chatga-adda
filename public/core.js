@@ -222,7 +222,12 @@ const Core = {
     });
     socket.on('player_sync', (p) => {
       this.saveData.coins = p.coins;
-      this.saveData.wins = Math.max(Number(p.wins) || 0, this.saveData.wins || 0);
+      const serverWins = Number(p.wins) || 0;
+      const localWins = Number(this.saveData.wins) || 0;
+      if (localWins > serverWins && socket && socket.connected) {
+        socket.emit('sync_offline_wins', { playerId: this.saveData.id, name: this.saveData.name, count: localWins - serverWins });
+      }
+      this.saveData.wins = Math.max(serverWins, localWins);
       if (p.name) this.saveData.name = p.name;
       this.persistSaveData(); this.updateProfileUI();
     });
