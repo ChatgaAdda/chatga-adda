@@ -146,6 +146,7 @@ const Core = {
         name: raw.name || legacyName || genId,
         coins: typeof raw.coins === 'number' ? raw.coins : 500,
         wins: typeof raw.wins === 'number' ? raw.wins : 0,
+        pendingWins: typeof raw.pendingWins === 'number' ? raw.pendingWins : 0,
         muted: Boolean(raw.muted),
         unlocked: raw.unlocked && typeof raw.unlocked === 'object' ? raw.unlocked : {}
       };
@@ -211,8 +212,17 @@ const Core = {
     updateNet();
   },
   bindSocketEvents() {
+    socket.on('connect', () => {
+      socket.emit('register_player', { playerId: this.saveData.id, name: this.saveData.name, coins: this.saveData.coins, wins: this.saveData.wins });
+      if (this.saveData.pendingWins > 0) {
+        socket.emit('sync_offline_wins', { playerId: this.saveData.id, name: this.saveData.name, count: this.saveData.pendingWins });
+        this.saveData.pendingWins = 0;
+        this.persistSaveData();
+      }
+    });
     socket.on('player_sync', (p) => {
-      this.saveData.coins = p.coins; this.saveData.wins = p.wins;
+      this.saveData.coins = p.coins;
+      this.saveData.wins = Math.max(Number(p.wins) || 0, this.saveData.wins || 0);
       if (p.name) this.saveData.name = p.name;
       this.persistSaveData(); this.updateProfileUI();
     });
@@ -1140,13 +1150,18 @@ const Core = {
           clearInterval(this.roomTimerIv);
           SFX.win();
           this.saveData.wins += 1;
+          this.toast('🏆 অভিনন্দন! ' + winnerLabel + ' জয়ী হয়েছে!');
+          if (navigator.onLine && socket && socket.connected) {
+            socket.emit('claim_win', {
+              playerId: this.saveData.id,
+              name: this.saveData.name,
+              code: this.mode === 'online' ? this.roomCode : ''
+            });
+          } else {
+            this.saveData.pendingWins = (this.saveData.pendingWins || 0) + 1;
+          }
           this.persistSaveData();
           this.updateProfileUI();
-          this.toast('🏆 অভিনন্দন! ' + winnerLabel + ' জয়ী হয়েছে!');
-          socket.emit('claim_win', {
-            playerId: this.saveData.id,
-            code: this.mode === 'online' ? this.roomCode : ''
-          });
         }
       });
     }
