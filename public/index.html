@@ -7,7 +7,21 @@
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#064e3b" />
   <link rel="stylesheet" href="/style.css" />
-  <script src="/socket.io/socket.io.js"></script>
+  <script src="/socket.io/socket.io.js" defer></script>
+    <script>
+    if (location.search.includes('playstore=1') || localStorage.getItem('cg_ps_mode') === '1') {
+      localStorage.setItem('cg_ps_mode', '1');
+      document.documentElement.classList.add('ps-mode');
+    }
+  </script>
+  <style>
+    html.ps-mode [onclick*="storeModal"]:not(.coin-badge),
+    html.ps-mode .promo-grid,
+    html.ps-mode .amarkhata-card,
+    html.ps-mode .app-download-card,
+    html.ps-mode .floating-support,
+    html.ps-mode .plus-tag { display: none !important; }
+  </style>
 </head>
 <body>
   <div id="noticeBar" class="notice-bar">
