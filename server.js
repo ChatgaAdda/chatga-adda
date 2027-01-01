@@ -221,6 +221,23 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
   }]);
 });
 app.get('/api/config', (req, res) => res.json(siteConfig));
+app.get('/api/ice-servers', async (req, res) => {
+  try {
+    const apiKey = process.env.METERED_API_KEY || '4a15d083d471128027c922a0840eaf6e373a';
+    const host = ['https://shykat.', 'metered.live', '/api/v1/turn/credentials?apiKey=', apiKey].join('');
+    const r = await fetch(host);
+    if (r.ok) return res.json(await r.json());
+  } catch (e) {}
+  res.json([{ urls: 'stun:stun.relay.metered.ca:80' }]);
+});
+
+app.get('/api/leaderboard', (req, res) => {
+  const top = Array.from(players.values())
+    .sort((a, b) => (b.wins - a.wins) || (b.coins - a.coins))
+    .slice(0, 10)
+    .map((p, idx) => ({ rank: idx + 1, name: p.name, wins: p.wins, coins: p.coins }));
+  res.json(top);
+});
 
 app.post('/api/order', (req, res) => {
   const { playerId, playerName, coins, price, method, senderNumber, trxId } = req.body;
