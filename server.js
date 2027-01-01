@@ -447,6 +447,14 @@ io.on('connection', (socket) => {
       socket.emit('player_sync', p);
     }
   });
+    socket.on('sync_offline_wins', ({ playerId, name, count }) => {
+    const add = Math.min(50, Math.max(0, Number(count) || 0));
+    if (!playerId || add <= 0) return;
+    const p = getOrCreatePlayer(playerId, name);
+    p.wins = (Number(p.wins) || 0) + add;
+    saveDataToDisk();
+    socket.emit('player_sync', p);
+  });
 
   socket.on('disconnect', () => {
     if (socket.currentRoom && rooms.has(socket.currentRoom)) {
