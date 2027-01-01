@@ -140,9 +140,10 @@ const Core = {
       const legacyId = localStorage.getItem('ca_player_id');
       const legacyName = localStorage.getItem('ca_player_name');
       const raw = JSON.parse(localStorage.getItem(this.saveKey) || '{}');
+      const genId = raw.id || legacyId || ('CTG-' + Math.floor(1000 + Math.random() * 9000));
       this.saveData = {
-        id: raw.id || legacyId || ('CTG-' + Math.floor(1000 + Math.random() * 9000)),
-        name: raw.name || legacyName || 'Chittagong Star',
+        id: genId,
+        name: raw.name || legacyName || genId,
         coins: typeof raw.coins === 'number' ? raw.coins : 500,
         wins: typeof raw.wins === 'number' ? raw.wins : 0,
         muted: Boolean(raw.muted),
@@ -905,7 +906,8 @@ const Core = {
   openModal(id) { SFX.click(); document.getElementById(id).classList.remove('hidden'); },
   closeModal(id) { SFX.click(); document.getElementById(id).classList.add('hidden'); },
   toast(msg) {
-    const box = document.getElementById('toastBox'); box.innerText = msg; box.classList.remove('hidden');
+    const finalMsg = (typeof window.cgTr === 'function' && (localStorage.getItem('cg_lang') || 'en') === 'en') ? window.cgTr(msg) : msg;
+    const box = document.getElementById('toastBox'); box.innerText = finalMsg; box.classList.remove('hidden');
     clearTimeout(this._toastTimer);
     this._toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
   },
