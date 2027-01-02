@@ -179,8 +179,8 @@ window.GameModules.fruitduel = {
 
       if (this.isBot) {
         this.botTick++;
-        if (this.botTick % 16 === 0) {
-          const botFruit = this.fruits.find((f) => !f.isBomb && f.x > 175 && f.y < 310);
+        if (this.botTick % 34 === 0 && Math.random() < 0.72) {
+          const botFruit = this.fruits.find((f) => !f.isBomb && f.x > 175 && f.y < 290);
           if (botFruit) {
             const tr = this.trails.at(1);
             tr.push({ x: botFruit.x, y: botFruit.y, life: 12 });
